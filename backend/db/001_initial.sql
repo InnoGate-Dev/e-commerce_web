@@ -4,12 +4,12 @@ CREATE TABLE users (
     name TEXT NOT NULL,
     email TEXT UNIQUE NOT NULL,
     password_hash TEXT NOT NULL,
-    role TEXT CHECK (role IN ('seller', 'customer')) NOT NULL,
+    role TEXT CHECK (role IN ('seller', 'customer', 'admin')) NOT NULL,
     business_name TEXT,
     phone TEXT,
     address TEXT,
-    created_at TIMESTAMP DEFAULT NOW(),
-    updated_at TIMESTAMP DEFAULT NOW()
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
 -- Products table
 CREATE TABLE products (
@@ -22,8 +22,8 @@ CREATE TABLE products (
     type TEXT CHECK (type IN ('wholesale', 'retail', 'both')) NOT NULL,
     description TEXT,
     images TEXT[], -- store URLs
-    created_at TIMESTAMP DEFAULT NOW(),
-    updated_at TIMESTAMP DEFAULT NOW()
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
 
 -- Product reviews
@@ -33,7 +33,8 @@ CREATE TABLE product_reviews (
     customer_id UUID REFERENCES users(id),
     rating INT CHECK (rating >= 1 AND rating <= 5),
     comment TEXT,
-    created_at TIMESTAMP DEFAULT NOW()
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
 
 -- Product requirements
@@ -44,8 +45,8 @@ CREATE TABLE requirements (
     description TEXT,
     quantity INTEGER,
     location TEXT,
-    created_at TIMESTAMP DEFAULT NOW(),
-    updated_at TIMESTAMP DEFAULT NOW()
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
 
 -- Quotations
@@ -59,8 +60,8 @@ CREATE TABLE quotations (
     quo_type TEXT CHECK (quo_type IN ('initial', 'custom')) NOT NULL,
     price NUMERIC(10,2),
     status TEXT CHECK (status IN ('pending', 'offered', 'rejected', 'accepted')) DEFAULT 'pending',
-    created_at TIMESTAMP DEFAULT NOW(),
-    updated_at TIMESTAMP DEFAULT NOW()
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
 
 -- Quotation comments
@@ -69,7 +70,7 @@ CREATE TABLE quotation_comments (
     quotation_id UUID REFERENCES quotations(id),
     user_id UUID REFERENCES users(id),
     comment TEXT,
-    created_at TIMESTAMP DEFAULT NOW()
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
 
 -- Orders
@@ -82,8 +83,8 @@ CREATE TABLE orders (
     quantity INTEGER NOT NULL,
     total_price NUMERIC(10,2),
     status TEXT CHECK (status IN ('pending', 'accepted', 'shipped', 'delivered', 'cancelled')) DEFAULT 'pending',
-    created_at TIMESTAMP DEFAULT NOW(),
-    updated_at TIMESTAMP DEFAULT NOW()
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
 
 -- Indexes for better performance
