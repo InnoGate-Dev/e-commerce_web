@@ -1,0 +1,95 @@
+-- user table
+CREATE TABLE users (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name TEXT NOT NULL,
+    email TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    role TEXT CHECK (role IN ('seller', 'customer')) NOT NULL,
+    business_name TEXT,
+    phone TEXT,
+    address TEXT,
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+-- Products table
+CREATE TABLE products (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    seller_id UUID REFERENCES users(id),
+    name TEXT NOT NULL,
+    category TEXT,
+    price NUMERIC(10,2) NOT NULL,
+    min_order_qty INTEGER DEFAULT 1,
+    type TEXT CHECK (type IN ('wholesale', 'retail', 'both')) NOT NULL,
+    description TEXT,
+    images TEXT[], -- store URLs
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+-- Product reviews
+CREATE TABLE product_reviews (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    product_id UUID REFERENCES products(id) ON DELETE CASCADE,
+    customer_id UUID REFERENCES users(id),
+    rating INT CHECK (rating >= 1 AND rating <= 5),
+    comment TEXT,
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- Product requirements
+CREATE TABLE requirements (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    customer_id UUID REFERENCES users(id),
+    name TEXT NOT NULL,
+    description TEXT,
+    quantity INTEGER,
+    location TEXT,
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+-- Quotations
+CREATE TABLE quotations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    product_id UUID REFERENCES products(id),
+    customer_id UUID REFERENCES users(id),
+    seller_id UUID REFERENCES users(id),
+    quantity INTEGER NOT NULL,
+    location TEXT,
+    quo_type TEXT CHECK (quo_type IN ('initial', 'custom')) NOT NULL,
+    price NUMERIC(10,2),
+    status TEXT CHECK (status IN ('pending', 'offered', 'rejected', 'accepted')) DEFAULT 'pending',
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+-- Quotation comments
+CREATE TABLE quotation_comments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    quotation_id UUID REFERENCES quotations(id),
+    user_id UUID REFERENCES users(id),
+    comment TEXT,
+    created_at TIMESTAMP DEFAULT NOW()
+);
+
+-- Orders
+CREATE TABLE orders (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    quotation_id UUID REFERENCES quotations(id),
+    product_id UUID REFERENCES products(id),
+    customer_id UUID REFERENCES users(id),
+    seller_id UUID REFERENCES users(id),
+    quantity INTEGER NOT NULL,
+    total_price NUMERIC(10,2),
+    status TEXT CHECK (status IN ('pending', 'accepted', 'shipped', 'delivered', 'cancelled')) DEFAULT 'pending',
+    created_at TIMESTAMP DEFAULT NOW(),
+    updated_at TIMESTAMP DEFAULT NOW()
+);
+
+-- Indexes for better performance
+CREATE INDEX idx_products_seller_id ON products(seller_id);
+CREATE INDEX idx_products_category ON products(category);
+CREATE INDEX idx_quotations_customer_id ON quotations(customer_id);
+CREATE INDEX idx_quotations_seller_id ON quotations(seller_id);
+CREATE INDEX idx_orders_customer_id ON orders(customer_id);
+CREATE INDEX idx_orders_seller_id ON orders(seller_id);
