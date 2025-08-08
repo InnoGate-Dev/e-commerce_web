@@ -12,11 +12,19 @@ CREATE TABLE users (
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
 -- Products table
+CREATE TABLE category (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name TEXT NOT NULL,
+    description TEXT,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL
+);
+
 CREATE TABLE products (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     seller_id UUID REFERENCES users(id),
     name TEXT NOT NULL,
-    category TEXT,
+    category_id UUID REFERENCES category(id),
     price NUMERIC(10,2) NOT NULL,
     min_order_qty INTEGER DEFAULT 1,
     type TEXT CHECK (type IN ('wholesale', 'retail', 'both')) NOT NULL,
