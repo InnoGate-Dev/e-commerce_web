@@ -1,0 +1,67 @@
+package repository
+
+import (
+	"context"
+	"ecommce-backend/internal/domain"
+
+	"github.com/google/uuid"
+)
+
+type UserRepository interface {
+	CreateUser(ctx context.Context, user *domain.User) error
+	UpdateUser(ctx context.Context, id uuid.UUID, updates map[string]any) error
+	GetUser(ctx context.Context, id uuid.UUID) (*domain.User, error)
+	GetAllUsers(ctx context.Context) ([]*domain.User, error)
+}
+
+type CategoryRepository interface {
+	Create(ctx context.Context, category *domain.Category) error
+	GetAll(ctx context.Context) ([]*domain.Category, error)
+	Update(ctx context.Context, id uuid.UUID, updates map[string]any) error
+	Delete(ctx context.Context, id uuid.UUID) error
+}
+
+type ProductRepository interface {
+	Create(ctx context.Context, product *domain.Product) error
+	GetByID(ctx context.Context, id uuid.UUID) (*domain.Product, error)
+	GetAll(ctx context.Context, filter domain.ProductFilter) ([]*domain.Product, int, error)
+	GetBySeller(ctx context.Context, sellerID uuid.UUID, page, limit int) ([]*domain.Product, int, error)
+	Update(ctx context.Context, id uuid.UUID, updates map[string]any) error
+	Delete(ctx context.Context, id uuid.UUID) error
+}
+
+type QuotationRepository interface {
+	Create(ctx context.Context, quotation *domain.Quotation) error
+	GetByID(ctx context.Context, id uuid.UUID) (*domain.Quotation, error)
+	GetByCustomer(ctx context.Context, customerID uuid.UUID, page, limit int) ([]*domain.Quotation, int, error)
+	GetBySeller(ctx context.Context, sellerID uuid.UUID, page, limit int) ([]*domain.Quotation, int, error)
+	Update(ctx context.Context, id uuid.UUID, updates map[string]any) error
+	Delete(ctx context.Context, id uuid.UUID) error
+	CreateComment(ctx context.Context, comment *domain.QuotationComment) error
+	GetComments(ctx context.Context, quotationID uuid.UUID) ([]*domain.QuotationComment, error)
+}
+
+type OrderRepository interface {
+	Create(ctx context.Context, order *domain.Order) error
+	GetByID(ctx context.Context, id uuid.UUID) (*domain.Order, error)
+	GetByCustomer(ctx context.Context, customerID uuid.UUID, page, limit int) ([]*domain.Order, int, error)
+	GetBySeller(ctx context.Context, sellerID uuid.UUID, page, limit int) ([]*domain.Order, int, error)
+	Update(ctx context.Context, id uuid.UUID, updates map[string]any) error
+}
+
+type ReviewRepository interface {
+	Create(ctx context.Context, review *domain.ProductReview) error
+	GetByID(ctx context.Context, id uuid.UUID) (*domain.ProductReview, error)
+	GetByProduct(ctx context.Context, productID uuid.UUID, page, limit int) ([]*domain.ProductReview, int, error)
+	Update(ctx context.Context, id uuid.UUID, updates map[string]any) error
+	Delete(ctx context.Context, id uuid.UUID) error
+}
+
+type RequirementRepository interface {
+	Create(ctx context.Context, requirement *domain.Requirement) error
+	GetByID(ctx context.Context, id uuid.UUID) (*domain.Requirement, error)
+	GetAll(ctx context.Context, page, limit int) ([]*domain.Requirement, int, error)
+	GetByCustomer(ctx context.Context, customerID uuid.UUID, page, limit int) ([]*domain.Requirement, int, error)
+	Update(ctx context.Context, id uuid.UUID, updates map[string]any) error
+	Delete(ctx context.Context, id uuid.UUID) error
+}

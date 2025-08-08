@@ -1,19 +1,14 @@
 package domain
 
 type Category struct {
-	ID   int
-	Name string
+	ID   int    `json:"id" db:"id"`
+	Name string `json:"name" db:"name" validate:"required"`
 }
 
-type CreateCategory struct {
-	Name string
+type CreateCategoryRequest struct {
+	Name string `json:"name" validate:"required,min=2,max=100"`
 }
 
-type UpdateCategory struct {
-	ID   int
-	Name string
-}
-
-type DeleteCategory struct {
-	ID int
+type UpdateCategoryRequest struct {
+	Name *string `json:"name,omitempty" validate:"omitempty,min=2,max=100"`
 }
