@@ -8,6 +8,7 @@ CREATE TABLE users (
     business_name TEXT,
     phone TEXT,
     address TEXT,
+    profile_image TEXT,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
@@ -15,7 +16,7 @@ CREATE TABLE users (
 CREATE TABLE category (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name TEXT NOT NULL,
-    description TEXT,
+    image TEXT,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
@@ -97,7 +98,7 @@ CREATE TABLE orders (
 
 -- Indexes for better performance
 CREATE INDEX idx_products_seller_id ON products(seller_id);
-CREATE INDEX idx_products_category ON products(category);
+CREATE INDEX idx_products_category ON products(category_id);
 CREATE INDEX idx_quotations_customer_id ON quotations(customer_id);
 CREATE INDEX idx_quotations_seller_id ON quotations(seller_id);
 CREATE INDEX idx_orders_customer_id ON orders(customer_id);
