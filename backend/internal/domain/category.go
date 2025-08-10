@@ -20,6 +20,11 @@ type CreateCategoryRequest struct {
 }
 
 type UpdateCategoryRequest struct {
+	ID     int      `json:"id" validate:"required"`
 	Name   *string  `json:"name,omitempty" validate:"omitempty,min=2,max=100"`
 	Images []string `json:"images,omitempty"`
+}
+
+type DeleteCategoryRequest struct {
+	ID int `json:"id" validate:"required"`
 }

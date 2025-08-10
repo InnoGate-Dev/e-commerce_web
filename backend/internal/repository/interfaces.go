@@ -12,6 +12,13 @@ type UserRepository interface {
 	UpdateUser(ctx context.Context, id uuid.UUID, updates map[string]any) error
 	GetUser(ctx context.Context, id uuid.UUID) (*domain.User, error)
 	GetAllUsers(ctx context.Context) ([]*domain.User, error)
+	GetUserByEmail(ctx context.Context, email string) (*domain.User, error)
+	CheckEmailExists(ctx context.Context, email string, excludeID *uuid.UUID) (bool, error)
+	DeleteUser(ctx context.Context, id uuid.UUID) error
+	GetUsersByRole(ctx context.Context, role string, page, limit int) ([]*domain.User, int, error)
+	GetUserStats(ctx context.Context) (*domain.UserStats, error)
+	UpdateUserPassword(ctx context.Context, id uuid.UUID, passwordHash string) error
+	GetRecentUsers(ctx context.Context, limit int) ([]*domain.User, error)
 }
 
 type CategoryRepository interface {
