@@ -10,6 +10,7 @@ import (
 	"ecommce-backend/internal/repository"
 
 	"github.com/google/uuid"
+	"golang.org/x/crypto/bcrypt"
 )
 
 type userRepository struct {
@@ -32,10 +33,10 @@ func (r *userRepository) CreateUser(ctx context.Context, user *domain.User) erro
 		Email:        user.Email,
 		PasswordHash: user.PasswordHash,
 		Role:         user.Role,
-		BusinessName: sql.NullString{String: stringPtrToString(user.BusinessName), Valid: user.BusinessName != nil},
-		Phone:        sql.NullString{String: stringPtrToString(user.Phone), Valid: user.Phone != nil},
-		Address:      sql.NullString{String: stringPtrToString(user.Address), Valid: user.Address != nil},
-		ProfileImage: sql.NullString{String: stringPtrToString(user.ProfileImage), Valid: user.ProfileImage != nil},
+		BusinessName: stringPtrToNullString(user.BusinessName),
+		Phone:        stringPtrToNullString(user.Phone),
+		Address:      stringPtrToNullString(user.Address),
+		ProfileImage: stringPtrToNullString(user.ProfileImage),
 	}
 
 	createdUser, err := r.queries.CreateUser(ctx, params)
@@ -58,25 +59,25 @@ func (r *userRepository) UpdateUser(ctx context.Context, id uuid.UUID, updates m
 	}
 
 	// Map the updates to the appropriate parameters
-	if name, ok := updates["name"].(string); ok {
+	if name, ok := updates["name"].(string); ok && name != "" {
 		params.Column2 = name
 	} else {
 		params.Column2 = ""
 	}
 
-	if email, ok := updates["email"].(string); ok {
+	if email, ok := updates["email"].(string); ok && email != "" {
 		params.Column3 = email
 	} else {
 		params.Column3 = ""
 	}
 
-	if passwordHash, ok := updates["password_hash"].(string); ok {
+	if passwordHash, ok := updates["password_hash"].(string); ok && passwordHash != "" {
 		params.Column4 = passwordHash
 	} else {
 		params.Column4 = ""
 	}
 
-	if role, ok := updates["role"].(string); ok {
+	if role, ok := updates["role"].(string); ok && role != "" {
 		params.Column5 = role
 	} else {
 		params.Column5 = ""
@@ -158,7 +159,7 @@ func (r *userRepository) GetUserByEmail(ctx context.Context, email string) (*dom
 // CheckEmailExists checks if an email already exists (excluding a specific user ID)
 func (r *userRepository) CheckEmailExists(ctx context.Context, email string, excludeID *uuid.UUID) (bool, error) {
 	if excludeID == nil {
-		// Use the new query for checking email existence without exclusion
+		// Use the query for checking email existence without exclusion
 		exists, err := r.queries.CheckEmailExistsForNew(ctx, email)
 		if err != nil {
 			return false, fmt.Errorf("failed to check email exists: %w", err)
@@ -264,6 +265,30 @@ func (r *userRepository) GetRecentUsers(ctx context.Context, limit int) ([]*doma
 	return domainUsers, nil
 }
 
+// UserLogin authenticates a user with email and password
+func (r *userRepository) UserLogin(ctx context.Context, email, password string) (*domain.User, error) {
+	// Get user by email
+	user, err := r.queries.GetUserByEmail(ctx, email)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("invalid email or password")
+		}
+		return nil, fmt.Errorf("failed to get user by email: %w", err)
+	}
+
+	// Compare the provided password with the stored hash
+	err = bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password))
+	if err != nil {
+		// Don't reveal whether the email exists or password is wrong
+		return nil, fmt.Errorf("invalid email or password")
+	}
+
+	// Convert to domain user and return (excluding sensitive password hash)
+	domainUser := sqlcUserToDomain(user)
+
+	return domainUser, nil
+}
+
 // Helper functions
 
 // sqlcUserToDomain converts sqlc User model to domain User
@@ -281,20 +306,4 @@ func sqlcUserToDomain(user query.User) *domain.User {
 		CreatedAt:    user.CreatedAt,
 		UpdatedAt:    user.UpdatedAt,
 	}
-}
-
-// nullStringToStringPtr converts sql.NullString to *string
-func nullStringToStringPtr(ns sql.NullString) *string {
-	if !ns.Valid {
-		return nil
-	}
-	return &ns.String
-}
-
-// stringPtrToString converts *string to string (empty string if nil)
-func stringPtrToString(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }
