@@ -8,6 +8,7 @@ import (
 )
 
 type UserRepository interface {
+	UserLogin(ctx context.Context, email, password string) (*domain.User, error)
 	CreateUser(ctx context.Context, user *domain.User) error
 	UpdateUser(ctx context.Context, id uuid.UUID, updates map[string]any) error
 	GetUser(ctx context.Context, id uuid.UUID) (*domain.User, error)
@@ -16,6 +17,7 @@ type UserRepository interface {
 	CheckEmailExists(ctx context.Context, email string, excludeID *uuid.UUID) (bool, error)
 	DeleteUser(ctx context.Context, id uuid.UUID) error
 	GetUsersByRole(ctx context.Context, role string, page, limit int) ([]*domain.User, int, error)
+	//use to get dashboard status
 	GetUserStats(ctx context.Context) (*domain.UserStats, error)
 	UpdateUserPassword(ctx context.Context, id uuid.UUID, passwordHash string) error
 	GetRecentUsers(ctx context.Context, limit int) ([]*domain.User, error)
@@ -54,6 +56,7 @@ type OrderRepository interface {
 	GetByCustomer(ctx context.Context, customerID uuid.UUID, page, limit int) ([]*domain.Order, int, error)
 	GetBySeller(ctx context.Context, sellerID uuid.UUID, page, limit int) ([]*domain.Order, int, error)
 	Update(ctx context.Context, id uuid.UUID, updates map[string]any) error
+	Delete(ctx context.Context, id uuid.UUID) error
 }
 
 type ReviewRepository interface {
