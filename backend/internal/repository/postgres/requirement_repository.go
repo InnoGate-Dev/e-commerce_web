@@ -1,0 +1,276 @@
+package repository
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+	"time"
+
+	"ecommce-backend/internal/domain"
+	query "ecommce-backend/internal/query/postgres"
+	"ecommce-backend/internal/repository"
+
+	"github.com/google/uuid"
+)
+
+type requirementRepository struct {
+	db      *sql.DB
+	queries *query.Queries
+}
+
+// NewRequirementRepository creates a new PostgreSQL requirement repository
+func NewRequirementRepository(db *sql.DB) repository.RequirementRepository {
+	return &requirementRepository{
+		db:      db,
+		queries: query.New(db),
+	}
+}
+
+// Create creates a new requirement in the database
+func (r *requirementRepository) Create(ctx context.Context, requirement *domain.Requirement) error {
+	var quantity sql.NullInt32
+	if requirement.Quantity != nil {
+		quantity = sql.NullInt32{Int32: int32(*requirement.Quantity), Valid: true}
+	}
+
+	params := query.CreateRequirementParams{
+		CustomerID:  uuid.NullUUID{UUID: requirement.CustomerID, Valid: true},
+		Name:        requirement.Name,
+		Description: stringPtrToNullString(requirement.Description),
+		Quantity:    quantity,
+		Location:    stringPtrToNullString(requirement.Location),
+	}
+
+	createdRequirement, err := r.queries.CreateRequirement(ctx, params)
+	if err != nil {
+		return fmt.Errorf("failed to create requirement: %w", err)
+	}
+
+	// Update the requirement with generated data
+	requirement.ID = createdRequirement.ID
+	requirement.CreatedAt = createdRequirement.CreatedAt
+	requirement.UpdatedAt = createdRequirement.UpdatedAt
+
+	return nil
+}
+
+// GetByID gets a requirement by ID
+func (r *requirementRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Requirement, error) {
+	requirementRow, err := r.queries.GetRequirementByID(ctx, id)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("requirement not found")
+		}
+		return nil, fmt.Errorf("failed to get requirement: %w", err)
+	}
+
+	return sqlcRequirementRowToDomain(requirementRow), nil
+}
+
+// GetAll gets all requirements with pagination
+func (r *requirementRepository) GetAll(ctx context.Context, page, limit int) ([]*domain.Requirement, int, error) {
+	offset := (page - 1) * limit
+
+	params := query.GetAllRequirementsParams{
+		Limit:  int32(limit),
+		Offset: int32(offset),
+	}
+
+	requirements, err := r.queries.GetAllRequirements(ctx, params)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to get all requirements: %w", err)
+	}
+
+	// Get total count
+	totalCount, err := r.queries.CountAllRequirements(ctx)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to count requirements: %w", err)
+	}
+
+	domainRequirements := make([]*domain.Requirement, len(requirements))
+	for i, requirement := range requirements {
+		domainRequirements[i] = sqlcRequirementAllRowToDomain(requirement)
+	}
+
+	return domainRequirements, int(totalCount), nil
+}
+
+// GetByCustomer gets requirements by customer with pagination
+func (r *requirementRepository) GetByCustomer(ctx context.Context, customerID uuid.UUID, page, limit int) ([]*domain.Requirement, int, error) {
+	offset := (page - 1) * limit
+
+	params := query.GetRequirementsByCustomerParams{
+		CustomerID: uuid.NullUUID{UUID: customerID, Valid: true},
+		Limit:      int32(limit),
+		Offset:     int32(offset),
+	}
+
+	requirements, err := r.queries.GetRequirementsByCustomer(ctx, params)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to get requirements by customer: %w", err)
+	}
+
+	// Get total count
+	totalCount, err := r.queries.CountRequirementsByCustomer(ctx, uuid.NullUUID{UUID: customerID, Valid: true})
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to count requirements by customer: %w", err)
+	}
+
+	domainRequirements := make([]*domain.Requirement, len(requirements))
+	for i, requirement := range requirements {
+		domainRequirements[i] = sqlcRequirementCustomerRowToDomain(requirement)
+	}
+
+	return domainRequirements, int(totalCount), nil
+}
+
+// Update updates a requirement with partial updates
+func (r *requirementRepository) Update(ctx context.Context, id uuid.UUID, updates map[string]any) error {
+	// Get existing requirement first
+	existing, err := r.queries.GetRequirementByID(ctx, id)
+	if err != nil {
+		return fmt.Errorf("failed to get existing requirement: %w", err)
+	}
+
+	// Prepare update parameters with existing values as defaults
+	params := query.UpdateRequirementParams{
+		ID:          id,
+		Name:        existing.Name,
+		Description: existing.Description,
+		Quantity:    existing.Quantity,
+		Location:    existing.Location,
+		UpdatedAt:   time.Now(),
+	}
+
+	// Apply updates from map
+	for key, value := range updates {
+		switch key {
+		case "name":
+			if name, ok := value.(string); ok {
+				params.Name = name
+			}
+		case "description":
+			if description, ok := value.(*string); ok {
+				params.Description = stringPtrToNullString(description)
+			}
+		case "quantity":
+			if quantity, ok := value.(*int); ok {
+				if quantity != nil {
+					params.Quantity = sql.NullInt32{Int32: int32(*quantity), Valid: true}
+				} else {
+					params.Quantity = sql.NullInt32{Valid: false}
+				}
+			}
+		case "location":
+			if location, ok := value.(*string); ok {
+				params.Location = stringPtrToNullString(location)
+			}
+		}
+	}
+
+	err = r.queries.UpdateRequirement(ctx, params)
+	if err != nil {
+		return fmt.Errorf("failed to update requirement: %w", err)
+	}
+
+	return nil
+}
+
+// Delete deletes a requirement by ID
+func (r *requirementRepository) Delete(ctx context.Context, id uuid.UUID) error {
+	err := r.queries.DeleteRequirement(ctx, id)
+	if err != nil {
+		return fmt.Errorf("failed to delete requirement: %w", err)
+	}
+
+	return nil
+}
+
+// Helper functions
+
+// sqlcRequirementRowToDomain converts sqlc GetRequirementByIDRow to domain Requirement
+func sqlcRequirementRowToDomain(row query.GetRequirementByIDRow) *domain.Requirement {
+	requirement := &domain.Requirement{
+		ID:        row.ID,
+		Name:      row.Name,
+		CreatedAt: row.CreatedAt,
+		UpdatedAt: row.UpdatedAt,
+	}
+
+	if row.CustomerID.Valid {
+		requirement.CustomerID = row.CustomerID.UUID
+	}
+	if row.Description.Valid {
+		requirement.Description = &row.Description.String
+	}
+	if row.Quantity.Valid {
+		quantity := int(row.Quantity.Int32)
+		requirement.Quantity = &quantity
+	}
+	if row.Location.Valid {
+		requirement.Location = &row.Location.String
+	}
+	if row.CustomerName.Valid {
+		requirement.CustomerName = &row.CustomerName.String
+	}
+
+	return requirement
+}
+
+// sqlcRequirementAllRowToDomain converts sqlc GetAllRequirementsRow to domain Requirement
+func sqlcRequirementAllRowToDomain(row query.GetAllRequirementsRow) *domain.Requirement {
+	requirement := &domain.Requirement{
+		ID:        row.ID,
+		Name:      row.Name,
+		CreatedAt: row.CreatedAt,
+		UpdatedAt: row.UpdatedAt,
+	}
+
+	if row.CustomerID.Valid {
+		requirement.CustomerID = row.CustomerID.UUID
+	}
+	if row.Description.Valid {
+		requirement.Description = &row.Description.String
+	}
+	if row.Quantity.Valid {
+		quantity := int(row.Quantity.Int32)
+		requirement.Quantity = &quantity
+	}
+	if row.Location.Valid {
+		requirement.Location = &row.Location.String
+	}
+	if row.CustomerName.Valid {
+		requirement.CustomerName = &row.CustomerName.String
+	}
+
+	return requirement
+}
+
+// sqlcRequirementCustomerRowToDomain converts sqlc GetRequirementsByCustomerRow to domain Requirement
+func sqlcRequirementCustomerRowToDomain(row query.GetRequirementsByCustomerRow) *domain.Requirement {
+	requirement := &domain.Requirement{
+		ID:        row.ID,
+		Name:      row.Name,
+		CreatedAt: row.CreatedAt,
+		UpdatedAt: row.UpdatedAt,
+	}
+
+	if row.CustomerID.Valid {
+		requirement.CustomerID = row.CustomerID.UUID
+	}
+	if row.Description.Valid {
+		requirement.Description = &row.Description.String
+	}
+	if row.Quantity.Valid {
+		quantity := int(row.Quantity.Int32)
+		requirement.Quantity = &quantity
+	}
+	if row.Location.Valid {
+		requirement.Location = &row.Location.String
+	}
+	if row.CustomerName.Valid {
+		requirement.CustomerName = &row.CustomerName.String
+	}
+
+	return requirement
+}
