@@ -1,9 +1,9 @@
 package utils
 
 import (
+	"ecommce-backend/internal/domain"
 	"errors"
 	"fmt"
-	"server-backend/internal/models"
 	"strings"
 	"sync"
 	"time"
@@ -13,9 +13,9 @@ import (
 )
 
 type JWTClaims struct {
-	UserID uuid.UUID       `json:"user_id"`
-	Email  string          `json:"email"`
-	Role   models.UserRole `json:"role"`
+	UserID uuid.UUID `json:"user_id"`
+	Email  string    `json:"email"`
+	Role   string    `json:"role"`
 	jwt.RegisteredClaims
 }
 
@@ -93,11 +93,11 @@ func (j *JWTService) Stop() {
 }
 
 // GenerateToken generates a new JWT token
-func (j *JWTService) GenerateToken(user *models.User) (string, error) {
-	fmt.Printf("Generating token for user %s...\n", user.UserName)
+func (j *JWTService) GenerateToken(user *domain.User) (string, error) {
+	fmt.Printf("Generating token for user %s...\n", user.Email)
 	claims := JWTClaims{
 		UserID: user.ID,
-		Email:  user.UserName,
+		Email:  user.Email,
 		Role:   user.Role,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(j.expirationTime)),
@@ -119,11 +119,11 @@ func (j *JWTService) GenerateToken(user *models.User) (string, error) {
 }
 
 // GenerateRefreshToken generates a refresh token
-func (j *JWTService) GenerateRefreshToken(user *models.User) (string, error) {
-	fmt.Printf("Generating refresh token for user %s...\n", user.UserName)
+func (j *JWTService) GenerateRefreshToken(user *domain.User) (string, error) {
+	fmt.Printf("Generating refresh token for user %s...\n", user.Email)
 	claims := JWTClaims{
 		UserID: user.ID,
-		Email:  user.UserName,
+		Email:  user.Email,
 		Role:   user.Role,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(j.refreshTime)),
