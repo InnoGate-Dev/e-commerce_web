@@ -6,6 +6,7 @@ import (
 	"ecommce-backend/internal/repository"
 	"ecommce-backend/internal/utils"
 	"errors"
+	"regexp"
 	"strings"
 
 	"github.com/google/uuid"
@@ -23,11 +24,26 @@ func NewUserService(repo repository.UserRepository, jwtService *utils.JWTService
 	}
 }
 
-// user login with improved error handling
-func (service *UserService) Login(ctx context.Context, loginRequest struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
-}) (string, error) {
+// LoginRequest struct for login
+type LoginRequest struct {
+	Email    string `json:"email" binding:"required"`
+	Password string `json:"password" binding:"required"`
+}
+
+// UserRegistrationRequest struct for registration
+type UserRegistrationRequest struct {
+	Name         string `json:"name" binding:"required"`
+	Email        string `json:"email" binding:"required,email"`
+	Password     string `json:"password" binding:"required,min=6"`
+	Role         string `json:"role" binding:"required"`
+	BusinessName string `json:"businessname" binding:"required"`
+	Phone        string `json:"phone" binding:"required"`
+	Address      string `json:"address" binding:"required"`
+	ProfileImage string `json:"profileimage" binding:"required"`
+}
+
+// User login with improved error handling
+func (service *UserService) Login(ctx context.Context, loginRequest LoginRequest) (string, error) {
 	// Input validation
 	if strings.TrimSpace(loginRequest.Email) == "" {
 		return "", errors.New("email is required")
@@ -56,105 +72,21 @@ func (service *UserService) Login(ctx context.Context, loginRequest struct {
 	return token, nil
 }
 
-// add user
-func (s *UserService) UserRegister(ctx context.Context, addUser struct {
-	Name         string `json:"name"`
-	Email        string `json:"email"`
-	Password     string `json:"password"`
-	Role         string `json:"role"`
-	Businessname string `json:"businessname"`
-	Phone        string `json:"phone"`
-	Address      string `json:"address"`
-	ProfileImage string `json:"profileimage"`
-}) (string, error) {
-	// Input validation with specific error messages
-	if strings.TrimSpace(addUser.Name) == "" {
-		return "", errors.New("name is required")
-	}
-	if strings.TrimSpace(addUser.Email) == "" {
-		return "", errors.New("email is required")
-	}
-	if strings.TrimSpace(addUser.Password) == "" {
-		return "", errors.New("password is required")
-	}
-	if strings.TrimSpace(addUser.Role) == "" {
-		return "", errors.New("role is required")
-	}
-	if strings.TrimSpace(addUser.Businessname) == "" {
-		return "", errors.New("business name is required")
-	}
-	if strings.TrimSpace(addUser.Phone) == "" {
-		return "", errors.New("phone number is required")
-	}
-	if strings.TrimSpace(addUser.Address) == "" {
-		return "", errors.New("address is required")
-	}
-	if strings.TrimSpace(addUser.ProfileImage) == "" {
-		return "", errors.New("profile image is required")
+// User registration with proper validation
+func (s *UserService) UserRegister(ctx context.Context, req UserRegistrationRequest) (string, error) {
+	// Validate all required fields
+	if err := s.validateUserRegistration(req); err != nil {
+		return "", err
 	}
 
 	// Hash password
-	hashedPassword, err := utils.HashPassword(addUser.Password)
+	hashedPassword, err := utils.HashPassword(req.Password)
 	if err != nil {
 		return "", errors.New("failed to process password")
 	}
 
 	// Check if email already exists
-	exists, err := s.UserRepository.CheckEmailExists(ctx, addUser.Email, nil)
-	if err != nil {
-		return "", errors.New("failed to check email availability")
-	}
-	if exists {
-		return "", errors.New("email already exists")
-	}
-
-	// Create user domain object
-	user := &domain.User{
-		ID:           uuid.New(), // You'll need to import "github.com/google/uuid"
-		Name:         addUser.Name,
-		Email:        addUser.Email,
-		PasswordHash: hashedPassword,
-		Role:         addUser.Role,
-		BusinessName: &addUser.Businessname,
-		Phone:        &addUser.Phone,
-		Address:      &addUser.Address,
-		ProfileImage: &addUser.ProfileImage,
-		// Add other fields like CreatedAt, UpdatedAt if needed
-	}
-
-	// Create user in repository
-	err = s.UserRepository.CreateUser(ctx, user)
-	if err != nil {
-		return "", err
-	}
-
-	return user.ID.String(), nil
-}
-
-// Alternative version with better validation structure
-func (s *UserService) UserRegisterImproved(ctx context.Context, addUser struct {
-	Name         string `json:"name"`
-	Email        string `json:"email"`
-	Password     string `json:"password"`
-	Role         string `json:"role"`
-	Businessname string `json:"businessname"`
-	Phone        string `json:"phone"`
-	Address      string `json:"address"`
-	ProfileImage string `json:"profileimage"`
-}) (string, error) {
-	// Validate all required fields at once
-	if err := s.validateUserRegistration(addUser); err != nil {
-		return "", err
-	}
-
-	// Hash password
-	hashedPassword, err := utils.HashPassword(addUser.Password)
-	if err != nil {
-		return "", errors.New("failed to process password")
-	}
-
-	// Check if email already exists
-	exists, err := s.UserRepository.CheckEmailExists(ctx, addUser.Email, nil)
+	exists, err := s.UserRepository.CheckEmailExists(ctx, req.Email, nil)
 	if err != nil {
 		return "", errors.New("failed to check email availability")
 	}
@@ -165,14 +97,14 @@ func (s *UserService) UserRegisterImproved(ctx context.Context, addUser struct {
 	// Create user domain object
 	user := &domain.User{
 		ID:           uuid.New(),
-		Name:         addUser.Name,
-		Email:        addUser.Email,
+		Name:         req.Name,
+		Email:        req.Email,
 		PasswordHash: hashedPassword,
-		Role:         addUser.Role,
-		BusinessName: &addUser.Businessname,
-		Phone:        &addUser.Phone,
-		Address:      &addUser.Address,
-		ProfileImage: &addUser.ProfileImage,
+		Role:         req.Role,
+		BusinessName: &req.BusinessName,
+		Phone:        &req.Phone,
+		Address:      &req.Address,
+		ProfileImage: &req.ProfileImage,
 	}
 
 	// Create user in repository
@@ -185,25 +117,17 @@ func (s *UserService) UserRegisterImproved(ctx context.Context, addUser struct {
 }
 
 // Helper function for validation
-func (s *UserService) validateUserRegistration(addUser struct {
-	Name         string `json:"name"`
-	Email        string `json:"email"`
-	Password     string `json:"password"`
-	Role         string `json:"role"`
-	Businessname string `json:"businessname"`
-	Phone        string `json:"phone"`
-	Address      string `json:"address"`
-	ProfileImage string `json:"profileimage"`
-}) error {
+func (s *UserService) validateUserRegistration(req UserRegistrationRequest) error {
+	// Check required fields
 	requiredFields := map[string]string{
-		"name":          addUser.Name,
-		"email":         addUser.Email,
-		"password":      addUser.Password,
-		"role":          addUser.Role,
-		"business name": addUser.Businessname,
-		"phone":         addUser.Phone,
-		"address":       addUser.Address,
-		"profile image": addUser.ProfileImage,
+		"name":          req.Name,
+		"email":         req.Email,
+		"password":      req.Password,
+		"role":          req.Role,
+		"business name": req.BusinessName,
+		"phone":         req.Phone,
+		"address":       req.Address,
+		"profile image": req.ProfileImage,
 	}
 
 	for fieldName, fieldValue := range requiredFields {
@@ -212,5 +136,37 @@ func (s *UserService) validateUserRegistration(addUser struct {
 		}
 	}
 
+	// Validate email format
+	if !isValidEmail(req.Email) {
+		return errors.New("invalid email format")
+	}
+
+	// Validate password length
+	if len(req.Password) < 6 {
+		return errors.New("password must be at least 6 characters long")
+	}
+
+	// Validate role (assuming you have specific roles)
+	validRoles := []string{"customer", "seller", "admin"}
+	if !contains(validRoles, strings.ToLower(req.Role)) {
+		return errors.New("invalid role. Must be one of: customer, seller, admin")
+	}
+
 	return nil
+}
+
+// Helper function to validate email format
+func isValidEmail(email string) bool {
+	emailRegex := regexp.MustCompile(`^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$`)
+	return emailRegex.MatchString(email)
+}
+
+// Helper function to check if slice contains a string
+func contains(slice []string, item string) bool {
+	for _, s := range slice {
+		if s == item {
+			return true
+		}
+	}
+	return false
 }
