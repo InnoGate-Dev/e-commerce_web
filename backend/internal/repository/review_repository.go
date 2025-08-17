@@ -8,7 +8,6 @@ import (
 
 	"ecommce-backend/internal/domain"
 	query "ecommce-backend/internal/query/postgres"
-	"ecommce-backend/internal/repository"
 
 	"github.com/google/uuid"
 )
@@ -19,7 +18,7 @@ type reviewRepository struct {
 }
 
 // NewReviewRepository creates a new PostgreSQL review repository
-func NewReviewRepository(db *sql.DB) repository.ReviewRepository {
+func NewReviewRepository(db *sql.DB) ReviewRepository {
 	return &reviewRepository{
 		db:      db,
 		queries: query.New(db),

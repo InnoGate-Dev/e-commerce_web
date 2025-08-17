@@ -8,7 +8,6 @@ import (
 
 	"ecommce-backend/internal/domain"
 	query "ecommce-backend/internal/query/postgres"
-	"ecommce-backend/internal/repository"
 
 	"github.com/google/uuid"
 )
@@ -19,7 +18,7 @@ type requirementRepository struct {
 }
 
 // NewRequirementRepository creates a new PostgreSQL requirement repository
-func NewRequirementRepository(db *sql.DB) repository.RequirementRepository {
+func NewRequirementRepository(db *sql.DB) RequirementRepository {
 	return &requirementRepository{
 		db:      db,
 		queries: query.New(db),
