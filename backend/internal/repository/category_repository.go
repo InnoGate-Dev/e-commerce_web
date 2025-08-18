@@ -141,3 +141,21 @@ func (r *categoryRepository) Delete(ctx context.Context, id uuid.UUID) error {
 
 	return nil
 }
+
+func (r *categoryRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Category, error) {
+	c, err := r.queries.GetCategoryByID(ctx, id)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("category not found")
+		}
+		return nil, fmt.Errorf("failed to get category: %w", err)
+	}
+
+	return &domain.Category{
+		// ID:        stting(c.ID,        // Keep UUID as UUID
+		Name: c.Name,
+		//Images:    c.Images, // Use images from DB record
+		CreatedAt: c.CreatedAt,
+		UpdatedAt: c.UpdatedAt,
+	}, nil
+}

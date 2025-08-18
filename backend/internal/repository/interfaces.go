@@ -28,6 +28,7 @@ type CategoryRepository interface {
 	GetAll(ctx context.Context) ([]*domain.Category, error)
 	Update(ctx context.Context, id uuid.UUID, updates map[string]any) error
 	Delete(ctx context.Context, id uuid.UUID) error
+	GetByID(ctx context.Context, id uuid.UUID) (*domain.Category, error)
 }
 
 type ProductRepository interface {
