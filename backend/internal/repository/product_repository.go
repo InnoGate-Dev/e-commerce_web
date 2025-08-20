@@ -8,7 +8,6 @@ import (
 
 	"ecommce-backend/internal/domain"
 	query "ecommce-backend/internal/query/postgres"
-	"ecommce-backend/internal/repository"
 
 	"github.com/google/uuid"
 	"github.com/lib/pq"
@@ -20,7 +19,7 @@ type productRepository struct {
 }
 
 // NewProductRepository creates a new PostgreSQL product repository
-func NewProductRepository(db *sql.DB) repository.ProductRepository {
+func NewProductRepository(db *sql.DB) ProductRepository {
 	return &productRepository{
 		db:      db,
 		queries: query.New(db),

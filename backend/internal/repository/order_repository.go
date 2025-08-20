@@ -9,7 +9,6 @@ import (
 
 	"ecommce-backend/internal/domain"
 	query "ecommce-backend/internal/query/postgres"
-	"ecommce-backend/internal/repository"
 
 	"github.com/google/uuid"
 )
@@ -19,8 +18,7 @@ type orderRepository struct {
 	queries *query.Queries
 }
 
-// NewOrderRepository creates a new PostgreSQL order repository
-func NewOrderRepository(db *sql.DB) repository.OrderRepository {
+func NewOrderRepository(db *sql.DB) OrderRepository {
 	return &orderRepository{
 		db:      db,
 		queries: query.New(db),

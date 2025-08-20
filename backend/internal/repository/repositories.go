@@ -2,19 +2,17 @@ package repository
 
 import (
 	"database/sql"
-
-	"ecommce-backend/internal/repository"
 )
 
 // Repositories holds all repository instances
 type Repositories struct {
-	User        repository.UserRepository
-	Category    repository.CategoryRepository
-	Product     repository.ProductRepository
-	Quotation   repository.QuotationRepository
-	Order       repository.OrderRepository
-	Review      repository.ReviewRepository
-	Requirement repository.RequirementRepository
+	User        UserRepository
+	Category    CategoryRepository
+	Product     ProductRepository
+	Quotation   QuotationRepository
+	Order       OrderRepository
+	Review      ReviewRepository
+	Requirement RequirementRepository
 }
 
 // NewRepositories creates all repository instances with the given database connection

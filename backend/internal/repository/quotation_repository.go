@@ -9,7 +9,6 @@ import (
 
 	"ecommce-backend/internal/domain"
 	query "ecommce-backend/internal/query/postgres"
-	"ecommce-backend/internal/repository"
 
 	"github.com/google/uuid"
 )
@@ -20,7 +19,7 @@ type quotationRepository struct {
 }
 
 // NewQuotationRepository creates a new PostgreSQL quotation repository
-func NewQuotationRepository(db *sql.DB) repository.QuotationRepository {
+func NewQuotationRepository(db *sql.DB) QuotationRepository {
 	return &quotationRepository{
 		db:      db,
 		queries: query.New(db),

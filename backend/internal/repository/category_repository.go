@@ -7,7 +7,6 @@ import (
 
 	"ecommce-backend/internal/domain"
 	query "ecommce-backend/internal/query/postgres"
-	"ecommce-backend/internal/repository"
 
 	"github.com/google/uuid"
 	"github.com/lib/pq"
@@ -19,7 +18,7 @@ type categoryRepository struct {
 }
 
 // NewCategoryRepository creates a new PostgreSQL category repository
-func NewCategoryRepository(db *sql.DB) repository.CategoryRepository {
+func NewCategoryRepository(db *sql.DB) CategoryRepository {
 	return &categoryRepository{
 		db:      db,
 		queries: query.New(db),
@@ -141,4 +140,22 @@ func (r *categoryRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	}
 
 	return nil
+}
+
+func (r *categoryRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Category, error) {
+	c, err := r.queries.GetCategoryByID(ctx, id)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("category not found")
+		}
+		return nil, fmt.Errorf("failed to get category: %w", err)
+	}
+
+	return &domain.Category{
+		// ID:        stting(c.ID,        // Keep UUID as UUID
+		Name: c.Name,
+		//Images:    c.Images, // Use images from DB record
+		CreatedAt: c.CreatedAt,
+		UpdatedAt: c.UpdatedAt,
+	}, nil
 }
