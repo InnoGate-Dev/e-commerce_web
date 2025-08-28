@@ -1,0 +1,24 @@
+server_host: "localhost"
+server_port: "18080"
+server_mode: "debug"
+server_read_timeout: 30
+server_write_timeout: 30
+
+db_host: "localhost"
+db_port: "5432"
+db_user: "dbuser"
+db_password: "password"
+db_name: "farmer_maneger"
+db_sslmode: "disable"
+db_max_open_conns: 25
+db_max_idle_conns: 25
+db_max_idle_time: 15
+
+redis_host: "localhost"
+redis_port: "6379"
+redis_password: ""
+redis_db: 0
+
+jwt_secret: "verysecretkey"
+jwt_expiration_time: 1440 # 24 hours in minutes
+jwt_refresh_time: 10080 # 7 days in minutes
