@@ -26,12 +26,6 @@ func NewUserHandlers(userService *service.UserService) *UserHandlers {
 	}
 }
 
-// Request/Response structs
-type LoginRequest struct {
-	Email    string `json:"email" validate:"required,email"`
-	Password string `json:"password" validate:"required,min=6"`
-}
-
 type CreateUserRequest struct {
 	Name     string `json:"name" validate:"required,min=2"`
 	Email    string `json:"email" validate:"required,email"`
@@ -89,26 +83,9 @@ func toUserResponse(user *domain.User) *UserResponse {
 	}
 }
 
-// Helper function to send JSON response
-func sendJSONResponse(w http.ResponseWriter, statusCode int, data interface{}) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(statusCode)
-	json.NewEncoder(w).Encode(data)
-}
-
-// Helper function to send error response
-func sendErrorResponse(w http.ResponseWriter, statusCode int, err error, message string) {
-	response := ErrorResponse{
-		Error:   err.Error(),
-		Message: message,
-		Code:    statusCode,
-	}
-	sendJSONResponse(w, statusCode, response)
-}
-
 // Login handles user login
 func (h *UserHandlers) Login(w http.ResponseWriter, r *http.Request) {
-	var req LoginRequest
+	var req domain.LoginRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
 		return
