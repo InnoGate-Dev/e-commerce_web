@@ -3,12 +3,12 @@ package main
 import (
 	"context"
 	"ecommce-backend/internal/config"
-
-	//"ecommce-backend/internal/handlers"
+	"ecommce-backend/internal/handlers"
 	"ecommce-backend/internal/middleware"
 	"ecommce-backend/internal/pkg/database"
 	"ecommce-backend/internal/repository"
 	"ecommce-backend/internal/service"
+	"ecommce-backend/internal/utils"
 	"fmt"
 	"log"
 	"net/http"
@@ -22,13 +22,13 @@ import (
 
 // App holds all the application dependencies
 type App struct {
-	Config      *config.Config
-	DBConn      *database.Database
-	RedisClient *database.RedisClient
-	UserService *service.UserService
-
-	Router *gin.Engine
-	Server *http.Server
+	Config           *config.Config
+	DBConn           *database.Database
+	RedisClient      *database.RedisClient
+	ServiceContainer *service.ServiceContainer
+	HandlerContainer *handlers.HandlerContainer
+	Router           *gin.Engine
+	Server           *http.Server
 }
 
 func main() {
@@ -68,7 +68,7 @@ func (a *App) Initialize() error {
 		return fmt.Errorf("initializing services: %w", err)
 	}
 
-	// Initialize structured handlers
+	// Initialize handlers
 	a.initializeHandlers()
 
 	// Setup router and routes
@@ -78,7 +78,7 @@ func (a *App) Initialize() error {
 	return nil
 }
 
-// initializeDatabase sets up the PostgreSQL connection and repository
+// initializeDatabase sets up the PostgreSQL connection
 func (a *App) initializeDatabase() error {
 	var err error
 
@@ -112,26 +112,25 @@ func (a *App) initializeRedis() error {
 
 // initializeServices sets up all business logic services
 func (a *App) initializeServices() error {
-	// Initialize repositories with the database connection
-	userRepo := repository.NewUserRepository(a.DBConn.DB) // Pass *sql.DB instead of queries
+	// Initialize repositories
+	repos := repository.NewRepositoryContainer(a.DBConn.DB)
 
-	// // JWT Service
-	// jwtService := utils.NewJWTService(
-	// 	a.Config.JWT.Secret,
-	// 	a.Config.JWT.ExpirationTime,
-	// 	a.Config.JWT.RefreshTime,
-	// )
+	// JWT Service
+	jwtService := utils.NewJWTService(
+		a.Config.JWT.Secret,
+		a.Config.JWT.ExpirationTime,
+		a.Config.JWT.RefreshTime,
+	)
 
-	// Initialize services
-	a.UserService = service.NewUserService(userRepo)
+	// Initialize service container
+	a.ServiceContainer = service.NewServiceContainer(repos, jwtService)
 
 	return nil
 }
 
-// initializeHandlers sets up structured handler instances
+// initializeHandlers sets up handler instances
 func (a *App) initializeHandlers() {
-	// a.AdvertisementHandler = handlers.NewAdvertisementHandler(a.AdvertisementService)
-	// a.AdMessageHandler = handlers.NewAdmessageHandler(a.AdMessageService)
+	a.HandlerContainer = handlers.NewHandlerContainer(a.ServiceContainer)
 }
 
 // setupRouter configures the Gin router with middleware
@@ -141,17 +140,18 @@ func (a *App) setupRouter() {
 	a.Router = gin.Default()
 	a.Router.RedirectTrailingSlash = false
 	a.Router.Use(middleware.CORS(middleware.DefaultCORSConfig()))
-
 	a.Router.Use(middleware.Logger())
 	a.Router.Use(middleware.RequestID())
 
+	// Add database to context
 	a.Router.Use(func(c *gin.Context) {
 		c.Set("db", a.DBConn)
+		c.Next()
 	})
 }
 
 func (a *App) setupRoutes() {
-	middleware.NewRateLimiter(a.RedisClient.Client)
+	rateLimiter := middleware.NewRateLimiter(a.RedisClient.Client)
 
 	// Health check route (public)
 	a.Router.GET("/health", func(c *gin.Context) {
@@ -165,24 +165,9 @@ func (a *App) setupRoutes() {
 			"method":  c.Request.Method,
 		})
 	})
-}
 
-// setupUserRoutes configures user-related routes
-func (a *App) setupUserRoutes(rateLimiter *middleware.RateLimiter) {
-	publicRoutes := a.Router.Group("/users")
-	publicRoutes.Use(rateLimiter.AuthRateLimit())
-	{
-		// publicRoutes.POST("/login", handlers.UserLoginHandler(a.UserService))
-		// publicRoutes.POST("/register", handlers.UserRegisterHandler(a.UserService))
-	}
-
-	// Protected routes (all other user routes require authentication)
-	protectedRoutes := a.Router.Group("/users")
-	protectedRoutes.Use(rateLimiter.APIRateLimit())
-	protectedRoutes.Use(middleware.AuthMiddleware(a.Config.JWT.Secret))
-	{
-
-	}
+	// Register all API routes
+	a.HandlerContainer.RegisterRoutes(a.Router, rateLimiter, a.Config.JWT.Secret)
 }
 
 // Start begins the HTTP server with graceful shutdown
@@ -192,8 +177,8 @@ func (a *App) Start() error {
 	a.Server = &http.Server{
 		Addr:         serverAddr,
 		Handler:      a.Router,
-		ReadTimeout:  15 * time.Second,
-		WriteTimeout: 15 * time.Second,
+		ReadTimeout:  time.Duration(a.Config.Server.ReadTimeout) * time.Second,
+		WriteTimeout: time.Duration(a.Config.Server.WriteTimeout) * time.Second,
 		IdleTimeout:  60 * time.Second,
 	}
 

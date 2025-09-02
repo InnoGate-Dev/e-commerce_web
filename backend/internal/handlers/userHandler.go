@@ -438,7 +438,7 @@ func (h *UserHandlers) GetRecentUsers(w http.ResponseWriter, r *http.Request) {
 }
 
 // RegisterRoutes registers all user routes
-func (h *UserHandlers) RegisterRoutes(router *mux.Router) {
+func (h *UserHandlers) RegisterUserRoutes(router *mux.Router) {
 	// Auth routes
 	router.HandleFunc("/auth/login", h.Login).Methods("POST")
 	router.HandleFunc("/auth/register", h.CreateUser).Methods("POST")
