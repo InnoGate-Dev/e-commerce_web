@@ -1,0 +1,389 @@
+package handlers
+
+import (
+	"encoding/json"
+	"net/http"
+	"strconv"
+
+	"ecommce-backend/internal/domain"
+	"ecommce-backend/internal/service"
+
+	"github.com/google/uuid"
+	"github.com/gorilla/mux"
+)
+
+// ProductHandler handles HTTP requests for product operations
+type ProductHandler struct {
+	productService *service.ProductService
+}
+
+// NewProductHandler creates a new ProductHandler instance
+func NewProductHandler(productService *service.ProductService) *ProductHandler {
+	return &ProductHandler{
+		productService: productService,
+	}
+}
+
+// CreateProduct creates a new product
+func (h *ProductHandler) CreateProduct(w http.ResponseWriter, r *http.Request) {
+	// Get user ID from context (assuming authentication middleware has set it)
+	userID, ok := r.Context().Value("user_id").(uuid.UUID)
+	if !ok {
+		sendErrorResponse(w, http.StatusUnauthorized, service.ErrUnauthorized, "Authentication required")
+		return
+	}
+
+	var req domain.CreateProductRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
+		return
+	}
+
+	// Create product domain object
+	product := &domain.Product{
+		ID:          uuid.New(),
+		SellerID:    userID,
+		Name:        req.Name,
+		CategoryID:  req.CategoryID,
+		Price:       req.Price,
+		MinOrderQty: req.MinOrderQty,
+		Type:        req.Type,
+		Description: req.Description,
+		Images:      req.Images,
+	}
+
+	if err := h.productService.Create(r.Context(), product); err != nil {
+		switch err {
+		case service.ErrInvalidInput:
+			sendErrorResponse(w, http.StatusBadRequest, err, "Invalid product details")
+		case service.ErrUserNotFound:
+			sendErrorResponse(w, http.StatusBadRequest, err, "Seller not found")
+		default:
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to create product")
+		}
+		return
+	}
+
+	// Return the created product
+	sendJSONResponse(w, http.StatusCreated, product)
+}
+
+// GetProductByID retrieves a product by ID
+func (h *ProductHandler) GetProductByID(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	idStr, ok := vars["id"]
+	if !ok {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "Product ID is required")
+		return
+	}
+
+	id, err := uuid.Parse(idStr)
+	if err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid product ID format")
+		return
+	}
+
+	product, err := h.productService.GetByID(r.Context(), id)
+	if err != nil {
+		switch err {
+		case service.ErrProductNotFound:
+			sendErrorResponse(w, http.StatusNotFound, err, "Product not found")
+		default:
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to retrieve product")
+		}
+		return
+	}
+
+	sendJSONResponse(w, http.StatusOK, product)
+}
+
+// GetProducts retrieves products with filtering and pagination
+func (h *ProductHandler) GetProducts(w http.ResponseWriter, r *http.Request) {
+	var filter domain.ProductFilter
+
+	// Parse pagination parameters
+	if pageStr := r.URL.Query().Get("page"); pageStr != "" {
+		if page, err := strconv.Atoi(pageStr); err == nil && page > 0 {
+			filter.Page = page
+		} else {
+			filter.Page = 1
+		}
+	} else {
+		filter.Page = 1
+	}
+
+	if limitStr := r.URL.Query().Get("limit"); limitStr != "" {
+		if limit, err := strconv.Atoi(limitStr); err == nil && limit > 0 && limit <= 100 {
+			filter.Limit = limit
+		} else {
+			filter.Limit = 10
+		}
+	} else {
+		filter.Limit = 10
+	}
+
+	// Parse filter parameters
+	if categoryIDStr := r.URL.Query().Get("category_id"); categoryIDStr != "" {
+		if categoryID, err := strconv.Atoi(categoryIDStr); err == nil && categoryID > 0 {
+			filter.CategoryID = &categoryID
+		}
+	}
+
+	if typeStr := r.URL.Query().Get("type"); typeStr != "" {
+		filter.Type = &typeStr
+	}
+
+	if minPriceStr := r.URL.Query().Get("min_price"); minPriceStr != "" {
+		if minPrice, err := strconv.ParseFloat(minPriceStr, 64); err == nil && minPrice >= 0 {
+			filter.MinPrice = &minPrice
+		}
+	}
+
+	if maxPriceStr := r.URL.Query().Get("max_price"); maxPriceStr != "" {
+		if maxPrice, err := strconv.ParseFloat(maxPriceStr, 64); err == nil && maxPrice >= 0 {
+			filter.MaxPrice = &maxPrice
+		}
+	}
+
+	if sellerIDStr := r.URL.Query().Get("seller_id"); sellerIDStr != "" {
+		if sellerID, err := uuid.Parse(sellerIDStr); err == nil {
+			filter.SellerID = &sellerID
+		}
+	}
+
+	if search := r.URL.Query().Get("search"); search != "" {
+		filter.Search = &search
+	}
+
+	products, total, err := h.productService.GetAll(r.Context(), filter)
+	if err != nil {
+		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to retrieve products")
+		return
+	}
+
+	// Create paginated response
+	response := map[string]interface{}{
+		"products":    products,
+		"total":       total,
+		"page":        filter.Page,
+		"limit":       filter.Limit,
+		"total_pages": (total + filter.Limit - 1) / filter.Limit,
+	}
+
+	sendJSONResponse(w, http.StatusOK, response)
+}
+
+// GetSellerProducts retrieves products for a specific seller
+func (h *ProductHandler) GetSellerProducts(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	sellerIDStr, ok := vars["seller_id"]
+	if !ok {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "Seller ID is required")
+		return
+	}
+
+	sellerID, err := uuid.Parse(sellerIDStr)
+	if err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid seller ID format")
+		return
+	}
+
+	// Parse pagination parameters
+	page := 1
+	limit := 10
+
+	if pageStr := r.URL.Query().Get("page"); pageStr != "" {
+		if p, err := strconv.Atoi(pageStr); err == nil && p > 0 {
+			page = p
+		}
+	}
+
+	if limitStr := r.URL.Query().Get("limit"); limitStr != "" {
+		if l, err := strconv.Atoi(limitStr); err == nil && l > 0 && l <= 100 {
+			limit = l
+		}
+	}
+
+	products, total, err := h.productService.GetBySeller(r.Context(), sellerID, page, limit)
+	if err != nil {
+		switch err {
+		case service.ErrUserNotFound:
+			sendErrorResponse(w, http.StatusNotFound, err, "Seller not found")
+		default:
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to retrieve products")
+		}
+		return
+	}
+
+	// Create paginated response
+	response := map[string]interface{}{
+		"products":    products,
+		"total":       total,
+		"page":        page,
+		"limit":       limit,
+		"total_pages": (total + limit - 1) / limit,
+	}
+
+	sendJSONResponse(w, http.StatusOK, response)
+}
+
+// UpdateProduct updates a product
+func (h *ProductHandler) UpdateProduct(w http.ResponseWriter, r *http.Request) {
+	// Get user ID from context (assuming authentication middleware has set it)
+	userID, ok := r.Context().Value("user_id").(uuid.UUID)
+	if !ok {
+		sendErrorResponse(w, http.StatusUnauthorized, service.ErrUnauthorized, "Authentication required")
+		return
+	}
+
+	vars := mux.Vars(r)
+	idStr, ok := vars["id"]
+	if !ok {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "Product ID is required")
+		return
+	}
+
+	id, err := uuid.Parse(idStr)
+	if err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid product ID format")
+		return
+	}
+
+	// Verify the product belongs to the user (could be moved to service layer)
+	product, err := h.productService.GetByID(r.Context(), id)
+	if err != nil {
+		switch err {
+		case service.ErrProductNotFound:
+			sendErrorResponse(w, http.StatusNotFound, err, "Product not found")
+		default:
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to retrieve product")
+		}
+		return
+	}
+
+	// Check if user is the owner of the product or an admin
+	isAdmin := r.Context().Value("user_role") == "admin"
+	if product.SellerID != userID && !isAdmin {
+		sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "You don't have permission to update this product")
+		return
+	}
+
+	var req domain.UpdateProductRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
+		return
+	}
+
+	// Create updates map
+	updates := make(map[string]any)
+	if req.Name != nil {
+		updates["name"] = *req.Name
+	}
+	if req.CategoryID != nil {
+		updates["category_id"] = *req.CategoryID
+	}
+	if req.Price != nil {
+		updates["price"] = *req.Price
+	}
+	if req.MinOrderQty != nil {
+		updates["min_order_qty"] = *req.MinOrderQty
+	}
+	if req.Type != nil {
+		updates["type"] = *req.Type
+	}
+	if req.Description != nil {
+		updates["description"] = *req.Description
+	}
+	if req.Images != nil {
+		updates["images"] = req.Images
+	}
+
+	if len(updates) == 0 {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "No fields to update")
+		return
+	}
+
+	if err := h.productService.Update(r.Context(), id, updates); err != nil {
+		switch err {
+		case service.ErrProductNotFound:
+			sendErrorResponse(w, http.StatusNotFound, err, "Product not found")
+		case service.ErrCategoryNotFound:
+			sendErrorResponse(w, http.StatusBadRequest, err, "Category not found")
+		case service.ErrInvalidInput:
+			sendErrorResponse(w, http.StatusBadRequest, err, "Invalid product details")
+		default:
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to update product")
+		}
+		return
+	}
+
+	sendJSONResponse(w, http.StatusOK, map[string]string{
+		"message": "Product updated successfully",
+	})
+}
+
+// DeleteProduct deletes a product
+func (h *ProductHandler) DeleteProduct(w http.ResponseWriter, r *http.Request) {
+	// Get user ID from context (assuming authentication middleware has set it)
+	userID, ok := r.Context().Value("user_id").(uuid.UUID)
+	if !ok {
+		sendErrorResponse(w, http.StatusUnauthorized, service.ErrUnauthorized, "Authentication required")
+		return
+	}
+
+	vars := mux.Vars(r)
+	idStr, ok := vars["id"]
+	if !ok {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "Product ID is required")
+		return
+	}
+
+	id, err := uuid.Parse(idStr)
+	if err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid product ID format")
+		return
+	}
+
+	// Verify the product belongs to the user (could be moved to service layer)
+	product, err := h.productService.GetByID(r.Context(), id)
+	if err != nil {
+		switch err {
+		case service.ErrProductNotFound:
+			sendErrorResponse(w, http.StatusNotFound, err, "Product not found")
+		default:
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to retrieve product")
+		}
+		return
+	}
+
+	// Check if user is the owner of the product or an admin
+	isAdmin := r.Context().Value("user_role") == "admin"
+	if product.SellerID != userID && !isAdmin {
+		sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "You don't have permission to delete this product")
+		return
+	}
+
+	if err := h.productService.Delete(r.Context(), id); err != nil {
+		switch err {
+		case service.ErrProductNotFound:
+			sendErrorResponse(w, http.StatusNotFound, err, "Product not found")
+		default:
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to delete product")
+		}
+		return
+	}
+
+	sendJSONResponse(w, http.StatusOK, map[string]string{
+		"message": "Product deleted successfully",
+	})
+}
+
+// RegisterRoutes registers product routes
+func (h *ProductHandler) RegisterProductRoutes(router *mux.Router) {
+	router.HandleFunc("/products", h.GetProducts).Methods("GET")
+	router.HandleFunc("/products", h.CreateProduct).Methods("POST")
+	router.HandleFunc("/products/{id}", h.GetProductByID).Methods("GET")
+	router.HandleFunc("/products/{id}", h.UpdateProduct).Methods("PUT")
+	router.HandleFunc("/products/{id}", h.DeleteProduct).Methods("DELETE")
+	router.HandleFunc("/sellers/{seller_id}/products", h.GetSellerProducts).Methods("GET")
+}
