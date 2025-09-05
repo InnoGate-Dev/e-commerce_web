@@ -296,7 +296,7 @@ func (h *OrderHandler) UpdateOrderStatus(w http.ResponseWriter, r *http.Request)
 // DeleteOrder deletes an order
 func (h *OrderHandler) DeleteOrder(w http.ResponseWriter, r *http.Request) {
 	// Get user ID from context (assuming authentication middleware has set it)
-	userID, ok := r.Context().Value("user_id").(uuid.UUID)
+	_, ok := r.Context().Value("user_id").(uuid.UUID)
 	if !ok {
 		sendErrorResponse(w, http.StatusUnauthorized, service.ErrUnauthorized, "Authentication required")
 		return
@@ -338,7 +338,7 @@ func (h *OrderHandler) DeleteOrder(w http.ResponseWriter, r *http.Request) {
 }
 
 // RegisterRoutes registers order routes
-func (h *OrderHandler) RegisterRoutes(router *mux.Router) {
+func (h *OrderHandler) RegisterOrderRoutes(router *mux.Router) {
 	router.HandleFunc("/orders", h.CreateOrder).Methods("POST")
 	router.HandleFunc("/orders/{id}", h.GetOrderByID).Methods("GET")
 	router.HandleFunc("/orders/{id}/status", h.UpdateOrderStatus).Methods("PUT")
