@@ -3,6 +3,7 @@ package domain
 import (
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/lib/pq"
 )
 
@@ -18,10 +19,10 @@ type Category struct {
 
 // Get single category or list
 type GetCategoryRequest struct {
-	ID       *int   `json:"id,omitempty" validate:"omitempty,gt=0"`
-	Page     int    `json:"page,omitempty" validate:"omitempty,gte=1"`
-	PageSize int    `json:"page_size,omitempty" validate:"omitempty,gte=1,lte=100"`
-	Search   string `json:"search,omitempty"`
+	ID       *uuid.UUID `json:"id,omitempty" validate:"omitempty,gt=0"`
+	Page     int        `json:"page,omitempty" validate:"omitempty,gte=1"`
+	PageSize int        `json:"page_size,omitempty" validate:"omitempty,gte=1,lte=100"`
+	Search   string     `json:"search,omitempty"`
 }
 
 type CreateCategoryRequest struct {
