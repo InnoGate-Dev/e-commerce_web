@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/gorilla/mux"
 )
 
@@ -62,7 +63,7 @@ func (h *CategoryHandler) GetCategories(w http.ResponseWriter, r *http.Request) 
 
 	// Parse query parameters
 	if idStr := r.URL.Query().Get("id"); idStr != "" {
-		id, err := strconv.Atoi(idStr)
+		id, err := uuid.Parse(idStr)
 		if err != nil {
 			sendErrorResponse(w, http.StatusBadRequest, err, "Invalid category ID format")
 			return
@@ -91,8 +92,6 @@ func (h *CategoryHandler) GetCategories(w http.ResponseWriter, r *http.Request) 
 	} else {
 		req.PageSize = 10
 	}
-
-	req.Search = r.URL.Query().Get("search")
 
 	// If specific category ID is requested
 	if req.ID != nil {
@@ -126,25 +125,11 @@ func (h *CategoryHandler) GetCategories(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	// Apply filtering by search query if provided
-	var filteredCategories []*domain.Category
-	if req.Search != "" {
-		// Simple search implementation - can be enhanced with more sophisticated search logic
-		for _, cat := range categories {
-			if containsIgnoreCase(cat.Name, req.Search) {
-				filteredCategories = append(filteredCategories, cat)
-			}
-		}
-	} else {
-		filteredCategories = categories
-	}
-
 	// Apply pagination
-	total := len(filteredCategories)
+	total := len(categories)
 	start := (req.Page - 1) * req.PageSize
 	end := start + req.PageSize
 	if start >= total {
-		// Return empty result if start index is beyond total
 		sendJSONResponse(w, http.StatusOK, domain.ListCategoriesResponse{
 			Categories: []domain.CategoryResponse{},
 			Total:      total,
@@ -161,11 +146,11 @@ func (h *CategoryHandler) GetCategories(w http.ResponseWriter, r *http.Request) 
 	responseItems := make([]domain.CategoryResponse, 0, end-start)
 	for i := start; i < end; i++ {
 		responseItems = append(responseItems, domain.CategoryResponse{
-			ID:        filteredCategories[i].ID,
-			Name:      filteredCategories[i].Name,
-			Images:    filteredCategories[i].Images,
-			CreatedAt: filteredCategories[i].CreatedAt,
-			UpdatedAt: filteredCategories[i].UpdatedAt,
+			ID:        categories[i].ID,
+			Name:      categories[i].Name,
+			Images:    categories[i].Images,
+			CreatedAt: categories[i].CreatedAt,
+			UpdatedAt: categories[i].UpdatedAt,
 		})
 	}
 
@@ -188,7 +173,7 @@ func (h *CategoryHandler) GetCategoryByID(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	id, err := strconv.Atoi(idStr)
+	id, err := uuid.Parse(idStr)
 	if err != nil {
 		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid category ID format")
 		return
@@ -225,7 +210,7 @@ func (h *CategoryHandler) UpdateCategory(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	id, err := strconv.Atoi(idStr)
+	id, err := uuid.Parse(idStr)
 	if err != nil {
 		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid category ID format")
 		return
@@ -277,7 +262,7 @@ func (h *CategoryHandler) DeleteCategory(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	id, err := strconv.Atoi(idStr)
+	id, err := uuid.Parse(idStr)
 	if err != nil {
 		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid category ID format")
 		return
@@ -299,7 +284,7 @@ func (h *CategoryHandler) DeleteCategory(w http.ResponseWriter, r *http.Request)
 }
 
 // RegisterRoutes registers category routes
-func (h *CategoryHandler) RegisterRoutes(router *mux.Router) {
+func (h *CategoryHandler) RegisterCategoryRoutes(router *mux.Router) {
 	router.HandleFunc("/categories", h.GetCategories).Methods("GET")
 	router.HandleFunc("/categories", h.CreateCategory).Methods("POST")
 	router.HandleFunc("/categories/{id}", h.GetCategoryByID).Methods("GET")
