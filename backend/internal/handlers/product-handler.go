@@ -379,7 +379,7 @@ func (h *ProductHandler) DeleteProduct(w http.ResponseWriter, r *http.Request) {
 }
 
 // RegisterRoutes registers product routes
-func (h *ProductHandler) RegisterRoutes(router *mux.Router) {
+func (h *ProductHandler) RegisterProductRoutes(router *mux.Router) {
 	router.HandleFunc("/products", h.GetProducts).Methods("GET")
 	router.HandleFunc("/products", h.CreateProduct).Methods("POST")
 	router.HandleFunc("/products/{id}", h.GetProductByID).Methods("GET")
