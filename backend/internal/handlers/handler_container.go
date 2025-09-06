@@ -32,12 +32,14 @@ func NewHandlerContainer(services *service.ServiceContainer) *HandlerContainer {
 
 // RegisterRoutes registers all handlers with the router
 func (h *HandlerContainer) RegisterRoutes(router *mux.Router) {
+	api := router.PathPrefix("/api").Subrouter()
+
 	// Register all handler routes
-	h.UserHandler.RegisterRoutes(router)
-	h.CategoryHandler.RegisterRoutes(router)
-	h.ProductHandler.RegisterRoutes(router)
-	h.QuotationHandler.RegisterRoutes(router)
-	h.OrderHandler.RegisterRoutes(router)
-	h.ReviewHandler.RegisterRoutes(router)
-	h.RequirementHandler.RegisterRoutes(router)
+	h.UserHandler.RegisterUserRoutes(api)
+	h.CategoryHandler.RegisterCategoryRoutes(api)
+	h.ProductHandler.RegisterProductRoutes(api)
+	h.QuotationHandler.RegisterQuotationRoutes(api)
+	h.OrderHandler.RegisterOrderRoutes(api)
+	h.ReviewHandler.RegisterReviewRoutes(api)
+	h.RequirementHandler.RegisterRequirementRoutes(api)
 }
