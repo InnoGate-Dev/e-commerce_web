@@ -4,8 +4,6 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
-
-	"github.com/gin-gonic/gin"
 )
 
 // CORSConfig holds CORS configuration
@@ -77,65 +75,67 @@ func ProductionCORSConfig(allowedOrigins []string) *CORSConfig {
 	}
 }
 
-// CORS returns a Gin CORS middleware
-func CORS(config *CORSConfig) gin.HandlerFunc {
+// CORS returns a Gorilla Mux middleware
+func CORS(config *CORSConfig) func(http.Handler) http.Handler {
 	if config == nil {
 		config = DefaultCORSConfig()
 	}
 
-	return func(c *gin.Context) {
-		origin := c.GetHeader("Origin")
-		// --- BEST PRACTICE ---
-		// Add Vary: Origin header. This tells caches that the response may vary
-		// based on the request's Origin header.
-		c.Header("Vary", "Origin")
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			origin := r.Header.Get("Origin")
+			// --- BEST PRACTICE ---
+			// Add Vary: Origin header. This tells caches that the response may vary
+			// based on the request's Origin header.
+			w.Header().Add("Vary", "Origin")
 
-		// --- REFINED LOGIC ---
-		// Check if the origin is allowed
-		if origin != "" {
-			allowed := false
-			if config.AllowAllOrigins {
-				allowed = true
-			} else {
-				if isOriginAllowed(origin, config.AllowedOrigins) {
+			// --- REFINED LOGIC ---
+			// Check if the origin is allowed
+			if origin != "" {
+				allowed := false
+				if config.AllowAllOrigins {
 					allowed = true
-				}
-			}
-
-			if allowed {
-				// If credentials are allowed, the origin cannot be a wildcard.
-				// We must reflect the specific origin from the request.
-				if config.AllowCredentials {
-					c.Header("Access-Control-Allow-Origin", origin)
 				} else {
-					// If no credentials, we can use a wildcard.
-					c.Header("Access-Control-Allow-Origin", "*")
+					if isOriginAllowed(origin, config.AllowedOrigins) {
+						allowed = true
+					}
 				}
 
-				c.Header("Access-Control-Allow-Methods", strings.Join(config.AllowedMethods, ", "))
-				c.Header("Access-Control-Allow-Headers", strings.Join(config.AllowedHeaders, ", "))
+				if allowed {
+					// If credentials are allowed, the origin cannot be a wildcard.
+					// We must reflect the specific origin from the request.
+					if config.AllowCredentials {
+						w.Header().Set("Access-Control-Allow-Origin", origin)
+					} else {
+						// If no credentials, we can use a wildcard.
+						w.Header().Set("Access-Control-Allow-Origin", "*")
+					}
 
-				if config.AllowCredentials {
-					c.Header("Access-Control-Allow-Credentials", "true")
-				}
+					w.Header().Set("Access-Control-Allow-Methods", strings.Join(config.AllowedMethods, ", "))
+					w.Header().Set("Access-Control-Allow-Headers", strings.Join(config.AllowedHeaders, ", "))
 
-				if len(config.ExposedHeaders) > 0 {
-					c.Header("Access-Control-Expose-Headers", strings.Join(config.ExposedHeaders, ", "))
-				}
+					if config.AllowCredentials {
+						w.Header().Set("Access-Control-Allow-Credentials", "true")
+					}
 
-				if config.MaxAge > 0 {
-					c.Header("Access-Control-Max-Age", strconv.Itoa(config.MaxAge))
+					if len(config.ExposedHeaders) > 0 {
+						w.Header().Set("Access-Control-Expose-Headers", strings.Join(config.ExposedHeaders, ", "))
+					}
+
+					if config.MaxAge > 0 {
+						w.Header().Set("Access-Control-Max-Age", strconv.Itoa(config.MaxAge))
+					}
 				}
 			}
-		}
 
-		// Handle preflight request
-		if c.Request.Method == http.MethodOptions {
-			c.AbortWithStatus(http.StatusNoContent)
-			return
-		}
+			// Handle preflight request
+			if r.Method == http.MethodOptions {
+				w.WriteHeader(http.StatusNoContent)
+				return
+			}
 
-		c.Next()
+			next.ServeHTTP(w, r)
+		})
 	}
 }
 
@@ -159,7 +159,7 @@ func isOriginAllowed(origin string, allowedOrigins []string) bool {
 }
 
 // CORSWithOrigins is a convenience function to create CORS middleware with specific origins
-func CORSWithOrigins(origins ...string) gin.HandlerFunc {
+func CORSWithOrigins(origins ...string) func(http.Handler) http.Handler {
 	// If "*" is in the origins and you want to allow all, it's better to use
 	// a config that sets AllowAllOrigins to true explicitly.
 	// For now, this directs to the Production config.
