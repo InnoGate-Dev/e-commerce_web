@@ -8,7 +8,7 @@ import (
 	"ecommce-backend/internal/pkg/database"
 	"ecommce-backend/internal/repository"
 	"ecommce-backend/internal/service"
-	"ecommce-backend/internal/utils"
+	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
@@ -17,7 +17,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/gin-gonic/gin"
+	"github.com/gorilla/mux"
 )
 
 // App holds all the application dependencies
@@ -27,7 +27,7 @@ type App struct {
 	RedisClient      *database.RedisClient
 	ServiceContainer *service.ServiceContainer
 	HandlerContainer *handlers.HandlerContainer
-	Router           *gin.Engine
+	Router           *mux.Router
 	Server           *http.Server
 }
 
@@ -113,17 +113,22 @@ func (a *App) initializeRedis() error {
 // initializeServices sets up all business logic services
 func (a *App) initializeServices() error {
 	// Initialize repositories
-	repos := repository.NewRepositoryContainer(a.DBConn.DB)
+	repos := repository.NewRepositories(a.DBConn.DB)
 
-	// JWT Service
-	jwtService := utils.NewJWTService(
-		a.Config.JWT.Secret,
-		a.Config.JWT.ExpirationTime,
-		a.Config.JWT.RefreshTime,
-	)
+	// JWT Secret for auth middleware if needed
+	// Uncomment when implementing authentication
+	// jwtSecret := a.Config.JWT.Secret
 
 	// Initialize service container
-	a.ServiceContainer = service.NewServiceContainer(repos, jwtService)
+	a.ServiceContainer = service.NewServiceContainer(
+		repos.User,
+		repos.Category,
+		repos.Product,
+		repos.Quotation,
+		repos.Order,
+		repos.Review,
+		repos.Requirement,
+	)
 
 	return nil
 }
@@ -133,41 +138,49 @@ func (a *App) initializeHandlers() {
 	a.HandlerContainer = handlers.NewHandlerContainer(a.ServiceContainer)
 }
 
-// setupRouter configures the Gin router with middleware
+// setupRouter configures the Gorilla Mux router with middleware
 func (a *App) setupRouter() {
-	gin.SetMode(a.Config.Server.Mode)
+	a.Router = mux.NewRouter()
+	a.Router.StrictSlash(false)
 
-	a.Router = gin.Default()
-	a.Router.RedirectTrailingSlash = false
-	a.Router.Use(middleware.CORS(middleware.DefaultCORSConfig()))
+	// Apply middleware
+	corsConfig := middleware.DefaultCORSConfig()
+	a.Router.Use(middleware.CORS(corsConfig))
 	a.Router.Use(middleware.Logger())
 	a.Router.Use(middleware.RequestID())
+	a.Router.Use(middleware.DatabaseMiddleware(a.DBConn))
 
-	// Add database to context
-	a.Router.Use(func(c *gin.Context) {
-		c.Set("db", a.DBConn)
-		c.Next()
-	})
+	// Apply auth middleware where needed
+	// Example:
+	// jwtSecret := a.Config.JWT.Secret
+	// apiRouter := a.Router.PathPrefix("/api").Subrouter()
+	// apiRouter.Use(middleware.AuthMiddleware(jwtSecret))
 }
 
 func (a *App) setupRoutes() {
-	rateLimiter := middleware.NewRateLimiter(a.RedisClient.Client)
+	//rateLimiter := middleware.NewRateLimiter(a.RedisClient.Client)
 
 	// Health check route (public)
-	a.Router.GET("/health", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{"status": "healthy"})
-	})
-
-	a.Router.GET("/test-cors", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{
-			"message": "CORS is working!",
-			"origin":  c.GetHeader("Origin"),
-			"method":  c.Request.Method,
+	a.Router.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		json.NewEncoder(w).Encode(map[string]string{
+			"status": "healthy",
 		})
-	})
+	}).Methods("GET")
+
+	a.Router.HandleFunc("/test-cors", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		json.NewEncoder(w).Encode(map[string]string{
+			"message": "CORS is working!",
+			"origin":  r.Header.Get("Origin"),
+			"method":  r.Method,
+		})
+	}).Methods("GET")
 
 	// Register all API routes
-	a.HandlerContainer.RegisterRoutes(a.Router, rateLimiter, a.Config.JWT.Secret)
+	a.HandlerContainer.RegisterRoutes(a.Router)
 }
 
 // Start begins the HTTP server with graceful shutdown
