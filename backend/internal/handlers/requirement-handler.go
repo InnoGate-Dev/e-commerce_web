@@ -333,7 +333,7 @@ func (h *RequirementHandler) DeleteRequirement(w http.ResponseWriter, r *http.Re
 }
 
 // RegisterRoutes registers requirement routes
-func (h *RequirementHandler) RegisterRoutes(router *mux.Router) {
+func (h *RequirementHandler) RegisterRequirementRoutes(router *mux.Router) {
 	router.HandleFunc("/requirements", h.GetAllRequirements).Methods("GET")
 	router.HandleFunc("/requirements", h.CreateRequirement).Methods("POST")
 	router.HandleFunc("/requirements/{id}", h.GetRequirementByID).Methods("GET")
