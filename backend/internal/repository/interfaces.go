@@ -9,6 +9,7 @@ import (
 
 type UserRepository interface {
 	UserLogin(ctx context.Context, email, password string) (*domain.User, error)
+	UserLogout(ctx context.Context, id uuid.UUID) error
 	CreateUser(ctx context.Context, user *domain.User) error
 	UpdateUser(ctx context.Context, id uuid.UUID, updates map[string]any) error
 	GetUser(ctx context.Context, id uuid.UUID) (*domain.User, error)

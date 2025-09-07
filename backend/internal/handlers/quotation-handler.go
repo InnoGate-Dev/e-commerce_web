@@ -530,7 +530,7 @@ func (h *QuotationHandler) DeleteQuotation(w http.ResponseWriter, r *http.Reques
 }
 
 // RegisterRoutes registers quotation routes
-func (h *QuotationHandler) RegisterRoutes(router *mux.Router) {
+func (h *QuotationHandler) RegisterQuotationRoutes(router *mux.Router) {
 	router.HandleFunc("/quotations", h.CreateQuotation).Methods("POST")
 	router.HandleFunc("/quotations/{id}", h.GetQuotationByID).Methods("GET")
 	router.HandleFunc("/quotations/{id}", h.UpdateQuotation).Methods("PUT")

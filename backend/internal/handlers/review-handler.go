@@ -304,7 +304,7 @@ func (h *ReviewHandler) DeleteReview(w http.ResponseWriter, r *http.Request) {
 }
 
 // RegisterRoutes registers review routes
-func (h *ReviewHandler) RegisterRoutes(router *mux.Router) {
+func (h *ReviewHandler) RegisterReviewRoutes(router *mux.Router) {
 	router.HandleFunc("/reviews/{id}", h.GetReviewByID).Methods("GET")
 	router.HandleFunc("/reviews/{id}", h.UpdateReview).Methods("PUT")
 	router.HandleFunc("/reviews/{id}", h.DeleteReview).Methods("DELETE")

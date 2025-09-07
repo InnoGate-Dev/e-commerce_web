@@ -30,14 +30,20 @@ func NewHandlerContainer(services *service.ServiceContainer) *HandlerContainer {
 	}
 }
 
-// RegisterRoutes registers all handlers with the router
-func (h *HandlerContainer) RegisterRoutes(router *mux.Router) {
-	// Register all handler routes
-	h.UserHandler.RegisterRoutes(router)
-	h.CategoryHandler.RegisterRoutes(router)
-	h.ProductHandler.RegisterRoutes(router)
-	h.QuotationHandler.RegisterRoutes(router)
-	h.OrderHandler.RegisterRoutes(router)
-	h.ReviewHandler.RegisterRoutes(router)
-	h.RequirementHandler.RegisterRoutes(router)
+// RegisterPublicRoutes registers routes that don't require authentication
+func (h *HandlerContainer) RegisterPublicRoutes(router *mux.Router) {
+	// Register only public routes (auth routes)
+	h.UserHandler.RegisterPublicRoutes(router)
+}
+
+// RegisterProtectedRoutes registers routes that require authentication
+func (h *HandlerContainer) RegisterProtectedRoutes(router *mux.Router) {
+	// Register all protected routes
+	h.UserHandler.RegisterProtectedRoutes(router)
+	h.CategoryHandler.RegisterCategoryRoutes(router)
+	h.ProductHandler.RegisterProductRoutes(router)
+	h.QuotationHandler.RegisterQuotationRoutes(router)
+	h.OrderHandler.RegisterOrderRoutes(router)
+	h.ReviewHandler.RegisterReviewRoutes(router)
+	h.RequirementHandler.RegisterRequirementRoutes(router)
 }

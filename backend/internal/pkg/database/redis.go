@@ -10,12 +10,20 @@ import (
 	"github.com/go-redis/redis/v8"
 )
 
+// Global redis client instance
+var globalRedisClient *RedisClient
+
 type RedisClient struct {
 	Client *redis.Client
 }
 
 // NewRedisConnection creates a new Redis connection
 func NewRedisConnection(cfg *config.Config) (*RedisClient, error) {
+
+	// Return existing client if available
+	if globalRedisClient != nil {
+		return globalRedisClient, nil
+	}
 
 	if cfg == nil {
 		return nil, fmt.Errorf("redis configuration is nil")
@@ -45,7 +53,9 @@ func NewRedisConnection(cfg *config.Config) (*RedisClient, error) {
 
 	log.Println("Successfully connected to Redis")
 
-	return &RedisClient{Client: rdb}, nil
+	// Store the client in the global variable
+	globalRedisClient = &RedisClient{Client: rdb}
+	return globalRedisClient, nil
 }
 
 // Set stores a key-value pair with expiration
@@ -64,5 +74,24 @@ func (r *RedisClient) Delete(ctx context.Context, keys ...string) error {
 }
 
 func (r *RedisClient) Close() error {
-	return r.Client.Close()
+	if r.Client != nil {
+		err := r.Client.Close()
+		if err == nil {
+			// Clear global client on successful close
+			if globalRedisClient == r {
+				globalRedisClient = nil
+			}
+		}
+		return err
+	}
+	return nil
+}
+
+// GetRedisClient returns the global Redis client instance
+// If the client doesn't exist yet, returns nil and an error
+func GetRedisClient() (*redis.Client, error) {
+	if globalRedisClient == nil {
+		return nil, fmt.Errorf("Redis client not initialized")
+	}
+	return globalRedisClient.Client, nil
 }

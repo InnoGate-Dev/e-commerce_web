@@ -112,6 +112,20 @@ func (s *UserService) GetUserByEmail(ctx context.Context, email string) (*domain
 	return user, nil
 }
 
+func (s *UserService) Logout(ctx context.Context, id uuid.UUID) error {
+	if id == uuid.Nil {
+		return ErrInvalidInput
+	}
+
+	// Check if user exists
+	_, err := s.userRepo.GetUser(ctx, id)
+	if err != nil {
+		return ErrUserNotFound
+	}
+
+	return s.userRepo.UserLogout(ctx, id)
+}
+
 func (s *UserService) DeleteUser(ctx context.Context, id uuid.UUID) error {
 	// Check if user exists
 	_, err := s.userRepo.GetUser(ctx, id)

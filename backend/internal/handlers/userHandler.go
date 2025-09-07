@@ -2,11 +2,16 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"time"
 
+	"ecommce-backend/internal/config"
 	"ecommce-backend/internal/domain"
+	"ecommce-backend/internal/middleware"
+	"ecommce-backend/internal/pkg/database"
 	"ecommce-backend/internal/service"
 
 	"github.com/google/uuid"
@@ -16,13 +21,18 @@ import (
 
 // UserHandlers contains HTTP handlers for user operations
 type UserHandlers struct {
-	userService *service.UserService
+	userService    *service.UserService
+	tokenBlacklist *middleware.TokenBlacklist
 }
 
 // NewUserHandlers creates a new UserHandlers instance
 func NewUserHandlers(userService *service.UserService) *UserHandlers {
+	// Get Redis client for token blacklist
+	redisClient, _ := database.GetRedisClient()
+
 	return &UserHandlers{
-		userService: userService,
+		userService:    userService,
+		tokenBlacklist: middleware.NewTokenBlacklist(redisClient),
 	}
 }
 
@@ -55,6 +65,10 @@ type UserResponse struct {
 type LoginResponse struct {
 	User  *UserResponse `json:"user"`
 	Token string        `json:"token,omitempty"` // Add JWT token if you implement auth
+}
+
+type LogoutResponse struct {
+	Message string `json:"message"`
 }
 
 type PaginatedUsersResponse struct {
@@ -104,12 +118,88 @@ func (h *UserHandlers) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Get JWT secret directly from config for consistency
+	jwtSecret := config.JWTGlobalConfig.SecretKey
+	if jwtSecret == "" {
+		log.Println("CRITICAL: JWT secret is empty!")
+		sendErrorResponse(w, http.StatusInternalServerError, fmt.Errorf("JWT configuration error"), "Authentication service unavailable")
+		return
+	}
+	log.Printf("Login: Using JWT secret (length: %d) to generate token", len(jwtSecret))
+
+	// Generate JWT token
+	token, err := middleware.GenerateToken(user.ID, user.Name, user.Role, []byte(jwtSecret), config.JWTGlobalConfig.ExpirationTime)
+	if err != nil {
+		log.Printf("Error generating token: %v", err)
+		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to generate authentication token")
+		return
+	}
+
+	// Log successful token generation
+	log.Printf("Successfully generated token for user: %s with role: %s", user.Name, user.Role)
+
 	response := LoginResponse{
-		User: toUserResponse(user),
-		// Token: generateJWTToken(user), // Implement JWT token generation
+		User:  toUserResponse(user),
+		Token: token,
 	}
 
 	sendJSONResponse(w, http.StatusOK, response)
+}
+
+// Logout handles user logout
+func (h *UserHandlers) Logout(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	idStr, ok := vars["id"]
+	if !ok {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "User ID is required")
+		return
+	}
+
+	id, err := uuid.Parse(idStr)
+	if err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid user ID format")
+		return
+	}
+
+	// Get the token from the request
+	tokenString, err := middleware.GetRawToken(r)
+	if err != nil {
+		// Log the error but continue with logout process
+		// This allows users to log out even if their token is missing/invalid
+		// which might happen if they're trying to log out after their session expired
+		log.Printf("Warning during logout for user %s: %v", id, err)
+	}
+
+	// Add the token to the blacklist if we have one
+	if tokenString != "" {
+		if err := h.tokenBlacklist.BlacklistToken(r.Context(), tokenString, 0); err != nil {
+			log.Printf("Warning: Failed to blacklist token during logout: %v", err)
+			// Continue with logout process even if blacklisting fails
+		}
+	}
+
+	// Also blacklist all tokens for this user (more comprehensive)
+	if err := h.tokenBlacklist.BlacklistUserTokens(r.Context(), id); err != nil {
+		log.Printf("Warning: Failed to blacklist user tokens during logout: %v", err)
+		// Continue with logout process even if blacklisting fails
+	}
+
+	// Also log out the user in the database
+	if err := h.userService.Logout(r.Context(), id); err != nil {
+		switch err {
+		case service.ErrInvalidInput:
+			sendErrorResponse(w, http.StatusBadRequest, err, "Valid user ID is required")
+		case service.ErrUserNotFound:
+			sendErrorResponse(w, http.StatusNotFound, err, "User not found")
+		default:
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to logout user")
+		}
+		return
+	}
+
+	sendJSONResponse(w, http.StatusOK, LogoutResponse{
+		Message: "User logged out successfully",
+	})
 }
 
 // CreateUser handles user creation
@@ -437,11 +527,17 @@ func (h *UserHandlers) GetRecentUsers(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// RegisterRoutes registers all user routes
-func (h *UserHandlers) RegisterUserRoutes(router *mux.Router) {
-	// Auth routes
-	router.HandleFunc("/auth/login", h.Login).Methods("POST")
-	router.HandleFunc("/auth/register", h.CreateUser).Methods("POST")
+// RegisterPublicRoutes registers public routes that don't require authentication
+func (h *UserHandlers) RegisterPublicRoutes(router *mux.Router) {
+	// Auth routes - these are public
+	router.HandleFunc("/auth/login", h.Login).Methods("POST", "OPTIONS")
+	router.HandleFunc("/auth/register", h.CreateUser).Methods("POST", "OPTIONS")
+}
+
+// RegisterProtectedRoutes registers routes that require authentication
+func (h *UserHandlers) RegisterProtectedRoutes(router *mux.Router) {
+	// Auth logout route (requires authentication)
+	router.HandleFunc("/auth/logout/{id}", h.Logout).Methods("POST")
 
 	// User CRUD routes
 	router.HandleFunc("/users", h.GetAllUsers).Methods("GET")

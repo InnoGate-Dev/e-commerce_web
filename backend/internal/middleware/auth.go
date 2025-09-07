@@ -1,12 +1,13 @@
 package middleware
 
 import (
+	"context"
 	"fmt"
+	"log"
 	"net/http"
 	"strings"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 )
@@ -26,133 +27,142 @@ type Claims struct {
 	jwt.RegisteredClaims
 }
 
-func AuthMiddleware(jwtSecret string) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		// Extract token from Authorization header
-		authHeader := c.GetHeader("Authorization")
-		if authHeader == "" {
-			c.JSON(http.StatusUnauthorized, gin.H{
-				"error": "Authorization header missing",
-			})
-			c.Abort()
-			return
-		}
-
-		// Check Bearer prefix
-		const bearerPrefix = "Bearer "
-		if !strings.HasPrefix(authHeader, bearerPrefix) {
-			c.JSON(http.StatusUnauthorized, gin.H{
-				"error": "Invalid authorization header format",
-			})
-			c.Abort()
-			return
-		}
-
-		// Extract token
-		tokenString := strings.TrimPrefix(authHeader, bearerPrefix)
-		if tokenString == "" {
-			c.JSON(http.StatusUnauthorized, gin.H{
-				"error": "Token is empty",
-			})
-			c.Abort()
-			return
-		}
-
-		// Validate token
-		claims, err := validateToken(tokenString, []byte(jwtSecret))
-		if err != nil {
-			c.JSON(http.StatusUnauthorized, gin.H{
-				"error": fmt.Sprintf("Invalid token: %v", err),
-			})
-			c.Abort()
-			return
-		}
-
-		// Add user information to Gin context
-		c.Set(UserIDKey, claims.UserID)
-		c.Set(UsernameKey, claims.Username)
-		c.Set(UserRoleKey, claims.Role)
-
-		c.Next()
+// AuthMiddleware creates middleware that validates JWT tokens
+func AuthMiddleware(jwtSecret string) func(http.Handler) http.Handler {
+	// Log and handle empty secret (this should never happen in production)
+	if jwtSecret == "" {
+		log.Println("CRITICAL: Empty JWT secret provided to AuthMiddleware. Authentication will fail.")
 	}
-}
 
-func GinRequireRole(role string) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		userRole, exists := c.Get(UserRoleKey)
-		if !exists {
-			c.JSON(http.StatusUnauthorized, gin.H{
-				"error": "User role not found in context",
-			})
-			c.Abort()
-			return
-		}
+	// Store the secret at middleware creation time
+	secretBytes := []byte(jwtSecret)
 
-		// Safe type assertion
-		roleStr, ok := userRole.(string)
-		if !ok {
-			c.JSON(http.StatusInternalServerError, gin.H{
-				"error": "Invalid role type in context",
-			})
-			c.Abort()
-			return
-		}
+	// Log successful middleware initialization (without revealing the actual secret)
+	log.Printf("JWT Auth middleware initialized with secret length: %d", len(secretBytes))
 
-		if roleStr != role {
-			c.JSON(http.StatusForbidden, gin.H{
-				"error": "Insufficient permissions",
-			})
-			c.Abort()
-			return
-		}
-
-		c.Next()
-	}
-}
-
-func GinRequireRoles(roles ...string) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		userRole, exists := c.Get(UserRoleKey)
-		if !exists {
-			c.JSON(http.StatusUnauthorized, gin.H{
-				"error": "User role not found in context",
-			})
-			c.Abort()
-			return
-		}
-
-		// Safe type assertion
-		roleStr, ok := userRole.(string)
-		if !ok {
-			c.JSON(http.StatusInternalServerError, gin.H{
-				"error": "Invalid role type in context",
-			})
-			c.Abort()
-			return
-		}
-
-		hasRole := false
-		for _, role := range roles {
-			if roleStr == role {
-				hasRole = true
-				break
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// Extract token from Authorization header
+			authHeader := r.Header.Get("Authorization")
+			if authHeader == "" {
+				http.Error(w, "Authorization header missing", http.StatusUnauthorized)
+				return
 			}
-		}
 
-		if !hasRole {
-			c.JSON(http.StatusForbidden, gin.H{
-				"error": "Insufficient permissions",
-			})
-			c.Abort()
-			return
-		}
+			// Check Bearer prefix
+			const bearerPrefix = "Bearer "
+			if !strings.HasPrefix(authHeader, bearerPrefix) {
+				http.Error(w, "Invalid authorization header format", http.StatusUnauthorized)
+				return
+			}
 
-		c.Next()
+			// Extract token
+			tokenString := strings.TrimPrefix(authHeader, bearerPrefix)
+			if tokenString == "" {
+				http.Error(w, "Token is empty", http.StatusUnauthorized)
+				return
+			}
+
+			// Validate token using the secret from closure
+			claims, err := validateToken(tokenString, secretBytes)
+			if err != nil {
+				// Log detailed error for debugging but return generic message to user
+				log.Printf("Token validation failed: %v (token length: %d)", err, len(tokenString))
+
+				// Return a more friendly error message based on error type
+				errMsg := "Authentication failed: your session has expired or is invalid"
+				if strings.Contains(err.Error(), "signature") {
+					log.Printf("CRITICAL: Token signature validation failed. This could indicate mismatched JWT secrets between token generation and validation.")
+				}
+
+				http.Error(w, errMsg, http.StatusUnauthorized)
+				return
+			}
+
+			// Add user information to request context
+			ctx := r.Context()
+			ctx = context.WithValue(ctx, UserIDKey, claims.UserID)
+			ctx = context.WithValue(ctx, UsernameKey, claims.Username)
+			ctx = context.WithValue(ctx, UserRoleKey, claims.Role)
+
+			// Call the next handler with the updated context
+			next.ServeHTTP(w, r.WithContext(ctx))
+		})
+	}
+}
+
+func RequireRole(role string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			userRole := r.Context().Value(UserRoleKey)
+			if userRole == nil {
+				http.Error(w, "User role not found in context", http.StatusUnauthorized)
+				return
+			}
+
+			// Safe type assertion
+			roleStr, ok := userRole.(string)
+			if !ok {
+				http.Error(w, "Invalid role type in context", http.StatusInternalServerError)
+				return
+			}
+
+			if roleStr != role {
+				http.Error(w, "Insufficient permissions", http.StatusForbidden)
+				return
+			}
+
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+func RequireRoles(roles ...string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			userRole := r.Context().Value(UserRoleKey)
+			if userRole == nil {
+				http.Error(w, "User role not found in context", http.StatusUnauthorized)
+				return
+			}
+
+			// Safe type assertion
+			roleStr, ok := userRole.(string)
+			if !ok {
+				http.Error(w, "Invalid role type in context", http.StatusInternalServerError)
+				return
+			}
+
+			hasRole := false
+			for _, role := range roles {
+				if roleStr == role {
+					hasRole = true
+					break
+				}
+			}
+
+			if !hasRole {
+				http.Error(w, "Insufficient permissions", http.StatusForbidden)
+				return
+			}
+
+			next.ServeHTTP(w, r)
+		})
 	}
 }
 
 // validateToken validates JWT token and returns claims
 func validateToken(tokenString string, secret []byte) (*Claims, error) {
+	// Check for empty secret
+	if len(secret) == 0 {
+		return nil, fmt.Errorf("empty JWT secret provided")
+	}
+
+	// Check for empty or malformed token
+	if len(tokenString) < 10 { // A valid JWT should be longer than this
+		return nil, fmt.Errorf("token too short or malformed")
+	}
+
 	token, err := jwt.ParseWithClaims(tokenString, &Claims{}, func(token *jwt.Token) (interface{}, error) {
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
@@ -161,7 +171,18 @@ func validateToken(tokenString string, secret []byte) (*Claims, error) {
 	})
 
 	if err != nil {
-		return nil, err
+		// Return a clear error message without trying to cast to specific error types
+		// This avoids dependency on internal JWT error types that might change
+		if strings.Contains(err.Error(), "malformed") {
+			return nil, fmt.Errorf("malformed token")
+		} else if strings.Contains(err.Error(), "expired") {
+			return nil, fmt.Errorf("token expired")
+		} else if strings.Contains(err.Error(), "not valid yet") {
+			return nil, fmt.Errorf("token not valid yet")
+		} else if strings.Contains(err.Error(), "signature") {
+			return nil, fmt.Errorf("invalid token signature")
+		}
+		return nil, fmt.Errorf("token validation error: %w", err)
 	}
 
 	claims, ok := token.Claims.(*Claims)
@@ -174,30 +195,30 @@ func validateToken(tokenString string, secret []byte) (*Claims, error) {
 
 // Helper functions to get user information from context
 
-// GetGinUserID extracts user ID from request context
-func GetGinUserID(c *gin.Context) (int, bool) {
-	userID, exists := c.Get(UserIDKey)
-	if !exists {
-		return 0, false
+// GetUserID extracts user ID from request context
+func GetUserID(r *http.Request) (uuid.UUID, bool) {
+	userID := r.Context().Value(UserIDKey)
+	if userID == nil {
+		return uuid.Nil, false
 	}
-	id, ok := userID.(int)
+	id, ok := userID.(uuid.UUID)
 	return id, ok
 }
 
-// GetGinUsername extracts username from request context
-func GetGinUsername(c *gin.Context) (string, bool) {
-	username, exists := c.Get(UsernameKey)
-	if !exists {
+// GetUsername extracts username from request context
+func GetUsername(r *http.Request) (string, bool) {
+	username := r.Context().Value(UsernameKey)
+	if username == nil {
 		return "", false
 	}
 	name, ok := username.(string)
 	return name, ok
 }
 
-// GetGinUserRole extracts user role from request context
-func GetGinUserRole(c *gin.Context) (string, bool) {
-	role, exists := c.Get(UserRoleKey)
-	if !exists {
+// GetUserRole extracts user role from request context
+func GetUserRole(r *http.Request) (string, bool) {
+	role := r.Context().Value(UserRoleKey)
+	if role == nil {
 		return "", false
 	}
 	roleStr, ok := role.(string)
@@ -205,18 +226,48 @@ func GetGinUserRole(c *gin.Context) (string, bool) {
 }
 
 // GenerateToken generates a new JWT token for user
-func GenerateToken(userID uuid.UUID, username, role string, secret []byte, duration time.Duration) (string, error) {
+func GenerateToken(userID uuid.UUID, name, role string, secret []byte, duration time.Duration) (string, error) {
+	// Return an error if secret is empty
+	if len(secret) == 0 {
+		log.Println("CRITICAL: Attempted to generate token with empty secret")
+		return "", fmt.Errorf("cannot generate token with empty secret")
+	}
+
+	// Log a warning if secret is too short
+	if len(secret) < 16 {
+		log.Printf("WARNING: JWT secret is too short (%d bytes). This is insecure and may lead to token security issues.", len(secret))
+	}
+
+	// Validate inputs
+	if userID == uuid.Nil {
+		return "", fmt.Errorf("invalid user ID")
+	}
+
+	if duration < 1*time.Minute {
+		log.Printf("WARNING: Very short token duration: %v", duration)
+	}
+
 	claims := &Claims{
 		UserID:   userID,
-		Username: username,
+		Username: name,
 		Role:     role,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(duration)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
-			Subject:   username,
+			Subject:   name,
 		},
 	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	return token.SignedString(secret)
+	tokenString, err := token.SignedString(secret)
+
+	// Log successful token generation (without revealing the token)
+	if err == nil {
+		log.Printf("Generated JWT token for user %s with role %s (expiry: %v)",
+			name, role, time.Now().Add(duration))
+	} else {
+		log.Printf("Failed to sign token: %v", err)
+	}
+
+	return tokenString, err
 }
