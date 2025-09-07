@@ -3,6 +3,7 @@ package middleware
 import (
 	"context"
 	"fmt"
+	"log"
 	"net/http"
 	"strings"
 	"time"
@@ -26,7 +27,19 @@ type Claims struct {
 	jwt.RegisteredClaims
 }
 
+// AuthMiddleware creates middleware that validates JWT tokens
 func AuthMiddleware(jwtSecret string) func(http.Handler) http.Handler {
+	// Log and handle empty secret (this should never happen in production)
+	if jwtSecret == "" {
+		log.Println("CRITICAL: Empty JWT secret provided to AuthMiddleware. Authentication will fail.")
+	}
+
+	// Store the secret at middleware creation time
+	secretBytes := []byte(jwtSecret)
+
+	// Log successful middleware initialization (without revealing the actual secret)
+	log.Printf("JWT Auth middleware initialized with secret length: %d", len(secretBytes))
+
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			// Extract token from Authorization header
@@ -50,10 +63,19 @@ func AuthMiddleware(jwtSecret string) func(http.Handler) http.Handler {
 				return
 			}
 
-			// Validate token
-			claims, err := validateToken(tokenString, []byte(jwtSecret))
+			// Validate token using the secret from closure
+			claims, err := validateToken(tokenString, secretBytes)
 			if err != nil {
-				http.Error(w, fmt.Sprintf("Invalid token: %v", err), http.StatusUnauthorized)
+				// Log detailed error for debugging but return generic message to user
+				log.Printf("Token validation failed: %v (token length: %d)", err, len(tokenString))
+
+				// Return a more friendly error message based on error type
+				errMsg := "Authentication failed: your session has expired or is invalid"
+				if strings.Contains(err.Error(), "signature") {
+					log.Printf("CRITICAL: Token signature validation failed. This could indicate mismatched JWT secrets between token generation and validation.")
+				}
+
+				http.Error(w, errMsg, http.StatusUnauthorized)
 				return
 			}
 
@@ -131,6 +153,16 @@ func RequireRoles(roles ...string) func(http.Handler) http.Handler {
 
 // validateToken validates JWT token and returns claims
 func validateToken(tokenString string, secret []byte) (*Claims, error) {
+	// Check for empty secret
+	if len(secret) == 0 {
+		return nil, fmt.Errorf("empty JWT secret provided")
+	}
+
+	// Check for empty or malformed token
+	if len(tokenString) < 10 { // A valid JWT should be longer than this
+		return nil, fmt.Errorf("token too short or malformed")
+	}
+
 	token, err := jwt.ParseWithClaims(tokenString, &Claims{}, func(token *jwt.Token) (interface{}, error) {
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
@@ -139,7 +171,18 @@ func validateToken(tokenString string, secret []byte) (*Claims, error) {
 	})
 
 	if err != nil {
-		return nil, err
+		// Return a clear error message without trying to cast to specific error types
+		// This avoids dependency on internal JWT error types that might change
+		if strings.Contains(err.Error(), "malformed") {
+			return nil, fmt.Errorf("malformed token")
+		} else if strings.Contains(err.Error(), "expired") {
+			return nil, fmt.Errorf("token expired")
+		} else if strings.Contains(err.Error(), "not valid yet") {
+			return nil, fmt.Errorf("token not valid yet")
+		} else if strings.Contains(err.Error(), "signature") {
+			return nil, fmt.Errorf("invalid token signature")
+		}
+		return nil, fmt.Errorf("token validation error: %w", err)
 	}
 
 	claims, ok := token.Claims.(*Claims)
@@ -183,18 +226,48 @@ func GetUserRole(r *http.Request) (string, bool) {
 }
 
 // GenerateToken generates a new JWT token for user
-func GenerateToken(userID uuid.UUID, username, role string, secret []byte, duration time.Duration) (string, error) {
+func GenerateToken(userID uuid.UUID, name, role string, secret []byte, duration time.Duration) (string, error) {
+	// Return an error if secret is empty
+	if len(secret) == 0 {
+		log.Println("CRITICAL: Attempted to generate token with empty secret")
+		return "", fmt.Errorf("cannot generate token with empty secret")
+	}
+
+	// Log a warning if secret is too short
+	if len(secret) < 16 {
+		log.Printf("WARNING: JWT secret is too short (%d bytes). This is insecure and may lead to token security issues.", len(secret))
+	}
+
+	// Validate inputs
+	if userID == uuid.Nil {
+		return "", fmt.Errorf("invalid user ID")
+	}
+
+	if duration < 1*time.Minute {
+		log.Printf("WARNING: Very short token duration: %v", duration)
+	}
+
 	claims := &Claims{
 		UserID:   userID,
-		Username: username,
+		Username: name,
 		Role:     role,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(duration)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),
-			Subject:   username,
+			Subject:   name,
 		},
 	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	return token.SignedString(secret)
+	tokenString, err := token.SignedString(secret)
+
+	// Log successful token generation (without revealing the token)
+	if err == nil {
+		log.Printf("Generated JWT token for user %s with role %s (expiry: %v)",
+			name, role, time.Now().Add(duration))
+	} else {
+		log.Printf("Failed to sign token: %v", err)
+	}
+
+	return tokenString, err
 }
