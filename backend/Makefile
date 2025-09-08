@@ -4,9 +4,9 @@
 # Default variables
 DB_HOST ?= localhost
 DB_PORT ?= 5432
-DB_USER ?= postgres
-DB_PASSWORD ?= postgres
-DB_NAME ?= ecommerce
+DB_USER ?= dbuser
+DB_PASSWORD ?= password
+DB_NAME ?= ecom-manager
 DB_SSL_MODE ?= disable
 
 # Build database connection string
@@ -40,7 +40,8 @@ db-drop: ## Drop database
 db-migrate: ## Run database migrations
 	@echo "Running database migrations..."
 	@psql $(DB_URL) -f db/001_initial.sql
-	@psql $(DB_URL) -f db/002_add_profile_image.sql
+	#@psql $(DB_URL) -f db/002_add_profile_image.sql
+	@psql $(DB_URL) -f db/003_fix_sessions_table.sql
 	@echo "Migrations completed"
 
 db-seed: ## Seed database with sample data
@@ -191,6 +192,12 @@ migration-new: ## Create new migration file (specify NAME=migration_name)
 	echo "" >> $$filename; \
 	echo "-- Add your SQL commands here" >> $$filename; \
 	echo "Migration file created: $$filename"
+
+generate-sqlc: ## Regenerate SQL code using sqlc
+	@echo "Generating SQL code with sqlc..."
+	@which sqlc > /dev/null || (echo "sqlc is not installed. Install it from https://sqlc.dev" && exit 1)
+	@sqlc generate
+	@echo "SQL code generation completed"
 
 # Monitoring and logs
 logs: ## View application logs (requires systemd or docker)

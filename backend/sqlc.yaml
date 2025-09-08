@@ -1,7 +1,9 @@
 version: "2"
 sql:
   - engine: "postgresql"
-    schema: "db/001_initial.sql"
+    schema:
+      - "db/001_initial.sql"
+      - "db/003_fix_sessions_table.sql"
     queries: "internal/query"
     gen:
       go:

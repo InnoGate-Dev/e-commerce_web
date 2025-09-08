@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -25,6 +26,7 @@ type App struct {
 	Config           *config.Config
 	DBConn           *database.Database
 	RedisClient      *database.RedisClient
+	TokenBlacklist   *middleware.TokenBlacklist
 	ServiceContainer *service.ServiceContainer
 	HandlerContainer *handlers.HandlerContainer
 	Router           *mux.Router
@@ -52,6 +54,15 @@ func (a *App) Initialize() error {
 	a.Config, err = config.LoadConfig()
 	if err != nil {
 		return fmt.Errorf("loading config: %w", err)
+	}
+
+	// Initialize JWT config first to make it available globally
+	// This ensures the same JWT secret is used throughout the application
+	config.InitJWTConfig(a.Config)
+
+	// Validate JWT secret
+	if a.Config.JWT.Secret == "" {
+		return fmt.Errorf("JWT secret cannot be empty")
 	}
 
 	// Initialize database connections
@@ -107,6 +118,9 @@ func (a *App) initializeRedis() error {
 		return fmt.Errorf("redis client is nil")
 	}
 
+	// Initialize token blacklist
+	a.TokenBlacklist = middleware.NewTokenBlacklist(a.RedisClient.Client)
+
 	return nil
 }
 
@@ -115,11 +129,7 @@ func (a *App) initializeServices() error {
 	// Initialize repositories
 	repos := repository.NewRepositories(a.DBConn.DB)
 
-	// JWT Secret for auth middleware if needed
-	// Uncomment when implementing authentication
-	// jwtSecret := a.Config.JWT.Secret
-
-	// Initialize service container
+	// Initialize service container with JWT secret
 	a.ServiceContainer = service.NewServiceContainer(
 		repos.User,
 		repos.Category,
@@ -150,11 +160,11 @@ func (a *App) setupRouter() {
 	a.Router.Use(middleware.RequestID())
 	a.Router.Use(middleware.DatabaseMiddleware(a.DBConn))
 
-	// Apply auth middleware where needed
-	// Example:
-	// jwtSecret := a.Config.JWT.Secret
-	// apiRouter := a.Router.PathPrefix("/api").Subrouter()
-	// apiRouter.Use(middleware.AuthMiddleware(jwtSecret))
+	// Add debug middleware only in development mode
+	if strings.ToLower(a.Config.Server.Mode) == "debug" || strings.ToLower(a.Config.Server.Mode) == "development" {
+		log.Println("WARNING: Running in debug mode with token debugging enabled")
+		a.Router.Use(middleware.DebugHandler)
+	}
 }
 
 func (a *App) setupRoutes() {
@@ -169,6 +179,32 @@ func (a *App) setupRoutes() {
 		})
 	}).Methods("GET")
 
+	// Debug endpoint - only available in development/debug mode
+	if strings.ToLower(a.Config.Server.Mode) == "debug" || strings.ToLower(a.Config.Server.Mode) == "development" {
+		a.Router.HandleFunc("/debug/token", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+
+			// Get token from query parameter for debugging
+			token := r.URL.Query().Get("token")
+			if token == "" {
+				w.WriteHeader(http.StatusBadRequest)
+				json.NewEncoder(w).Encode(map[string]string{
+					"error": "Missing token parameter",
+				})
+				return
+			}
+
+			// Log token info
+			log.Printf("Debug request for token: %s", token)
+			middleware.DebugToken(token)
+
+			w.WriteHeader(http.StatusOK)
+			json.NewEncoder(w).Encode(map[string]string{
+				"message": "Token debug info logged to console",
+			})
+		}).Methods("GET")
+	}
+
 	a.Router.HandleFunc("/test-cors", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
@@ -179,8 +215,19 @@ func (a *App) setupRoutes() {
 		})
 	}).Methods("GET")
 
-	// Register all API routes
-	a.HandlerContainer.RegisterRoutes(a.Router)
+	// Create public and protected routers
+	publicRouter := a.Router.PathPrefix("/api").Subrouter()
+
+	// Create a protected router with auth middleware
+	protectedRouter := a.Router.PathPrefix("/api").Subrouter()
+	// Apply both auth middleware and token blacklist middleware
+	// Use the exact same JWT secret that was used to initialize the global config
+	protectedRouter.Use(middleware.AuthMiddleware(a.Config.JWT.Secret))
+	protectedRouter.Use(middleware.BlacklistMiddleware(a.TokenBlacklist))
+
+	// Register routes with proper protection
+	a.HandlerContainer.RegisterProtectedRoutes(protectedRouter)
+	a.HandlerContainer.RegisterPublicRoutes(publicRouter)
 }
 
 // Start begins the HTTP server with graceful shutdown
