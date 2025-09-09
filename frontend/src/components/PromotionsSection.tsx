@@ -1,146 +1,102 @@
+import React from "react";
+import { Play } from "lucide-react";
 
-import React from 'react';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Clock, Percent, Gift, Star, ArrowRight } from 'lucide-react';
-
-interface Promotion {
-  id: string;
-  title: string;
-  description: string;
-  discount: string;
-  category: string;
-  validUntil: string;
-  image: string;
-  type: 'flash' | 'seasonal' | 'category' | 'featured';
-}
-
-const PromotionsSection = () => {
-  const promotions: Promotion[] = [
+const FactorySourceSection = () => {
+  const cards = [
     {
-      id: 'PROMO-001',
-      title: 'Flash Sale: Fresh Groceries',
-      description: 'Get 30% off on all fresh fruits and vegetables',
-      discount: '30%',
-      category: 'Groceries',
-      validUntil: '2024-06-10',
-      image: '/placeholder.svg',
-      type: 'flash'
+      id: 1,
+      title: "Get samples",
+      subtitle: "",
+      image:
+        "https://images.unsplash.com/photo-1586075010923-2dd4570fb338?w=600&h=400&fit=crop",
+      buttonText: "View more",
+      buttonStyle: "bg-black bg-opacity-40 hover:bg-opacity-60 text-white",
+      hasIcon: false,
     },
     {
-      id: 'PROMO-002',
-      title: 'Luxury Jewelry Collection',
-      description: 'Exclusive 20% discount on diamond jewelry',
-      discount: '20%',
-      category: 'Jewelry',
-      validUntil: '2024-06-15',
-      image: '/placeholder.svg',
-      type: 'category'
+      id: 2,
+      title: "Connect with top-ranking",
+      subtitle: "manufacturers",
+      image:
+        "https://images.unsplash.com/photo-1565793298595-6a879b1d9492?w=600&h=400&fit=crop",
+      buttonText: "View more",
+      buttonStyle: "bg-black bg-opacity-40 hover:bg-opacity-60 text-white",
+      hasIcon: false,
     },
     {
-      id: 'PROMO-003',
-      title: 'Future Living Sale',
-      description: 'Save $10,000 on premium capsule houses',
-      discount: '$10K',
-      category: 'Real Estate',
-      validUntil: '2024-06-20',
-      image: '/placeholder.svg',
-      type: 'featured'
-    }
+      id: 3,
+      title: "Take factory live tours",
+      subtitle: "",
+      image:
+        "https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=600&h=400&fit=crop",
+      buttonText: "View LIVE",
+      buttonStyle: "bg-orange-500 hover:bg-orange-600 text-white",
+      hasIcon: true,
+    },
   ];
 
-  const getPromotionIcon = (type: string) => {
-    switch (type) {
-      case 'flash':
-        return <Clock className="w-4 h-4" />;
-      case 'seasonal':
-        return <Star className="w-4 h-4" />;
-      case 'category':
-        return <Percent className="w-4 h-4" />;
-      case 'featured':
-        return <Gift className="w-4 h-4" />;
-      default:
-        return <Percent className="w-4 h-4" />;
-    }
-  };
-
-  const getPromotionColor = (type: string) => {
-    switch (type) {
-      case 'flash':
-        return 'bg-red-100 text-red-800';
-      case 'seasonal':
-        return 'bg-purple-100 text-purple-800';
-      case 'category':
-        return 'bg-blue-100 text-blue-800';
-      case 'featured':
-        return 'bg-green-100 text-green-800';
-      default:
-        return 'bg-gray-100 text-gray-800';
-    }
-  };
-
   return (
-    <section className="py-16 bg-gradient-to-br from-orange-50 to-red-50">
-      <div className="container mx-auto px-4">
-        <div className="text-center mb-12">
-          <h2 className="text-4xl font-bold text-gray-900 mb-4">
-            Special Offers & Promotions
-          </h2>
-          <p className="text-xl text-gray-600 max-w-2xl mx-auto">
-            Don't miss out on our exclusive deals and limited-time offers
-          </p>
-        </div>
+    <div className="bg-gray-50 py-12 px-4">
+      <div className="max-w-7xl mx-auto">
+        {/* Section Title */}
+        <h2 className="text-3xl lg:text-4xl font-bold text-gray-900 mb-8 lg:mb-12">
+          Source direct-from-factory
+        </h2>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-          {promotions.map((promo) => (
-            <Card key={promo.id} className="group hover:shadow-xl transition-all duration-300 overflow-hidden">
-              <div className="relative">
-                <img 
-                  src={promo.image} 
-                  alt={promo.title}
-                  className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300"
+        {/* Cards Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8">
+          {cards.map((card) => (
+            <div
+              key={card.id}
+              className="relative group rounded-2xl overflow-hidden shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1"
+            >
+              {/* Background Image */}
+              <div className="relative h-80 lg:h-96 overflow-hidden">
+                <img
+                  src={card.image}
+                  alt={card.title}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 />
-                <div className="absolute top-4 left-4">
-                  <Badge className={`${getPromotionColor(promo.type)} flex items-center gap-1`}>
-                    {getPromotionIcon(promo.type)}
-                    {promo.type.charAt(0).toUpperCase() + promo.type.slice(1)}
-                  </Badge>
-                </div>
-                <div className="absolute top-4 right-4">
-                  <div className="bg-red-500 text-white px-3 py-1 rounded-full font-bold text-lg">
-                    {promo.discount} OFF
+                {/* Dark Overlay */}
+                <div className="absolute inset-0 bg-black bg-opacity-30 group-hover:bg-opacity-40 transition-all duration-300"></div>
+              </div>
+
+              {/* Content Overlay */}
+              <div className="absolute inset-0 flex flex-col justify-between p-6 lg:p-8 text-white">
+                {/* Top Content */}
+                <div className="flex items-start justify-between">
+                  <div>
+                    <h3 className="text-xl lg:text-2xl font-bold mb-1 leading-tight">
+                      {card.title}
+                    </h3>
+                    {card.subtitle && (
+                      <h3 className="text-xl lg:text-2xl font-bold leading-tight">
+                        {card.subtitle}
+                      </h3>
+                    )}
                   </div>
+                  {card.hasIcon && (
+                    <div className="bg-orange-500 rounded-full p-2 flex-shrink-0">
+                      <Play className="w-5 h-5 text-white fill-white ml-0.5" />
+                    </div>
+                  )}
+                </div>
+
+                {/* Bottom Button */}
+                <div className="flex justify-start">
+                  <button
+                    className={`px-6 py-3 rounded-lg font-medium text-sm lg:text-base transition-all duration-300 ${card.buttonStyle}`}
+                  >
+                    {card.buttonText}
+                  </button>
                 </div>
               </div>
-              
-              <CardContent className="p-6">
-                <div className="mb-4">
-                  <h3 className="text-xl font-bold text-gray-900 mb-2">{promo.title}</h3>
-                  <p className="text-gray-600 mb-3">{promo.description}</p>
-                  <div className="flex items-center gap-2 text-sm text-gray-500">
-                    <Clock className="w-4 h-4" />
-                    Valid until: {promo.validUntil}
-                  </div>
-                </div>
-                
-                <Button className="w-full group/btn">
-                  Shop Now
-                  <ArrowRight className="w-4 h-4 ml-2 group-hover/btn:translate-x-1 transition-transform" />
-                </Button>
-              </CardContent>
-            </Card>
+            </div>
           ))}
         </div>
-
-        <div className="text-center mt-12">
-          <Button variant="outline" size="lg" className="px-8">
-            View All Promotions
-          </Button>
-        </div>
       </div>
-    </section>
+    </div>
   );
 };
 
-export default PromotionsSection;
+export default FactorySourceSection;
