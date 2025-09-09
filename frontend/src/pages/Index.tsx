@@ -1,21 +1,18 @@
-
-import React from 'react';
-import ModernHero from '@/components/ModernHero';
-import CategoryShowcase from '@/components/CategoryShowcase';
-import FeaturedCollections from '@/components/FeaturedCollections';
-import TrustBadges from '@/components/TrustBadges';
-import ModernNewsletter from '@/components/ModernNewsletter';
-import PromotionsSection from '@/components/PromotionsSection';
+import React from "react";
+import CategoryShowcase from "@/components/CategoryShowcase";
+import FactorySourceSection from "@/components/PromotionsSection";
+import Hero from "@/components/Hero";
+import Qualities from "@/components/Quality";
+import { WobbleCardDemo } from "@/components/FeaturedCollections";
 
 const Index = () => {
   return (
     <div className="min-h-screen">
-      <ModernHero />
+      <Hero />
       <CategoryShowcase />
-      <FeaturedCollections />
-      <PromotionsSection />
-      <TrustBadges />
-      <ModernNewsletter />
+      <WobbleCardDemo />
+      <FactorySourceSection />
+      <Qualities />
     </div>
   );
 };
