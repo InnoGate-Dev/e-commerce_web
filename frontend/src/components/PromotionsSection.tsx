@@ -36,11 +36,11 @@ const FactorySourceSection = () => {
   ];
 
   return (
-    <div className="bg-gray-50 py-12 px-4">
+    <div className="py-12 px-4">
       <div className="max-w-7xl mx-auto">
         {/* Section Title */}
         <h2 className="text-3xl lg:text-4xl font-bold text-gray-900 mb-8 lg:mb-12">
-          Source direct-from-factory
+          Special Collections
         </h2>
 
         {/* Cards Grid */}

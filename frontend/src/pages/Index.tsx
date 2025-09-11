@@ -10,7 +10,6 @@ const Index = () => {
     <div className="min-h-screen">
       <Hero />
       <CategoryShowcase />
-      <WobbleCardDemo />
       <FactorySourceSection />
       <Qualities />
     </div>

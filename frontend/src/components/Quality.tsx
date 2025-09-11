@@ -8,7 +8,6 @@ import {
   Play,
   ArrowRight,
 } from "lucide-react";
-
 const Qualities = () => {
   const [hoveredCard, setHoveredCard] = useState(null);
 
@@ -63,24 +62,13 @@ const Qualities = () => {
   };
 
   return (
-    <section className="relative min-h-screen bg-gradient-to-br from-amber-50 via-orange-50 to-amber-100 overflow-hidden">
-      {/* Background Pattern */}
-      <div className="absolute inset-0 opacity-5">
-        <div
-          className="w-full h-full"
-          style={{
-            backgroundImage: `radial-gradient(circle at 2px 2px, rgba(0,0,0,0.15) 1px, transparent 0)`,
-            backgroundSize: "40px 40px",
-          }}
-        />
-      </div>
-
+    <section className="relative min-h-screen overflow-hidden">
       {/* Decorative shapes */}
       <div className="absolute top-20 left-10 w-32 h-32 bg-gradient-to-br from-amber-200 to-orange-300 rounded-full opacity-20 blur-xl" />
       <div className="absolute bottom-20 right-10 w-40 h-40 bg-gradient-to-br from-orange-200 to-amber-300 rounded-full opacity-20 blur-xl" />
       <div className="absolute top-1/2 left-1/4 w-24 h-24 bg-gradient-to-br from-yellow-200 to-amber-200 rounded-full opacity-15 blur-lg" />
 
-      <div className="relative container mx-auto px-4 py-16 lg:py-20 max-w-7xl">
+      <div className="relative container mx-auto px-4 py-16 lg:py-20 max-w-7xl z-10">
         {/* Header Section */}
         <div className="text-center mb-16">
           <div className="inline-flex items-center gap-2 bg-white/80 backdrop-blur-sm rounded-full px-6 py-3 mb-8 shadow-sm border border-white/30">
@@ -112,9 +100,7 @@ const Qualities = () => {
             onMouseEnter={() => setHoveredCard("supplier")}
             onMouseLeave={() => setHoveredCard(null)}
           >
-            {/* Card background gradient */}
             <div className="absolute inset-0 bg-gradient-to-br from-blue-50/50 to-blue-100/30 rounded-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-
             <div className="relative z-10">
               <div className="mb-8">
                 <h3 className="text-2xl lg:text-3xl font-bold text-gray-800 mb-6">
@@ -130,14 +116,12 @@ const Qualities = () => {
                   </span>
                 </div>
               </div>
-
               <p className="text-gray-600 text-lg leading-relaxed mb-8">
                 Connect with a variety of suppliers with third-party-verified
                 credentials and capabilities. Look for the "Verified" logo to
                 begin sourcing with experienced suppliers your business could
                 rely on.
               </p>
-
               <div className="flex flex-col sm:flex-row gap-4">
                 <button className="flex items-center justify-center gap-2 bg-gray-800 hover:bg-blue-600 text-white px-6 py-3 rounded-full transition-all duration-300 font-medium shadow-lg hover:shadow-xl">
                   <Play className="w-5 h-5" />
@@ -149,8 +133,6 @@ const Qualities = () => {
                 </button>
               </div>
             </div>
-
-            {/* Decorative Elements */}
             <div className="absolute top-8 right-8 w-16 h-16 bg-gradient-to-br from-blue-100 to-blue-200 rounded-2xl opacity-50 group-hover:opacity-80 transition-opacity rotate-12 group-hover:rotate-6 transition-transform duration-500" />
             <div className="absolute bottom-8 left-8 w-8 h-8 bg-gradient-to-br from-blue-200 to-blue-300 rounded-full opacity-30 group-hover:opacity-60 transition-opacity" />
           </div>
@@ -161,9 +143,7 @@ const Qualities = () => {
             onMouseEnter={() => setHoveredCard("assurance")}
             onMouseLeave={() => setHoveredCard(null)}
           >
-            {/* Card background gradient */}
             <div className="absolute inset-0 bg-gradient-to-br from-orange-50/50 to-yellow-100/30 rounded-3xl opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
-
             <div className="relative z-10">
               <div className="mb-8">
                 <h3 className="text-2xl lg:text-3xl font-bold text-gray-800 mb-6">
@@ -178,14 +158,12 @@ const Qualities = () => {
                   </span>
                 </div>
               </div>
-
               <p className="text-gray-600 text-lg leading-relaxed mb-8">
                 Source confidently with access to secure payment options,
                 protection against product or shipping issues, and mediation
                 support for any purchase-related concerns when you order and pay
                 on Heritage.com.
               </p>
-
               <div className="flex flex-col sm:flex-row gap-4">
                 <button className="flex items-center justify-center gap-2 bg-gray-800 hover:bg-orange-600 text-white px-6 py-3 rounded-full transition-all duration-300 font-medium shadow-lg hover:shadow-xl">
                   <Play className="w-5 h-5" />
@@ -197,8 +175,6 @@ const Qualities = () => {
                 </button>
               </div>
             </div>
-
-            {/* Decorative Elements */}
             <div className="absolute top-8 right-8 w-16 h-16 bg-gradient-to-br from-yellow-100 to-orange-200 rounded-2xl opacity-50 group-hover:opacity-80 transition-opacity rotate-12 group-hover:rotate-6 transition-transform duration-500" />
             <div className="absolute bottom-8 left-8 w-8 h-8 bg-gradient-to-br from-orange-200 to-yellow-300 rounded-full opacity-30 group-hover:opacity-60 transition-opacity" />
           </div>
@@ -215,12 +191,10 @@ const Qualities = () => {
               platform
             </p>
           </div>
-
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
             {stats.map((stat, index) => {
               const colors = colorVariants[stat.color];
               const Icon = stat.icon;
-
               return (
                 <div
                   key={index}
@@ -241,8 +215,6 @@ const Qualities = () => {
                       {stat.label}
                     </div>
                   </div>
-
-                  {/* Subtle hover background */}
                   <div
                     className={`absolute inset-0 ${colors.bg} opacity-0 group-hover:opacity-20 transition-opacity duration-300 rounded-2xl`}
                   />
@@ -286,7 +258,6 @@ const Qualities = () => {
               Third-party verified suppliers with proven track records
             </p>
           </div>
-
           <div className="text-center p-6 bg-white/70 backdrop-blur-sm rounded-2xl border border-white/40 shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
             <div className="w-12 h-12 bg-gradient-to-br from-blue-400 to-blue-600 rounded-xl flex items-center justify-center mx-auto mb-4">
               <Shield className="w-6 h-6 text-white" />
@@ -298,7 +269,6 @@ const Qualities = () => {
               Protected transactions with dispute resolution support
             </p>
           </div>
-
           <div className="text-center p-6 bg-white/70 backdrop-blur-sm rounded-2xl border border-white/40 shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
             <div className="w-12 h-12 bg-gradient-to-br from-purple-400 to-purple-600 rounded-xl flex items-center justify-center mx-auto mb-4">
               <Globe className="w-6 h-6 text-white" />
