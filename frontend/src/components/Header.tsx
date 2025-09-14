@@ -1,31 +1,19 @@
-import React, { useState, useEffect } from "react";
+import React from "react";
+import { useNavigate, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import {
-  Menu,
-  X,
-  User,
-  Search,
-  ShoppingBag,
-  Bell,
-  ChevronDown,
-  LogOut,
-  Settings,
-  Package,
-  Globe,
-  HelpCircle,
-  Smartphone,
-} from "lucide-react";
+import { Menu, X, User, Search, ChevronDown, Globe } from "lucide-react";
 
 const Header = () => {
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
-  const [currentPage, setCurrentPage] = useState("/");
-  const [cartItems, setCartItems] = useState(2); // Mock cart items
-  const [isScrolled, setIsScrolled] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = React.useState(false);
+  const [isUserMenuOpen, setIsUserMenuOpen] = React.useState(false);
+  const [isScrolled, setIsScrolled] = React.useState(false);
+
+  // Use React hooks directly at the top level
+  const navigate = useNavigate();
+  const location = useLocation();
 
   // Handle scroll effect for navbar
-  useEffect(() => {
+  React.useEffect(() => {
     const handleScroll = () => {
       if (window.scrollY > 10) {
         setIsScrolled(true);
@@ -38,12 +26,6 @@ const Header = () => {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  const navigation = [
-    { name: "All categories", href: "/categories", hasDropdown: true },
-    { name: "Featured selections", href: "/featured" },
-    { name: "Order protections", href: "/protections" },
-  ];
-
   const mainNavigation = [
     { name: "Home", href: "/" },
     { name: "Groceries", href: "/groceries" },
@@ -52,16 +34,35 @@ const Header = () => {
     { name: "Restaurants", href: "/restaurants" },
   ];
 
-  const isCurrentPage = (href: string) => currentPage === href;
+  const isCurrentPage = (href: string) => {
+    return location.pathname === href;
+  };
 
   const handleNavClick = (href: string) => {
-    setCurrentPage(href);
+    navigate(href);
     setIsMenuOpen(false);
   };
 
   const toggleUserMenu = () => {
     setIsUserMenuOpen(!isUserMenuOpen);
   };
+
+  // Close user menu when clicking outside
+  React.useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        isUserMenuOpen &&
+        !(event.target as Element).closest(".user-menu-container")
+      ) {
+        setIsUserMenuOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [isUserMenuOpen]);
 
   return (
     <>
@@ -78,23 +79,6 @@ const Header = () => {
                 <Globe className="w-4 h-4" />
                 <span>English | LKR</span>
               </div>
-            </div>
-
-            <div className="flex items-center gap-6">
-              <a
-                href="/help"
-                className="flex items-center gap-1 hover:text-slate-300 transition-colors"
-              >
-                <HelpCircle className="w-4 h-4" />
-                <span>Help</span>
-              </a>
-              <a
-                href="/track"
-                className="flex items-center gap-1 hover:text-slate-300 transition-colors"
-              >
-                <Package className="w-4 h-4" />
-                <span>Track Order</span>
-              </a>
             </div>
           </div>
         </div>
@@ -158,28 +142,50 @@ const Header = () => {
 
             {/* Desktop Actions */}
             <div className="hidden lg:flex items-center space-x-6">
-              <Button
-                variant="default"
-                className="bg-slate-800 hover:bg-slate-700 text-white"
-              >
-                Sign Up
-              </Button>
+              <div className="relative user-menu-container">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={toggleUserMenu}
+                  className="text-slate-600 hover:text-slate-800 flex items-center gap-1"
+                >
+                  <User className="h-5 w-5" />
+                  <ChevronDown className="h-4 w-4" />
+                </Button>
+
+                {/* User dropdown menu */}
+                {isUserMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg border border-gray-200 z-50">
+                    <div className="py-1">
+                      <button
+                        onClick={() => {
+                          handleNavClick("/login");
+                          setIsUserMenuOpen(false);
+                        }}
+                        className="w-full text-left px-4 py-2 text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-800 flex items-center gap-2"
+                      >
+                        <User className="h-4 w-4" />
+                        Sign In
+                      </button>
+                      <button
+                        onClick={() => {
+                          handleNavClick("/register");
+                          setIsUserMenuOpen(false);
+                        }}
+                        className="w-full text-left px-4 py-2 text-sm text-slate-600 hover:bg-slate-50 hover:text-slate-800 flex items-center gap-2"
+                      >
+                        <User className="h-4 w-4" />
+                        Create Account
+                      </button>
+                      <div className="border-t border-gray-100 my-1"></div>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Mobile menu button */}
             <div className="lg:hidden flex items-center space-x-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-slate-600 hover:text-slate-800 relative"
-              >
-                <ShoppingBag className="h-5 w-5" />
-                {cartItems > 0 && (
-                  <Badge className="absolute -top-1 -right-1 h-4 w-4 p-0 text-xs bg-slate-800 hover:bg-slate-800">
-                    {cartItems}
-                  </Badge>
-                )}
-              </Button>
               <Button
                 variant="ghost"
                 size="sm"
@@ -194,8 +200,6 @@ const Header = () => {
               </Button>
             </div>
           </div>
-
-          {/* Secondary navigation - Categories */}
         </div>
 
         {/* Mobile Navigation */}
@@ -230,21 +234,6 @@ const Header = () => {
                 </button>
               ))}
 
-              <div className="border-t border-gray-100 my-2"></div>
-
-              {navigation.map((item) => (
-                <button
-                  key={item.name}
-                  onClick={() => handleNavClick(item.href)}
-                  className="block w-full text-left px-3 py-2 rounded-md text-base font-medium text-slate-600 hover:text-slate-800 hover:bg-slate-50"
-                >
-                  {item.name}
-                  {item.hasDropdown && (
-                    <ChevronDown className="h-4 w-4 ml-1 inline" />
-                  )}
-                </button>
-              ))}
-
               <div className="border-t border-gray-100 pt-4 mt-4">
                 <button
                   onClick={() => handleNavClick("/login")}
@@ -257,14 +246,8 @@ const Header = () => {
                   onClick={() => handleNavClick("/register")}
                   className="block w-full text-left px-3 py-2 rounded-md text-base font-medium text-slate-600 hover:text-slate-800 hover:bg-slate-50"
                 >
+                  <User className="h-5 w-5 mr-2 inline" />
                   Create Account
-                </button>
-                <button
-                  onClick={() => handleNavClick("/help")}
-                  className="block w-full text-left px-3 py-2 rounded-md text-base font-medium text-slate-600 hover:text-slate-800 hover:bg-slate-50"
-                >
-                  <HelpCircle className="h-5 w-5 mr-2 inline" />
-                  Help & Support
                 </button>
               </div>
             </div>
