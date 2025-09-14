@@ -33,7 +33,7 @@ const Hero = () => {
       {/* Background image */}
       <div className="absolute inset-0 opacity-30">
         <img
-          src="/istockphoto-1451087163-2048x2048.jpg?w=1920&h=1080&fit=crop"
+          src="/Generated Image September 14, 2025 - 11_06AM.png?w=1920&h=1080&fit=crop"
           alt="Heritage marketplace"
           className="w-full h-full object-cover"
         />
