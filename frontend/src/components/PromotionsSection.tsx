@@ -5,31 +5,28 @@ const FactorySourceSection = () => {
   const cards = [
     {
       id: 1,
-      title: "Get samples",
+      title: "Dehydrated Foods",
       subtitle: "",
-      image:
-        "https://images.unsplash.com/photo-1586075010923-2dd4570fb338?w=600&h=400&fit=crop",
+      image: "/Dehydrated-food.jpg",
       buttonText: "View more",
-      buttonStyle: "bg-black bg-opacity-40 hover:bg-opacity-60 text-white",
+      buttonStyle: "bg-orange-500 hover:bg-orange-600 text-white",
       hasIcon: false,
     },
     {
       id: 2,
-      title: "Connect with top-ranking",
-      subtitle: "manufacturers",
-      image:
-        "https://images.unsplash.com/photo-1565793298595-6a879b1d9492?w=600&h=400&fit=crop",
+      title: "Capule Housing",
+      subtitle: "",
+      image: "/E8_left side.jpg",
       buttonText: "View more",
-      buttonStyle: "bg-black bg-opacity-40 hover:bg-opacity-60 text-white",
+      buttonStyle: "bg-orange-500 hover:bg-orange-600 text-white",
       hasIcon: false,
     },
     {
       id: 3,
-      title: "Take factory live tours",
+      title: "gem and jewellery",
       subtitle: "",
-      image:
-        "https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=600&h=400&fit=crop",
-      buttonText: "View LIVE",
+      image: "/download.jpeg",
+      buttonText: "View more",
       buttonStyle: "bg-orange-500 hover:bg-orange-600 text-white",
       hasIcon: true,
     },
