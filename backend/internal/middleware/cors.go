@@ -20,9 +20,7 @@ type CORSConfig struct {
 // DefaultCORSConfig returns default CORS configuration for development
 func DefaultCORSConfig() *CORSConfig {
 	return &CORSConfig{
-		// In development, you can use a wildcard, but for production,
-		// it's better to be specific.
-		AllowedOrigins: []string{"http://localhost:8080"}, // Example: your frontend dev server
+		AllowedOrigins: []string{"*"},
 		AllowedMethods: []string{
 			http.MethodGet,
 			http.MethodPost,

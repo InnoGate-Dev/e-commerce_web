@@ -475,7 +475,6 @@ func (h *UserHandlers) UpdateUserPassword(w http.ResponseWriter, r *http.Request
 		default:
 			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to update password")
 		}
-		retur
 	}
 
 	sendJSONResponse(w, http.StatusOK, map[string]string{
