@@ -1,0 +1,9 @@
+# Frontend environment variables for e-commerce application
+# Copy this file to .env and update with your values
+
+# Backend API URL
+VITE_BACKEND_URL=http://localhost:8080
+
+# Other environment variables
+VITE_APP_NAME=FoodieHub
+VITE_API_TIMEOUT=10000
