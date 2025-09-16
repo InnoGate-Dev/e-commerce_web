@@ -36,13 +36,6 @@ func NewUserHandlers(userService *service.UserService) *UserHandlers {
 	}
 }
 
-type CreateUserRequest struct {
-	Name     string `json:"name" validate:"required,min=2"`
-	Email    string `json:"email" validate:"required,email"`
-	Password string `json:"password" validate:"required,min=6"`
-	Role     string `json:"role,omitempty"`
-}
-
 type UpdateUserRequest struct {
 	Name  string `json:"name,omitempty"`
 	Email string `json:"email,omitempty"`
@@ -204,14 +197,14 @@ func (h *UserHandlers) Logout(w http.ResponseWriter, r *http.Request) {
 
 // CreateUser handles user creation
 func (h *UserHandlers) CreateUser(w http.ResponseWriter, r *http.Request) {
-	var req CreateUserRequest
+	var req domain.User
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
 		return
 	}
 
 	// Hash password
-	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(req.PasswordHash), bcrypt.DefaultCost)
 	if err != nil {
 		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to process password")
 		return
@@ -290,7 +283,7 @@ func (h *UserHandlers) GetAllUsers(w http.ResponseWriter, r *http.Request) {
 		userResponses[i] = toUserResponse(user)
 	}
 
-	sendJSONResponse(w, http.StatusOK, map[string]interface{}{
+	sendJSONResponse(w, http.StatusOK, map[string]any{
 		"users": userResponses,
 		"total": len(userResponses),
 	})
@@ -319,17 +312,6 @@ func (h *UserHandlers) UpdateUser(w http.ResponseWriter, r *http.Request) {
 
 	updates := make(map[string]any)
 	if req.Name != "" {
-		updates["name"] = req.Name
-	}
-	if req.Email != "" {
-		updates["email"] = req.Email
-	}
-	if req.Role != "" {
-		updates["role"] = req.Role
-	}
-
-	if len(updates) == 0 {
-		sendErrorResponse(w, http.StatusBadRequest, nil, "No fields to update")
 		return
 	}
 
@@ -493,7 +475,7 @@ func (h *UserHandlers) UpdateUserPassword(w http.ResponseWriter, r *http.Request
 		default:
 			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to update password")
 		}
-		return
+		retur
 	}
 
 	sendJSONResponse(w, http.StatusOK, map[string]string{
@@ -521,7 +503,7 @@ func (h *UserHandlers) GetRecentUsers(w http.ResponseWriter, r *http.Request) {
 		userResponses[i] = toUserResponse(user)
 	}
 
-	sendJSONResponse(w, http.StatusOK, map[string]interface{}{
+	sendJSONResponse(w, http.StatusOK, map[string]any{
 		"users": userResponses,
 		"total": len(userResponses),
 	})

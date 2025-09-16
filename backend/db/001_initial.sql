@@ -11,7 +11,7 @@ CREATE TABLE users (
     profile_image TEXT,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL
-);
+)
 -- Products table
 CREATE TABLE category (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -96,6 +96,7 @@ CREATE TABLE orders (
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
 
+--sessions
 CREATE TABLE sessions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
