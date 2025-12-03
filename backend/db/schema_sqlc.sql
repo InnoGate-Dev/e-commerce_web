@@ -1,0 +1,150 @@
+-- This schema file represents the final state after all migrations
+-- Used only for sqlc code generation, not for actual database migrations
+
+-- Users table (role and business_name removed in migration 004)
+CREATE TABLE users (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name TEXT NOT NULL,
+    email TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    phone TEXT,
+    address TEXT,
+    profile_image TEXT,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL
+);
+
+-- Category table
+CREATE TABLE category (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name TEXT NOT NULL,
+    image TEXT,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL
+);
+
+-- Shops table (added in migration 004)
+CREATE TABLE shops (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    seller_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    shop_name VARCHAR(200) NOT NULL,
+    description TEXT,
+    logo TEXT,
+    banner TEXT,
+    status VARCHAR(20) NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive', 'suspended')),
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+-- Products table (updated in migration 004: shop_id added, price/type replaced with retail_price/wholesale_price)
+CREATE TABLE products (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    seller_id UUID REFERENCES users(id),
+    shop_id UUID REFERENCES shops(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    category_id UUID REFERENCES category(id),
+    retail_price DECIMAL(10,2),
+    wholesale_price DECIMAL(10,2),
+    min_order_qty INTEGER DEFAULT 1,
+    description TEXT,
+    images TEXT[], -- store URLs
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL
+);
+
+-- Product reviews
+CREATE TABLE product_reviews (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    product_id UUID REFERENCES products(id) ON DELETE CASCADE,
+    customer_id UUID REFERENCES users(id),
+    rating INT CHECK (rating >= 1 AND rating <= 5),
+    comment TEXT,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL
+);
+
+-- Product requirements
+CREATE TABLE requirements (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    customer_id UUID REFERENCES users(id),
+    name TEXT NOT NULL,
+    description TEXT,
+    quantity INTEGER,
+    location TEXT,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL
+);
+
+-- Quotations (updated in migration 004: product_id, quantity removed)
+CREATE TABLE quotations (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    customer_id UUID REFERENCES users(id),
+    seller_id UUID REFERENCES users(id),
+    location TEXT,
+    quo_type TEXT CHECK (quo_type IN ('initial', 'custom')) NOT NULL,
+    total_price DECIMAL(10,2),
+    status TEXT CHECK (status IN ('pending', 'offered', 'rejected', 'accepted')) DEFAULT 'pending',
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL
+);
+
+-- Quotation items (added in migration 004)
+CREATE TABLE quotation_items (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    quotation_id UUID NOT NULL REFERENCES quotations(id) ON DELETE CASCADE,
+    product_id UUID NOT NULL REFERENCES products(id),
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    requested_price DECIMAL(10,2),
+    offered_price DECIMAL(10,2),
+    price_type VARCHAR(20) NOT NULL CHECK (price_type IN ('retail', 'wholesale')),
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+-- Quotation comments
+CREATE TABLE quotation_comments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    quotation_id UUID REFERENCES quotations(id),
+    user_id UUID REFERENCES users(id),
+    comment TEXT,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL
+);
+
+-- Orders (updated in migration 004: shop_id and price_type added)
+CREATE TABLE orders (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    quotation_id UUID REFERENCES quotations(id),
+    product_id UUID REFERENCES products(id),
+    customer_id UUID REFERENCES users(id),
+    seller_id UUID REFERENCES users(id),
+    shop_id UUID REFERENCES shops(id),
+    quantity INTEGER NOT NULL,
+    total_price NUMERIC(10,2),
+    price_type VARCHAR(20) CHECK (price_type IN ('retail', 'wholesale')),
+    status TEXT CHECK (status IN ('pending', 'accepted', 'shipped', 'delivered', 'cancelled')) DEFAULT 'pending',
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL
+);
+
+-- Sessions (updated in migration 003)
+CREATE TABLE sessions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status VARCHAR(50) NOT NULL DEFAULT 'active',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
+-- Indexes for better performance
+CREATE INDEX idx_products_seller_id ON products(seller_id);
+CREATE INDEX idx_products_category ON products(category_id);
+CREATE INDEX idx_products_shop_id ON products(shop_id);
+CREATE INDEX idx_shops_seller_id ON shops(seller_id);
+CREATE INDEX idx_shops_status ON shops(status);
+CREATE INDEX idx_quotation_items_quotation_id ON quotation_items(quotation_id);
+CREATE INDEX idx_quotation_items_product_id ON quotation_items(product_id);
+CREATE INDEX idx_quotations_customer_id ON quotations(customer_id);
+CREATE INDEX idx_quotations_seller_id ON quotations(seller_id);
+CREATE INDEX idx_orders_customer_id ON orders(customer_id);
+CREATE INDEX idx_orders_seller_id ON orders(seller_id);
+CREATE INDEX idx_orders_shop_id ON orders(shop_id);

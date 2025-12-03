@@ -11,7 +11,7 @@ CREATE TABLE users (
     profile_image TEXT,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL
-)
+);
 -- Products table
 CREATE TABLE category (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
