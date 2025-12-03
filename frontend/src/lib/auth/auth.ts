@@ -45,7 +45,7 @@ interface SessionData {
   expiration: string;
 }
 
-class LoginError extends Error {
+export class LoginError extends Error {
   public readonly code: number;
   public readonly details?: string;
 
@@ -85,7 +85,6 @@ const UserLogin = async (
       "Email must be a valid format",
     );
   }
-
   // if (!isValidPassword(password)) {
   //   throw new LoginError(
   //     "Invalid password",

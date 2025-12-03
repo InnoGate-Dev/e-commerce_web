@@ -11,6 +11,7 @@ type ServiceContainer struct {
 	OrderService       *OrderService
 	ReviewService      *ReviewService
 	RequirementService *RequirementService
+	FileService        *FileService
 }
 
 // NewServiceContainer creates a new service container with all dependencies
@@ -31,5 +32,6 @@ func NewServiceContainer(
 		OrderService:       NewOrderService(orderRepo, productRepo, userRepo),
 		ReviewService:      NewReviewService(reviewRepo, productRepo, userRepo),
 		RequirementService: NewRequirementService(requirementRepo, userRepo),
+		FileService:        NewFileService(),
 	}
 }

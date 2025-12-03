@@ -18,14 +18,16 @@ import (
 	"syscall"
 	"time"
 
+	// "cloud.google.com/go/storage"
 	"github.com/gorilla/mux"
 )
 
 // App holds all the application dependencies
 type App struct {
-	Config           *config.Config
-	DBConn           *database.Database
-	RedisClient      *database.RedisClient
+	Config      *config.Config
+	DBConn      *database.Database
+	RedisClient *database.RedisClient
+	// StorageClient    *storage.Client
 	TokenBlacklist   *middleware.TokenBlacklist
 	ServiceContainer *service.ServiceContainer
 	HandlerContainer *handlers.HandlerContainer
@@ -73,16 +75,11 @@ func (a *App) Initialize() error {
 	if err := a.initializeRedis(); err != nil {
 		return fmt.Errorf("initializing redis: %w", err)
 	}
-
-	// Initialize services
 	if err := a.initializeServices(); err != nil {
 		return fmt.Errorf("initializing services: %w", err)
 	}
 
-	// Initialize handlers
 	a.initializeHandlers()
-
-	// Setup router and routes
 	a.setupRouter()
 	a.setupRoutes()
 
@@ -134,6 +131,7 @@ func (a *App) initializeServices() error {
 		repos.User,
 		repos.Category,
 		repos.Product,
+		repos.Shop,
 		repos.Quotation,
 		repos.Order,
 		repos.Review,
@@ -143,7 +141,7 @@ func (a *App) initializeServices() error {
 	return nil
 }
 
-// initializeHandlers sets up handler instances
+// // initializeHandlers sets up handler instances
 func (a *App) initializeHandlers() {
 	a.HandlerContainer = handlers.NewHandlerContainer(a.ServiceContainer)
 }
@@ -215,22 +213,15 @@ func (a *App) setupRoutes() {
 		})
 	}).Methods("GET")
 
-	// Create public and protected routers
 	publicRouter := a.Router.PathPrefix("/api").Subrouter()
-
-	// Create a protected router with auth middleware
 	protectedRouter := a.Router.PathPrefix("/api").Subrouter()
-	// Apply both auth middleware and token blacklist middleware
-	// Use the exact same JWT secret that was used to initialize the global config
 	protectedRouter.Use(middleware.AuthMiddleware(a.Config.JWT.Secret))
 	protectedRouter.Use(middleware.BlacklistMiddleware(a.TokenBlacklist))
 
-	// Register routes with proper protection
 	a.HandlerContainer.RegisterProtectedRoutes(protectedRouter)
 	a.HandlerContainer.RegisterPublicRoutes(publicRouter)
 }
 
-// Start begins the HTTP server with graceful shutdown
 func (a *App) Start() error {
 	serverAddr := fmt.Sprintf("%s:%s", a.Config.Server.Host, a.Config.Server.Port)
 
@@ -242,11 +233,9 @@ func (a *App) Start() error {
 		IdleTimeout:  60 * time.Second,
 	}
 
-	// Channel to listen for interrupt signal to trigger shutdown
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 
-	// Start server in goroutine
 	go func() {
 		log.Printf("Starting server on %s in %s mode", serverAddr, a.Config.Server.Mode)
 		if err := a.Server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
@@ -254,11 +243,9 @@ func (a *App) Start() error {
 		}
 	}()
 
-	// Wait for interrupt signal
 	<-quit
 	log.Println("Shutting down server...")
 
-	// Graceful shutdown with timeout
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
@@ -283,4 +270,5 @@ func (a *App) Cleanup() {
 			log.Printf("Error closing redis connection: %v", err)
 		}
 	}
+
 }

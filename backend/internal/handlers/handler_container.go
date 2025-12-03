@@ -15,18 +15,20 @@ type HandlerContainer struct {
 	OrderHandler       *OrderHandler
 	ReviewHandler      *ReviewHandler
 	RequirementHandler *RequirementHandler
+	UploadHandler      *UploadHandler
 }
 
 // NewHandlerContainer creates a new handler container with all dependencies
 func NewHandlerContainer(services *service.ServiceContainer) *HandlerContainer {
 	return &HandlerContainer{
-		UserHandler:        NewUserHandlers(services.UserService),
+		UserHandler:        NewUserHandlers(services.UserService, services.FileService),
 		CategoryHandler:    NewCategoryHandler(services.CategoryService),
 		ProductHandler:     NewProductHandler(services.ProductService),
 		QuotationHandler:   NewQuotationHandler(services.QuotationService),
 		OrderHandler:       NewOrderHandler(services.OrderService),
 		ReviewHandler:      NewReviewHandler(services.ReviewService),
 		RequirementHandler: NewRequirementHandler(services.RequirementService),
+		UploadHandler:      NewUploadHandler(services.FileService),
 	}
 }
 
@@ -34,6 +36,8 @@ func NewHandlerContainer(services *service.ServiceContainer) *HandlerContainer {
 func (h *HandlerContainer) RegisterPublicRoutes(router *mux.Router) {
 	// Register only public routes (auth routes)
 	h.UserHandler.RegisterPublicRoutes(router)
+	// Register upload routes (some may be public)
+	h.UploadHandler.RegisterUploadRoutes(router)
 }
 
 // RegisterProtectedRoutes registers routes that require authentication
