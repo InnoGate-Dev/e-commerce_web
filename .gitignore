@@ -30,5 +30,12 @@ frontend/npm-debug.log*
 backend/vendor
 # Terraform
 .terraform/
+.terraform.lock.hcl
 *.tfstate
 *.tfstate.backup
+*.tfstate.*.backup
+*.tfplan
+*.tfvars
+!example.tfvars
+terraform/.terraform/
+terraform/.terraform.lock.hcl
