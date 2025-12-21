@@ -25,10 +25,6 @@ func NewQuotationService(quotationRepo repository.QuotationRepository, productRe
 }
 
 func (s *QuotationService) Create(ctx context.Context, quotation *domain.Quotation) error {
-	if quotation.Quantity <= 0 {
-		return ErrInvalidInput
-	}
-
 	// Validate customer exists
 	_, err := s.userRepo.GetUser(ctx, quotation.CustomerID)
 	if err != nil {

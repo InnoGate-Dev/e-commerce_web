@@ -1,7 +1,8 @@
 version: "2"
 sql:
   - engine: "postgresql"
-    schema: "db/001_initial.sql"
+    schema:
+      - "db/schema_sqlc.sql"
     queries: "internal/query"
     gen:
       go:
@@ -11,3 +12,4 @@ sql:
         emit_json_tags: true
         emit_exact_table_names: false
         sql_package: "database/sql"
+

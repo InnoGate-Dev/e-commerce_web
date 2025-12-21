@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"ecommce-backend/internal/utils"
+
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 )
@@ -57,9 +59,17 @@ func AuthMiddleware(jwtSecret string) func(http.Handler) http.Handler {
 			}
 
 			// Extract token
-			tokenString := strings.TrimPrefix(authHeader, bearerPrefix)
-			if tokenString == "" {
+			encryptedToken := strings.TrimPrefix(authHeader, bearerPrefix)
+			if encryptedToken == "" {
 				http.Error(w, "Token is empty", http.StatusUnauthorized)
+				return
+			}
+
+			// Decrypt the JWT token
+			tokenString, err := utils.DecryptJWT(encryptedToken, secretBytes)
+			if err != nil {
+				log.Printf("Token decryption failed: %v", err)
+				http.Error(w, "Invalid encrypted token", http.StatusUnauthorized)
 				return
 			}
 
@@ -224,6 +234,17 @@ func GetUserRole(r *http.Request) (string, bool) {
 	roleStr, ok := role.(string)
 	return roleStr, ok
 }
+
+// GetUserIDFromContext extracts user ID from context
+func GetUserIDFromContext(ctx context.Context) (uuid.UUID, bool) {
+	userID := ctx.Value(UserIDKey)
+	if userID == nil {
+		return uuid.Nil, false
+	}
+	id, ok := userID.(uuid.UUID)
+	return id, ok
+}
+
 
 // GenerateToken generates a new JWT token for user
 func GenerateToken(userID uuid.UUID, name, role string, secret []byte, duration time.Duration) (string, error) {

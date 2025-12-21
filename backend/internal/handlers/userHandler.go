@@ -13,6 +13,7 @@ import (
 	"ecommce-backend/internal/middleware"
 	"ecommce-backend/internal/pkg/database"
 	"ecommce-backend/internal/service"
+	"ecommce-backend/internal/utils"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
@@ -23,30 +24,29 @@ import (
 type UserHandlers struct {
 	userService    *service.UserService
 	tokenBlacklist *middleware.TokenBlacklist
+	fileService    *service.FileService
 }
 
 // NewUserHandlers creates a new UserHandlers instance
-func NewUserHandlers(userService *service.UserService) *UserHandlers {
+func NewUserHandlers(userService *service.UserService, fileService *service.FileService) *UserHandlers {
 	// Get Redis client for token blacklist
 	redisClient, _ := database.GetRedisClient()
 
 	return &UserHandlers{
 		userService:    userService,
 		tokenBlacklist: middleware.NewTokenBlacklist(redisClient),
+		fileService:    fileService,
 	}
 }
 
-type CreateUserRequest struct {
-	Name     string `json:"name" validate:"required,min=2"`
-	Email    string `json:"email" validate:"required,email"`
-	Password string `json:"password" validate:"required,min=6"`
-	Role     string `json:"role,omitempty"`
-}
-
 type UpdateUserRequest struct {
-	Name  string `json:"name,omitempty"`
-	Email string `json:"email,omitempty"`
-	Role  string `json:"role,omitempty"`
+	Name     string `json:"name,omitempty"`
+	Email    string `json:"email,omitempty"`
+	Phone    string `json:"phone,omitempty"`
+	Address  string `json:"address,omitempty"`
+	IsSeller *bool  `json:"is_seller,omitempty"`
+	IsAdmin  *bool  `json:"is_admin,omitempty"`
+	ProfileImage string `json:"profile_image,omitempty"`
 }
 
 type UpdatePasswordRequest struct {
@@ -54,12 +54,16 @@ type UpdatePasswordRequest struct {
 }
 
 type UserResponse struct {
-	ID        uuid.UUID `json:"id"`
-	Name      string    `json:"name"`
-	Email     string    `json:"email"`
-	Role      string    `json:"role"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	ID           uuid.UUID `json:"id"`
+	Name         string    `json:"name"`
+	Email        string    `json:"email"`
+	Phone        *string   `json:"phone,omitempty"`
+	Address      *string   `json:"address,omitempty"`
+	IsSeller     bool      `json:"is_seller"`
+	IsAdmin      bool      `json:"is_admin"`
+	ProfileImage *string   `json:"profile_image,omitempty"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 type LoginResponse struct {
@@ -88,13 +92,28 @@ type ErrorResponse struct {
 // Helper function to convert domain.User to UserResponse
 func toUserResponse(user *domain.User) *UserResponse {
 	return &UserResponse{
-		ID:        user.ID,
-		Name:      user.Name,
-		Email:     user.Email,
-		Role:      user.Role,
-		CreatedAt: user.CreatedAt,
-		UpdatedAt: user.UpdatedAt,
+		ID:           user.ID,
+		Name:         user.Name,
+		Email:        user.Email,
+		Phone:        user.Phone,
+		Address:      user.Address,
+		IsSeller:     user.IsSeller,
+		IsAdmin:      user.IsAdmin,
+		ProfileImage: user.ProfileImage,
+		CreatedAt:    user.CreatedAt,
+		UpdatedAt:    user.UpdatedAt,
 	}
+}
+
+type CreateUserRequest struct {
+	Name         string  `json:"name" validate:"required,min=2"`
+	Email        string  `json:"email" validate:"required,email"`
+	Password     string  `json:"password" validate:"required,min=6"`
+	Phone        *string `json:"phone,omitempty"`
+	Address      *string `json:"address,omitempty"`
+	IsSeller     bool    `json:"is_seller"`
+	IsAdmin      bool    `json:"is_admin"`
+	ProfileImage *string `json:"profile_image,omitempty"`
 }
 
 // Login handles user login
@@ -128,7 +147,7 @@ func (h *UserHandlers) Login(w http.ResponseWriter, r *http.Request) {
 	log.Printf("Login: Using JWT secret (length: %d) to generate token", len(jwtSecret))
 
 	// Generate JWT token
-	token, err := middleware.GenerateToken(user.ID, user.Name, user.Role, []byte(jwtSecret), config.JWTGlobalConfig.ExpirationTime)
+	token, err := middleware.GenerateToken(user.ID, user.Name, user.Email, []byte(jwtSecret), config.JWTGlobalConfig.ExpirationTime)
 	if err != nil {
 		log.Printf("Error generating token: %v", err)
 		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to generate authentication token")
@@ -136,11 +155,19 @@ func (h *UserHandlers) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Log successful token generation
-	log.Printf("Successfully generated token for user: %s with role: %s", user.Name, user.Role)
+	log.Printf("Successfully generated token for user: %s", user.Name)
+
+	// Encrypt the JWT token before sending to user
+	encryptedToken, err := utils.EncryptJWT(token, []byte(jwtSecret))
+	if err != nil {
+		log.Printf("Error encrypting token: %v", err)
+		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to secure authentication token")
+		return
+	}
 
 	response := LoginResponse{
 		User:  toUserResponse(user),
-		Token: token,
+		Token: encryptedToken,
 	}
 
 	sendJSONResponse(w, http.StatusOK, response)
@@ -164,24 +191,17 @@ func (h *UserHandlers) Logout(w http.ResponseWriter, r *http.Request) {
 	// Get the token from the request
 	tokenString, err := middleware.GetRawToken(r)
 	if err != nil {
-		// Log the error but continue with logout process
-		// This allows users to log out even if their token is missing/invalid
-		// which might happen if they're trying to log out after their session expired
 		log.Printf("Warning during logout for user %s: %v", id, err)
 	}
 
-	// Add the token to the blacklist if we have one
 	if tokenString != "" {
 		if err := h.tokenBlacklist.BlacklistToken(r.Context(), tokenString, 0); err != nil {
 			log.Printf("Warning: Failed to blacklist token during logout: %v", err)
-			// Continue with logout process even if blacklisting fails
 		}
 	}
 
-	// Also blacklist all tokens for this user (more comprehensive)
 	if err := h.tokenBlacklist.BlacklistUserTokens(r.Context(), id); err != nil {
 		log.Printf("Warning: Failed to blacklist user tokens during logout: %v", err)
-		// Continue with logout process even if blacklisting fails
 	}
 
 	// Also log out the user in the database
@@ -217,17 +237,17 @@ func (h *UserHandlers) CreateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Set default role if not provided
-	if req.Role == "" {
-		req.Role = "user"
-	}
 
 	user := &domain.User{
 		ID:           uuid.New(),
 		Name:         req.Name,
 		Email:        req.Email,
 		PasswordHash: string(hashedPassword),
-		Role:         req.Role,
+		Phone:        req.Phone,
+		Address:      req.Address,
+		IsSeller:     req.IsSeller,
+		IsAdmin:      req.IsAdmin,
+		ProfileImage: req.ProfileImage,
 	}
 
 	if err := h.userService.CreateUser(r.Context(), user); err != nil {
@@ -290,7 +310,7 @@ func (h *UserHandlers) GetAllUsers(w http.ResponseWriter, r *http.Request) {
 		userResponses[i] = toUserResponse(user)
 	}
 
-	sendJSONResponse(w, http.StatusOK, map[string]interface{}{
+	sendJSONResponse(w, http.StatusOK, map[string]any{
 		"users": userResponses,
 		"total": len(userResponses),
 	})
@@ -324,13 +344,20 @@ func (h *UserHandlers) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	if req.Email != "" {
 		updates["email"] = req.Email
 	}
-	if req.Role != "" {
-		updates["role"] = req.Role
+	if req.Phone != "" {
+		updates["phone"] = req.Phone
 	}
-
-	if len(updates) == 0 {
-		sendErrorResponse(w, http.StatusBadRequest, nil, "No fields to update")
-		return
+	if req.Address != "" {
+		updates["address"] = req.Address
+	}
+	if req.IsSeller != nil {
+		updates["is_seller"] = *req.IsSeller
+	}
+	if req.IsAdmin != nil {
+		updates["is_admin"] = *req.IsAdmin
+	}
+	if req.ProfileImage != "" {
+		updates["profile_image"] = req.ProfileImage
 	}
 
 	if err := h.userService.UpdateUser(r.Context(), id, updates); err != nil {
@@ -404,53 +431,6 @@ func (h *UserHandlers) GetUserByEmail(w http.ResponseWriter, r *http.Request) {
 	sendJSONResponse(w, http.StatusOK, toUserResponse(user))
 }
 
-// GetUsersByRole handles getting users by role with pagination
-func (h *UserHandlers) GetUsersByRole(w http.ResponseWriter, r *http.Request) {
-	role := r.URL.Query().Get("role")
-	if role == "" {
-		sendErrorResponse(w, http.StatusBadRequest, nil, "Role parameter is required")
-		return
-	}
-
-	// Parse pagination parameters
-	page := 1
-	limit := 10
-
-	if pageStr := r.URL.Query().Get("page"); pageStr != "" {
-		if p, err := strconv.Atoi(pageStr); err == nil && p > 0 {
-			page = p
-		}
-	}
-
-	if limitStr := r.URL.Query().Get("limit"); limitStr != "" {
-		if l, err := strconv.Atoi(limitStr); err == nil && l > 0 {
-			limit = l
-		}
-	}
-
-	users, total, err := h.userService.GetUsersByRole(r.Context(), role, page, limit)
-	if err != nil {
-		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to get users")
-		return
-	}
-
-	userResponses := make([]*UserResponse, len(users))
-	for i, user := range users {
-		userResponses[i] = toUserResponse(user)
-	}
-
-	totalPages := (total + limit - 1) / limit
-
-	response := PaginatedUsersResponse{
-		Users:      userResponses,
-		Total:      total,
-		Page:       page,
-		Limit:      limit,
-		TotalPages: totalPages,
-	}
-
-	sendJSONResponse(w, http.StatusOK, response)
-}
 
 // GetUserStats handles getting user statistics
 func (h *UserHandlers) GetUserStats(w http.ResponseWriter, r *http.Request) {
@@ -521,10 +501,104 @@ func (h *UserHandlers) GetRecentUsers(w http.ResponseWriter, r *http.Request) {
 		userResponses[i] = toUserResponse(user)
 	}
 
-	sendJSONResponse(w, http.StatusOK, map[string]interface{}{
+	sendJSONResponse(w, http.StatusOK, map[string]any{
 		"users": userResponses,
 		"total": len(userResponses),
 	})
+}
+
+// UploadAndUpdateProfileImage handles uploading a new profile image and updating the user in one step
+func (h *UserHandlers) UploadAndUpdateProfileImage(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	idStr, ok := vars["id"]
+	if !ok {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "User ID is required")
+		return
+	}
+
+	id, err := uuid.Parse(idStr)
+	if err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid user ID format")
+		return
+	}
+
+	// Parse multipart form with size limit
+	if err := r.ParseMultipartForm(10 << 20); err != nil { // 10MB limit
+		sendErrorResponse(w, http.StatusBadRequest, err, "File too large or invalid form data")
+		return
+	}
+
+	// Get file from form
+	file, header, err := r.FormFile("profile_image")
+	if err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "No file found in form data")
+		return
+	}
+	defer file.Close()
+
+	// Get current user to check for existing profile image
+	currentUser, err := h.userService.GetUser(r.Context(), id)
+	if err != nil {
+		switch err {
+		case service.ErrUserNotFound:
+			sendErrorResponse(w, http.StatusNotFound, err, "User not found")
+		default:
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to get user")
+		}
+		return
+	}
+
+	// Use file service to save the profile image
+	fileInfo, err := h.fileService.SaveProfileImage(file, header)
+	if err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Failed to save profile image")
+		return
+	}
+
+	// Update user with new profile image URL
+	updates := map[string]any{
+		"profile_image": fileInfo.URL,
+	}
+
+	if err := h.userService.UpdateUser(r.Context(), id, updates); err != nil {
+		// If user update fails, clean up the uploaded file
+		if cleanupErr := h.fileService.DeleteProfileImage(fileInfo.Filename); cleanupErr != nil {
+			log.Printf("Warning: Failed to cleanup uploaded file after user update failure: %v", cleanupErr)
+		}
+
+		switch err {
+		case service.ErrUserNotFound:
+			sendErrorResponse(w, http.StatusNotFound, err, "User not found")
+		default:
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to update user profile image")
+		}
+		return
+	}
+
+	// Clean up old profile image if it exists (after successful update)
+	if currentUser.ProfileImage != nil && *currentUser.ProfileImage != "" {
+		oldFilename := h.fileService.ExtractFilenameFromURL(*currentUser.ProfileImage)
+		if oldFilename != "" && oldFilename != fileInfo.Filename {
+			// Don't fail the request if cleanup fails, just log it
+			if err := h.fileService.DeleteProfileImage(oldFilename); err != nil {
+				log.Printf("Warning: Failed to delete old profile image %s: %v", oldFilename, err)
+			}
+		}
+	}
+
+	// Return success response with file info
+	response := map[string]interface{}{
+		"message": "Profile image uploaded and updated successfully",
+		"file": map[string]interface{}{
+			"filename":     fileInfo.Filename,
+			"url":          fileInfo.URL,
+			"size":         fileInfo.Size,
+			"content_type": fileInfo.ContentType,
+		},
+		"user": toUserResponse(currentUser), // Return updated user info
+	}
+
+	sendJSONResponse(w, http.StatusOK, response)
 }
 
 // RegisterPublicRoutes registers public routes that don't require authentication
@@ -532,6 +606,76 @@ func (h *UserHandlers) RegisterPublicRoutes(router *mux.Router) {
 	// Auth routes - these are public
 	router.HandleFunc("/auth/login", h.Login).Methods("POST", "OPTIONS")
 	router.HandleFunc("/auth/register", h.CreateUser).Methods("POST", "OPTIONS")
+}
+
+// UpdateUserProfileImage handles updating only the profile image
+func (h *UserHandlers) UpdateUserProfileImage(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	idStr, ok := vars["id"]
+	if !ok {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "User ID is required")
+		return
+	}
+
+	id, err := uuid.Parse(idStr)
+	if err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid user ID format")
+		return
+	}
+
+	var req struct {
+		ProfileImageURL string `json:"profile_image_url" validate:"required"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
+		return
+	}
+
+	if req.ProfileImageURL == "" {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "Profile image URL is required")
+		return
+	}
+
+	// Get current user to check for existing profile image
+	currentUser, err := h.userService.GetUser(r.Context(), id)
+	if err != nil {
+		switch err {
+		case service.ErrUserNotFound:
+			sendErrorResponse(w, http.StatusNotFound, err, "User not found")
+		default:
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to get user")
+		}
+		return
+	}
+
+	// Clean up old profile image if it exists
+	if currentUser.ProfileImage != nil && *currentUser.ProfileImage != "" {
+		oldFilename := h.fileService.ExtractFilenameFromURL(*currentUser.ProfileImage)
+		if oldFilename != "" {
+			// Don't fail the update if cleanup fails, just log it
+			if err := h.fileService.DeleteProfileImage(oldFilename); err != nil {
+				log.Printf("Warning: Failed to delete old profile image %s: %v", oldFilename, err)
+			}
+		}
+	}
+
+	updates := map[string]any{
+		"profile_image": req.ProfileImageURL,
+	}
+
+	if err := h.userService.UpdateUser(r.Context(), id, updates); err != nil {
+		switch err {
+		case service.ErrUserNotFound:
+			sendErrorResponse(w, http.StatusNotFound, err, "User not found")
+		default:
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to update profile image")
+		}
+		return
+	}
+
+	sendJSONResponse(w, http.StatusOK, map[string]string{
+		"message": "Profile image updated successfully",
+	})
 }
 
 // RegisterProtectedRoutes registers routes that require authentication
@@ -548,8 +692,9 @@ func (h *UserHandlers) RegisterProtectedRoutes(router *mux.Router) {
 
 	// Additional user routes
 	router.HandleFunc("/users/email", h.GetUserByEmail).Methods("GET")
-	router.HandleFunc("/users/role", h.GetUsersByRole).Methods("GET")
 	router.HandleFunc("/users/stats", h.GetUserStats).Methods("GET")
 	router.HandleFunc("/users/recent", h.GetRecentUsers).Methods("GET")
 	router.HandleFunc("/users/{id}/password", h.UpdateUserPassword).Methods("PUT")
+	router.HandleFunc("/users/{id}/profile-image", h.UpdateUserProfileImage).Methods("PUT")
+	router.HandleFunc("/users/{id}/upload-profile-image", h.UploadAndUpdateProfileImage).Methods("POST")
 }

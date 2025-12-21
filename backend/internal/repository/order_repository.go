@@ -210,9 +210,6 @@ func sqlcOrderRowToDomain(row query.GetOrderByIDRow) *domain.Order {
 	if row.SellerName.Valid {
 		order.SellerName = &row.SellerName.String
 	}
-	if row.SellerBusiness.Valid {
-		order.SellerBusiness = &row.SellerBusiness.String
-	}
 
 	return order
 }
@@ -250,9 +247,6 @@ func sqlcOrderCustomerRowToDomain(row query.GetOrdersByCustomerRow) *domain.Orde
 	}
 	if row.SellerName.Valid {
 		order.SellerName = &row.SellerName.String
-	}
-	if row.SellerBusiness.Valid {
-		order.SellerBusiness = &row.SellerBusiness.String
 	}
 
 	return order

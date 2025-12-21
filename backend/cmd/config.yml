@@ -1,5 +1,5 @@
 server_host: "localhost"
-server_port: "18080"
+server_port: "18081"
 server_mode: "debug"
 server_read_timeout: 30
 server_write_timeout: 30
@@ -8,7 +8,7 @@ db_host: "localhost"
 db_port: "5432"
 db_user: "dbuser"
 db_password: "password"
-db_name: "farmer_maneger"
+db_name: "ecom-manager"
 db_sslmode: "disable"
 db_max_open_conns: 25
 db_max_idle_conns: 25

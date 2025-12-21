@@ -1,0 +1,219 @@
+import { useState, useEffect } from "react";
+import { shopApi, Shop } from "@/lib/shopApi";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Store, Edit, Trash2, Plus, Package } from "lucide-react";
+import { toast } from "sonner";
+import CreateShopModal from "@/components/CreateShopModal";
+import EditShopModal from "@/components/EditShopModal";
+import ShopProducts from "@/components/ShopProducts";
+
+interface ShopListProps {
+  onSelectShop?: (shop: Shop) => void;
+}
+
+export default function ShopList({ onSelectShop }: ShopListProps) {
+  const [shops, setShops] = useState<Shop[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [selectedShop, setSelectedShop] = useState<Shop | null>(null);
+  const [shopToEdit, setShopToEdit] = useState<Shop | null>(null);
+
+  const fetchShops = async () => {
+    try {
+      setLoading(true);
+      const response = await shopApi.getUserShops(1, 100);
+      setShops(response.shops || []);
+    } catch (error) {
+      console.error("Failed to fetch shops:", error);
+      toast.error("Failed to load shops");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchShops();
+  }, []);
+
+  const handleDeleteShop = async (shopId: string) => {
+    if (!confirm("Are you sure you want to delete this shop?")) {
+      return;
+    }
+
+    try {
+      await shopApi.deleteShop(shopId);
+      toast.success("Shop deleted successfully");
+      fetchShops();
+    } catch (error) {
+      console.error("Failed to delete shop:", error);
+      toast.error("Failed to delete shop");
+    }
+  };
+
+  const handleShopCreated = () => {
+    setIsCreateModalOpen(false);
+    fetchShops();
+  };
+
+  const handleShopUpdated = () => {
+    setIsEditModalOpen(false);
+    setShopToEdit(null);
+    fetchShops();
+  };
+
+  const handleSelectShop = (shop: Shop) => {
+    setSelectedShop(shop);
+    if (onSelectShop) {
+      onSelectShop(shop);
+    }
+  };
+
+  const handleEditShop = (shop: Shop) => {
+    setShopToEdit(shop);
+    setIsEditModalOpen(true);
+  };
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case "active":
+        return "bg-green-500";
+      case "inactive":
+        return "bg-gray-500";
+      case "suspended":
+        return "bg-red-500";
+      default:
+        return "bg-gray-500";
+    }
+  };
+
+  // If a shop is selected, show the products view
+  if (selectedShop) {
+    return <ShopProducts shop={selectedShop} onBack={() => setSelectedShop(null)} />;
+  }
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center p-8">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
+          <p className="mt-4 text-muted-foreground">Loading shops...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="text-3xl font-bold tracking-tight">My Shops</h2>
+          <p className="text-muted-foreground">
+            Manage your virtual shops and products
+          </p>
+        </div>
+        <Button onClick={() => setIsCreateModalOpen(true)}>
+          <Plus className="mr-2 h-4 w-4" />
+          Create Shop
+        </Button>
+      </div>
+
+      {shops.length === 0 ? (
+        <Card>
+          <CardContent className="flex flex-col items-center justify-center p-12">
+            <Store className="h-16 w-16 text-muted-foreground mb-4" />
+            <h3 className="text-xl font-semibold mb-2">No shops yet</h3>
+            <p className="text-muted-foreground mb-4 text-center">
+              Create your first shop to start selling products
+            </p>
+            <Button onClick={() => setIsCreateModalOpen(true)}>
+              <Plus className="mr-2 h-4 w-4" />
+              Create Your First Shop
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {shops.map((shop) => (
+            <Card key={shop.id} className="overflow-hidden">
+              <CardHeader>
+                <div className="flex items-start justify-between">
+                  <div className="flex items-center space-x-3">
+                    <div className="h-12 w-12 rounded-lg bg-primary/10 flex items-center justify-center">
+                      {shop.logo ? (
+                        <img
+                          src={shop.logo}
+                          alt={shop.shop_name}
+                          className="h-12 w-12 rounded-lg object-cover"
+                        />
+                      ) : (
+                        <Store className="h-6 w-6 text-primary" />
+                      )}
+                    </div>
+                    <div>
+                      <CardTitle className="text-lg">{shop.shop_name}</CardTitle>
+                      <Badge className={getStatusColor(shop.status)} variant="secondary">
+                        {shop.status}
+                      </Badge>
+                    </div>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <CardDescription className="line-clamp-2">
+                  {shop.description || "No description provided"}
+                </CardDescription>
+              </CardContent>
+              <CardFooter className="flex justify-between">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleSelectShop(shop)}
+                >
+                  <Package className="mr-2 h-4 w-4" />
+                  Products
+                </Button>
+                <div className="flex space-x-2">
+                  <Button 
+                    variant="ghost" 
+                    size="icon"
+                    onClick={() => handleEditShop(shop)}
+                  >
+                    <Edit className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={() => handleDeleteShop(shop.id)}
+                  >
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </div>
+              </CardFooter>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <CreateShopModal
+        open={isCreateModalOpen}
+        onClose={() => setIsCreateModalOpen(false)}
+        onSuccess={handleShopCreated}
+      />
+
+      {shopToEdit && (
+        <EditShopModal
+          open={isEditModalOpen}
+          onClose={() => {
+            setIsEditModalOpen(false);
+            setShopToEdit(null);
+          }}
+          onSuccess={handleShopUpdated}
+          shop={shopToEdit}
+        />
+      )}
+    </div>
+  );
+}

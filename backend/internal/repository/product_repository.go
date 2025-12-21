@@ -4,62 +4,97 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"strconv"
 
 	"ecommce-backend/internal/domain"
-	query "ecommce-backend/internal/query/postgres"
 
 	"github.com/google/uuid"
 	"github.com/lib/pq"
 )
 
 type productRepository struct {
-	db      *sql.DB
-	queries *query.Queries
+	db *sql.DB
 }
 
 // NewProductRepository creates a new PostgreSQL product repository
 func NewProductRepository(db *sql.DB) ProductRepository {
 	return &productRepository{
-		db:      db,
-		queries: query.New(db),
+		db: db,
 	}
 }
 
 // Create creates a new product in the database
 func (r *productRepository) Create(ctx context.Context, product *domain.Product) error {
-	var categoryID uuid.NullUUID
-	if product.CategoryID != nil {
-		categoryID = uuid.NullUUID{UUID: uuid.New(), Valid: true} // This would need proper category UUID conversion
-	}
+	query := `
+		INSERT INTO products (id, shop_id, seller_id, name, category_id, retail_price, wholesale_price,
+		                      min_order_qty, description, images, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), NOW())
+		RETURNING id, created_at, updated_at
+	`
 
-	params := query.CreateProductParams{
-		SellerID:    uuid.NullUUID{UUID: product.SellerID, Valid: true},
-		Name:        product.Name,
-		CategoryID:  categoryID,
-		Price:       fmt.Sprintf("%.2f", product.Price),
-		MinOrderQty: sql.NullInt32{Int32: int32(product.MinOrderQty), Valid: true},
-		Type:        product.Type,
-		Description: stringPtrToNullString(product.Description),
-		Images:      product.Images,
-	}
+	product.ID = uuid.New()
+	err := r.db.QueryRowContext(ctx, query,
+		product.ID,
+		product.ShopID,
+		product.SellerID,
+		product.Name,
+		product.CategoryID,
+		product.RetailPrice,
+		product.WholesalePrice,
+		product.MinOrderQty,
+		product.Description,
+		pq.Array(product.Images),
+	).Scan(&product.ID, &product.CreatedAt, &product.UpdatedAt)
 
-	createdProduct, err := r.queries.CreateProduct(ctx, params)
 	if err != nil {
 		return fmt.Errorf("failed to create product: %w", err)
 	}
-
-	// Update the product with generated data
-	product.ID = createdProduct.ID
-	product.CreatedAt = createdProduct.CreatedAt
-	product.UpdatedAt = createdProduct.UpdatedAt
 
 	return nil
 }
 
 // GetByID gets a product by ID
 func (r *productRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Product, error) {
-	productRow, err := r.queries.GetProductByID(ctx, id)
+	query := `
+		SELECT p.id, p.shop_id, p.seller_id, p.name, p.category_id, p.retail_price, p.wholesale_price,
+		       p.min_order_qty, p.description, p.images, p.created_at, p.updated_at,
+		       c.name as category_name, s.shop_name, u.name as seller_name, u.business_name as seller_business,
+		       COALESCE(AVG(pr.rating), 0) as average_rating, COUNT(pr.id) as review_count
+		FROM products p
+		LEFT JOIN category c ON p.category_id = c.id
+		LEFT JOIN shops s ON p.shop_id = s.id
+		LEFT JOIN users u ON p.seller_id = u.id
+		LEFT JOIN product_reviews pr ON p.id = pr.product_id
+		WHERE p.id = $1
+		GROUP BY p.id, c.name, s.shop_name, u.name, u.business_name
+	`
+
+	product := &domain.Product{}
+	var categoryID sql.NullString
+	var categoryName, shopName, sellerName, sellerBusiness sql.NullString
+	var avgRating sql.NullFloat64
+	var reviewCount int
+
+	err := r.db.QueryRowContext(ctx, query, id).Scan(
+		&product.ID,
+		&product.ShopID,
+		&product.SellerID,
+		&product.Name,
+		&categoryID,
+		&product.RetailPrice,
+		&product.WholesalePrice,
+		&product.MinOrderQty,
+		&product.Description,
+		pq.Array(&product.Images),
+		&product.CreatedAt,
+		&product.UpdatedAt,
+		&categoryName,
+		&shopName,
+		&sellerName,
+		&sellerBusiness,
+		&avgRating,
+		&reviewCount,
+	)
+
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return nil, fmt.Errorf("product not found")
@@ -67,169 +102,234 @@ func (r *productRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.
 		return nil, fmt.Errorf("failed to get product: %w", err)
 	}
 
-	return sqlcProductRowToDomain(productRow), nil
+	// Handle optional fields
+	if categoryID.Valid {
+		// Note: This is a simplification - category_id is UUID in DB but int in domain
+		// You may need to adjust based on your actual category mapping
+		catID := 1 // placeholder
+		product.CategoryID = &catID
+	}
+	if categoryName.Valid {
+		product.CategoryName = &categoryName.String
+	}
+	if shopName.Valid {
+		product.ShopName = &shopName.String
+	}
+	if sellerName.Valid {
+		product.SellerName = &sellerName.String
+	}
+	if sellerBusiness.Valid {
+		product.SellerBusiness = &sellerBusiness.String
+	}
+	if avgRating.Valid {
+		product.AverageRating = &avgRating.Float64
+	}
+	product.ReviewCount = &reviewCount
+
+	return product, nil
 }
 
 // GetAll gets all products with filtering
 func (r *productRepository) GetAll(ctx context.Context, filter domain.ProductFilter) ([]*domain.Product, int, error) {
 	offset := (filter.Page - 1) * filter.Limit
 
-	// Build search parameters using the generated column names
-	params := query.GetAllProductsParams{
-		Limit:  int32(filter.Limit),
-		Offset: int32(offset),
-	}
+	// Build query with filters
+	query := `
+		SELECT p.id, p.shop_id, p.seller_id, p.name, p.category_id, p.retail_price, p.wholesale_price,
+		       p.min_order_qty, p.description, p.images, p.created_at, p.updated_at,
+		       c.name as category_name, s.shop_name, u.name as seller_name, u.business_name as seller_business,
+		       COALESCE(AVG(pr.rating), 0) as average_rating, COUNT(DISTINCT pr.id) as review_count
+		FROM products p
+		LEFT JOIN category c ON p.category_id = c.id
+		LEFT JOIN shops s ON p.shop_id = s.id
+		LEFT JOIN users u ON p.seller_id = u.id
+		LEFT JOIN product_reviews pr ON p.id = pr.product_id
+		WHERE 1=1
+	`
 
-	// Set optional filters using column names
+	countQuery := `SELECT COUNT(*) FROM products p WHERE 1=1`
+
+	args := []interface{}{}
+	argCount := 1
+
+	// Apply filters
 	if filter.CategoryID != nil {
-		params.Column1 = int32(*filter.CategoryID)
-	} else {
-		params.Column1 = 0 // NULL equivalent for category filter
+		query += fmt.Sprintf(" AND p.category_id = $%d", argCount)
+		countQuery += fmt.Sprintf(" AND p.category_id = $%d", argCount)
+		args = append(args, *filter.CategoryID)
+		argCount++
 	}
-	if filter.Type != nil {
-		params.Column2 = *filter.Type
-	} else {
-		params.Column2 = ""
+
+	if filter.ShopID != nil {
+		query += fmt.Sprintf(" AND p.shop_id = $%d", argCount)
+		countQuery += fmt.Sprintf(" AND p.shop_id = $%d", argCount)
+		args = append(args, *filter.ShopID)
+		argCount++
 	}
-	if filter.MinPrice != nil {
-		params.Column3 = fmt.Sprintf("%.2f", *filter.MinPrice)
-	} else {
-		params.Column3 = "0"
-	}
-	if filter.MaxPrice != nil {
-		params.Column4 = fmt.Sprintf("%.2f", *filter.MaxPrice)
-	} else {
-		params.Column4 = "999999999"
-	}
+
 	if filter.SellerID != nil {
-		params.Column5 = *filter.SellerID
-	} else {
-		params.Column5 = uuid.Nil
-	}
-	if filter.Search != nil {
-		params.Column6 = *filter.Search
-	} else {
-		params.Column6 = ""
+		query += fmt.Sprintf(" AND p.seller_id = $%d", argCount)
+		countQuery += fmt.Sprintf(" AND p.seller_id = $%d", argCount)
+		args = append(args, *filter.SellerID)
+		argCount++
 	}
 
-	products, err := r.queries.GetAllProducts(ctx, params)
-	if err != nil {
-		return nil, 0, fmt.Errorf("failed to get products: %w", err)
+	if filter.PriceType != nil {
+		if *filter.PriceType == "retail" {
+			query += " AND p.retail_price IS NOT NULL"
+			countQuery += " AND p.retail_price IS NOT NULL"
+		} else if *filter.PriceType == "wholesale" {
+			query += " AND p.wholesale_price IS NOT NULL"
+			countQuery += " AND p.wholesale_price IS NOT NULL"
+		}
 	}
 
-	// Get total count with the same filters
-	countParams := query.CountAllProductsParams{
-		Column1: params.Column1,
-		Column2: params.Column2,
-		Column3: params.Column3,
-		Column4: params.Column4,
-		Column5: params.Column5,
-		Column6: params.Column6,
+	if filter.MinPrice != nil {
+		query += fmt.Sprintf(" AND (p.retail_price >= $%d OR p.wholesale_price >= $%d)", argCount, argCount)
+		countQuery += fmt.Sprintf(" AND (p.retail_price >= $%d OR p.wholesale_price >= $%d)", argCount, argCount)
+		args = append(args, *filter.MinPrice)
+		argCount++
 	}
 
-	totalCount, err := r.queries.CountAllProducts(ctx, countParams)
+	if filter.MaxPrice != nil {
+		query += fmt.Sprintf(" AND (p.retail_price <= $%d OR p.wholesale_price <= $%d)", argCount, argCount)
+		countQuery += fmt.Sprintf(" AND (p.retail_price <= $%d OR p.wholesale_price <= $%d)", argCount, argCount)
+		args = append(args, *filter.MaxPrice)
+		argCount++
+	}
+
+	if filter.Search != nil && *filter.Search != "" {
+		query += fmt.Sprintf(" AND p.name ILIKE $%d", argCount)
+		countQuery += fmt.Sprintf(" AND p.name ILIKE $%d", argCount)
+		args = append(args, "%"+*filter.Search+"%")
+		argCount++
+	}
+
+	// Get total count
+	var totalCount int
+	err := r.db.QueryRowContext(ctx, countQuery, args...).Scan(&totalCount)
 	if err != nil {
 		return nil, 0, fmt.Errorf("failed to count products: %w", err)
 	}
 
-	domainProducts := make([]*domain.Product, len(products))
-	for i, product := range products {
-		domainProducts[i] = sqlcProductAllRowToDomain(product)
+	// Add GROUP BY and pagination
+	query += ` GROUP BY p.id, c.name, s.shop_name, u.name, u.business_name
+	           ORDER BY p.created_at DESC LIMIT $` + fmt.Sprintf("%d", argCount) + ` OFFSET $` + fmt.Sprintf("%d", argCount+1)
+	args = append(args, filter.Limit, offset)
+
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to get products: %w", err)
+	}
+	defer rows.Close()
+
+	products := []*domain.Product{}
+	for rows.Next() {
+		product := &domain.Product{}
+		var categoryID sql.NullString
+		var categoryName, shopName, sellerName, sellerBusiness sql.NullString
+		var avgRating sql.NullFloat64
+		var reviewCount int
+
+		err := rows.Scan(
+			&product.ID,
+			&product.ShopID,
+			&product.SellerID,
+			&product.Name,
+			&categoryID,
+			&product.RetailPrice,
+			&product.WholesalePrice,
+			&product.MinOrderQty,
+			&product.Description,
+			pq.Array(&product.Images),
+			&product.CreatedAt,
+			&product.UpdatedAt,
+			&categoryName,
+			&shopName,
+			&sellerName,
+			&sellerBusiness,
+			&avgRating,
+			&reviewCount,
+		)
+		if err != nil {
+			return nil, 0, fmt.Errorf("failed to scan product: %w", err)
+		}
+
+		// Handle optional fields
+		if categoryID.Valid {
+			catID := 1 //placeholder
+			product.CategoryID = &catID
+		}
+		if categoryName.Valid {
+			product.CategoryName = &categoryName.String
+		}
+		if shopName.Valid {
+			product.ShopName = &shopName.String
+		}
+		if sellerName.Valid {
+			product.SellerName = &sellerName.String
+		}
+		if sellerBusiness.Valid {
+			product.SellerBusiness = &sellerBusiness.String
+		}
+		if avgRating.Valid {
+			product.AverageRating = &avgRating.Float64
+		}
+		product.ReviewCount = &reviewCount
+
+		products = append(products, product)
 	}
 
-	return domainProducts, int(totalCount), nil
+	return products, totalCount, nil
 }
 
 // GetBySeller gets products by seller with pagination
 func (r *productRepository) GetBySeller(ctx context.Context, sellerID uuid.UUID, page, limit int) ([]*domain.Product, int, error) {
-	offset := (page - 1) * limit
-
-	params := query.GetProductsBySellerParams{
-		SellerID: uuid.NullUUID{UUID: sellerID, Valid: true},
-		Limit:    int32(limit),
-		Offset:   int32(offset),
+	filter := domain.ProductFilter{
+		SellerID: &sellerID,
+		Page:     page,
+		Limit:    limit,
 	}
-
-	products, err := r.queries.GetProductsBySeller(ctx, params)
-	if err != nil {
-		return nil, 0, fmt.Errorf("failed to get products by seller: %w", err)
-	}
-
-	// Get total count
-	totalCount, err := r.queries.CountProductsBySeller(ctx, uuid.NullUUID{UUID: sellerID, Valid: true})
-	if err != nil {
-		return nil, 0, fmt.Errorf("failed to count products by seller: %w", err)
-	}
-
-	domainProducts := make([]*domain.Product, len(products))
-	for i, product := range products {
-		domainProducts[i] = sqlcProductSellerRowToDomain(product)
-	}
-
-	return domainProducts, int(totalCount), nil
+	return r.GetAll(ctx, filter)
 }
 
 // Update updates a product with partial updates
 func (r *productRepository) Update(ctx context.Context, id uuid.UUID, updates map[string]any) error {
-	// Get existing product first
-	existing, err := r.queries.GetProductByID(ctx, id)
-	if err != nil {
-		return fmt.Errorf("failed to get existing product: %w", err)
-	}
+	// Build dynamic update query
+	setClause := ""
+	args := []interface{}{}
+	argCount := 1
 
-	// Prepare update parameters with existing values as defaults
-	params := query.UpdateProductParams{
-		ID:          id,
-		Name:        existing.Name,
-		CategoryID:  existing.CategoryID,
-		Price:       existing.Price,
-		MinOrderQty: existing.MinOrderQty,
-		Type:        existing.Type,
-		Description: existing.Description,
-		Images:      existing.Images,
-	}
-
-	// Apply updates from map
 	for key, value := range updates {
-		switch key {
-		case "name":
-			if name, ok := value.(string); ok {
-				params.Name = name
-			}
-		case "category_id":
-			if categoryID, ok := value.(*int); ok {
-				if categoryID != nil {
-					params.CategoryID = uuid.NullUUID{UUID: uuid.New(), Valid: true} // This would need proper category UUID conversion
-				} else {
-					params.CategoryID = uuid.NullUUID{Valid: false}
-				}
-			}
-		case "price":
-			if price, ok := value.(float64); ok {
-				params.Price = fmt.Sprintf("%.2f", price)
-			}
-		case "min_order_qty":
-			if qty, ok := value.(int); ok {
-				params.MinOrderQty = sql.NullInt32{Int32: int32(qty), Valid: true}
-			}
-		case "type":
-			if productType, ok := value.(string); ok {
-				params.Type = productType
-			}
-		case "description":
-			if desc, ok := value.(*string); ok {
-				params.Description = stringPtrToNullString(desc)
-			}
-		case "images":
-			if images, ok := value.([]string); ok {
-				params.Images = images
-			}
+		if argCount > 1 {
+			setClause += ", "
 		}
+		setClause += fmt.Sprintf("%s = $%d", key, argCount)
+		args = append(args, value)
+		argCount++
 	}
 
-	err = r.queries.UpdateProduct(ctx, params)
+	if len(args) == 0 {
+		return fmt.Errorf("no fields to update")
+	}
+
+	setClause += fmt.Sprintf(", updated_at = NOW()")
+
+	query := fmt.Sprintf("UPDATE products SET %s WHERE id = $%d", setClause, argCount)
+	args = append(args, id)
+
+	result, err := r.db.ExecContext(ctx, query, args...)
 	if err != nil {
 		return fmt.Errorf("failed to update product: %w", err)
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to get rows affected: %w", err)
+	}
+
+	if rowsAffected == 0 {
+		return fmt.Errorf("product not found")
 	}
 
 	return nil
@@ -237,157 +337,21 @@ func (r *productRepository) Update(ctx context.Context, id uuid.UUID, updates ma
 
 // Delete deletes a product by ID
 func (r *productRepository) Delete(ctx context.Context, id uuid.UUID) error {
-	err := r.queries.DeleteProduct(ctx, id)
+	query := `DELETE FROM products WHERE id = $1`
+
+	result, err := r.db.ExecContext(ctx, query, id)
 	if err != nil {
 		return fmt.Errorf("failed to delete product: %w", err)
 	}
 
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to get rows affected: %w", err)
+	}
+
+	if rowsAffected == 0 {
+		return fmt.Errorf("product not found")
+	}
+
 	return nil
-}
-
-// Helper functions
-
-// sqlcProductRowToDomain converts sqlc GetProductByIDRow to domain Product
-func sqlcProductRowToDomain(row query.GetProductByIDRow) *domain.Product {
-	price, _ := strconv.ParseFloat(row.Price, 64)
-
-	product := &domain.Product{
-		ID:          row.ID,
-		Name:        row.Name,
-		Price:       price,
-		Type:        row.Type,
-		Description: nullStringToStringPtr(row.Description),
-		Images:      pq.StringArray(row.Images),
-		CreatedAt:   row.CreatedAt,
-		UpdatedAt:   row.UpdatedAt,
-	}
-
-	if row.SellerID.Valid {
-		product.SellerID = row.SellerID.UUID
-	}
-	if row.CategoryID.Valid {
-		// This would need proper UUID to int conversion based on your category mapping
-		categoryID := 1 // placeholder
-		product.CategoryID = &categoryID
-	}
-	if row.MinOrderQty.Valid {
-		product.MinOrderQty = int(row.MinOrderQty.Int32)
-	}
-	if row.CategoryName.Valid {
-		product.CategoryName = &row.CategoryName.String
-	}
-	if row.SellerName.Valid {
-		product.SellerName = &row.SellerName.String
-	}
-	if row.SellerBusiness.Valid {
-		product.SellerBusiness = &row.SellerBusiness.String
-	}
-	if row.AverageRating != nil {
-		if avgRatingFloat, ok := row.AverageRating.(float64); ok {
-			product.AverageRating = &avgRatingFloat
-		} else if avgRatingStr, ok := row.AverageRating.(string); ok {
-			if avgRating, err := strconv.ParseFloat(avgRatingStr, 64); err == nil {
-				product.AverageRating = &avgRating
-			}
-		}
-	}
-	reviewCount := int(row.ReviewCount)
-	product.ReviewCount = &reviewCount
-
-	return product
-}
-
-// sqlcProductAllRowToDomain converts sqlc GetAllProductsRow to domain Product
-func sqlcProductAllRowToDomain(row query.GetAllProductsRow) *domain.Product {
-	price, _ := strconv.ParseFloat(row.Price, 64)
-
-	product := &domain.Product{
-		ID:          row.ID,
-		Name:        row.Name,
-		Price:       price,
-		Type:        row.Type,
-		Description: nullStringToStringPtr(row.Description),
-		Images:      pq.StringArray(row.Images),
-		CreatedAt:   row.CreatedAt,
-		UpdatedAt:   row.UpdatedAt,
-	}
-
-	if row.SellerID.Valid {
-		product.SellerID = row.SellerID.UUID
-	}
-	if row.CategoryID.Valid {
-		// This would need proper UUID to int conversion based on your category mapping
-		categoryID := 1 // placeholder
-		product.CategoryID = &categoryID
-	}
-	if row.MinOrderQty.Valid {
-		product.MinOrderQty = int(row.MinOrderQty.Int32)
-	}
-	if row.CategoryName.Valid {
-		product.CategoryName = &row.CategoryName.String
-	}
-	if row.SellerName.Valid {
-		product.SellerName = &row.SellerName.String
-	}
-	if row.SellerBusiness.Valid {
-		product.SellerBusiness = &row.SellerBusiness.String
-	}
-	if row.AverageRating != nil {
-		if avgRatingFloat, ok := row.AverageRating.(float64); ok {
-			product.AverageRating = &avgRatingFloat
-		} else if avgRatingStr, ok := row.AverageRating.(string); ok {
-			if avgRating, err := strconv.ParseFloat(avgRatingStr, 64); err == nil {
-				product.AverageRating = &avgRating
-			}
-		}
-	}
-	reviewCount := int(row.ReviewCount)
-	product.ReviewCount = &reviewCount
-
-	return product
-}
-
-// sqlcProductSellerRowToDomain converts sqlc GetProductsBySellerRow to domain Product
-func sqlcProductSellerRowToDomain(row query.GetProductsBySellerRow) *domain.Product {
-	price, _ := strconv.ParseFloat(row.Price, 64)
-
-	product := &domain.Product{
-		ID:          row.ID,
-		Name:        row.Name,
-		Price:       price,
-		Type:        row.Type,
-		Description: nullStringToStringPtr(row.Description),
-		Images:      pq.StringArray(row.Images),
-		CreatedAt:   row.CreatedAt,
-		UpdatedAt:   row.UpdatedAt,
-	}
-
-	if row.SellerID.Valid {
-		product.SellerID = row.SellerID.UUID
-	}
-	if row.CategoryID.Valid {
-		// This would need proper UUID to int conversion based on your category mapping
-		categoryID := 1 // placeholder
-		product.CategoryID = &categoryID
-	}
-	if row.MinOrderQty.Valid {
-		product.MinOrderQty = int(row.MinOrderQty.Int32)
-	}
-	if row.CategoryName.Valid {
-		product.CategoryName = &row.CategoryName.String
-	}
-	// Note: GetProductsBySellerRow doesn't have SellerName or SellerBusiness fields
-	if row.AverageRating != nil {
-		if avgRatingFloat, ok := row.AverageRating.(float64); ok {
-			product.AverageRating = &avgRatingFloat
-		} else if avgRatingStr, ok := row.AverageRating.(string); ok {
-			if avgRating, err := strconv.ParseFloat(avgRatingStr, 64); err == nil {
-				product.AverageRating = &avgRating
-			}
-		}
-	}
-	reviewCount := int(row.ReviewCount)
-	product.ReviewCount = &reviewCount
-
-	return product
 }

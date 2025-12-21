@@ -14,17 +14,21 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
+	// "cloud.google.com/go/storage"
 	"github.com/gorilla/mux"
 )
 
 // App holds all the application dependencies
 type App struct {
-	Config           *config.Config
-	DBConn           *database.Database
-	RedisClient      *database.RedisClient
+	Config      *config.Config
+	DBConn      *database.Database
+	RedisClient *database.RedisClient
+	// StorageClient    *storage.Client
+	TokenBlacklist   *middleware.TokenBlacklist
 	ServiceContainer *service.ServiceContainer
 	HandlerContainer *handlers.HandlerContainer
 	Router           *mux.Router
@@ -54,6 +58,15 @@ func (a *App) Initialize() error {
 		return fmt.Errorf("loading config: %w", err)
 	}
 
+	// Initialize JWT config first to make it available globally
+	// This ensures the same JWT secret is used throughout the application
+	config.InitJWTConfig(a.Config)
+
+	// Validate JWT secret
+	if a.Config.JWT.Secret == "" {
+		return fmt.Errorf("JWT secret cannot be empty")
+	}
+
 	// Initialize database connections
 	if err := a.initializeDatabase(); err != nil {
 		return fmt.Errorf("initializing database: %w", err)
@@ -62,16 +75,11 @@ func (a *App) Initialize() error {
 	if err := a.initializeRedis(); err != nil {
 		return fmt.Errorf("initializing redis: %w", err)
 	}
-
-	// Initialize services
 	if err := a.initializeServices(); err != nil {
 		return fmt.Errorf("initializing services: %w", err)
 	}
 
-	// Initialize handlers
 	a.initializeHandlers()
-
-	// Setup router and routes
 	a.setupRouter()
 	a.setupRoutes()
 
@@ -107,6 +115,9 @@ func (a *App) initializeRedis() error {
 		return fmt.Errorf("redis client is nil")
 	}
 
+	// Initialize token blacklist
+	a.TokenBlacklist = middleware.NewTokenBlacklist(a.RedisClient.Client)
+
 	return nil
 }
 
@@ -115,25 +126,23 @@ func (a *App) initializeServices() error {
 	// Initialize repositories
 	repos := repository.NewRepositories(a.DBConn.DB)
 
-	// JWT Secret for auth middleware if needed
-	// Uncomment when implementing authentication
-	// jwtSecret := a.Config.JWT.Secret
-
-	// Initialize service container
+	// Initialize service container with JWT secret
 	a.ServiceContainer = service.NewServiceContainer(
 		repos.User,
 		repos.Category,
 		repos.Product,
+		repos.Shop,
 		repos.Quotation,
 		repos.Order,
 		repos.Review,
 		repos.Requirement,
+		repos.Cart,
 	)
 
 	return nil
 }
 
-// initializeHandlers sets up handler instances
+// // initializeHandlers sets up handler instances
 func (a *App) initializeHandlers() {
 	a.HandlerContainer = handlers.NewHandlerContainer(a.ServiceContainer)
 }
@@ -150,11 +159,11 @@ func (a *App) setupRouter() {
 	a.Router.Use(middleware.RequestID())
 	a.Router.Use(middleware.DatabaseMiddleware(a.DBConn))
 
-	// Apply auth middleware where needed
-	// Example:
-	// jwtSecret := a.Config.JWT.Secret
-	// apiRouter := a.Router.PathPrefix("/api").Subrouter()
-	// apiRouter.Use(middleware.AuthMiddleware(jwtSecret))
+	// Add debug middleware only in development mode
+	if strings.ToLower(a.Config.Server.Mode) == "debug" || strings.ToLower(a.Config.Server.Mode) == "development" {
+		log.Println("WARNING: Running in debug mode with token debugging enabled")
+		a.Router.Use(middleware.DebugHandler)
+	}
 }
 
 func (a *App) setupRoutes() {
@@ -169,6 +178,32 @@ func (a *App) setupRoutes() {
 		})
 	}).Methods("GET")
 
+	// Debug endpoint - only available in development/debug mode
+	if strings.ToLower(a.Config.Server.Mode) == "debug" || strings.ToLower(a.Config.Server.Mode) == "development" {
+		a.Router.HandleFunc("/debug/token", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+
+			// Get token from query parameter for debugging
+			token := r.URL.Query().Get("token")
+			if token == "" {
+				w.WriteHeader(http.StatusBadRequest)
+				json.NewEncoder(w).Encode(map[string]string{
+					"error": "Missing token parameter",
+				})
+				return
+			}
+
+			// Log token info
+			log.Printf("Debug request for token: %s", token)
+			middleware.DebugToken(token)
+
+			w.WriteHeader(http.StatusOK)
+			json.NewEncoder(w).Encode(map[string]string{
+				"message": "Token debug info logged to console",
+			})
+		}).Methods("GET")
+	}
+
 	a.Router.HandleFunc("/test-cors", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
@@ -179,11 +214,15 @@ func (a *App) setupRoutes() {
 		})
 	}).Methods("GET")
 
-	// Register all API routes
-	a.HandlerContainer.RegisterRoutes(a.Router)
+	publicRouter := a.Router.PathPrefix("/api").Subrouter()
+	protectedRouter := a.Router.PathPrefix("/api").Subrouter()
+	protectedRouter.Use(middleware.AuthMiddleware(a.Config.JWT.Secret))
+	protectedRouter.Use(middleware.BlacklistMiddleware(a.TokenBlacklist))
+
+	a.HandlerContainer.RegisterProtectedRoutes(protectedRouter)
+	a.HandlerContainer.RegisterPublicRoutes(publicRouter)
 }
 
-// Start begins the HTTP server with graceful shutdown
 func (a *App) Start() error {
 	serverAddr := fmt.Sprintf("%s:%s", a.Config.Server.Host, a.Config.Server.Port)
 
@@ -195,11 +234,9 @@ func (a *App) Start() error {
 		IdleTimeout:  60 * time.Second,
 	}
 
-	// Channel to listen for interrupt signal to trigger shutdown
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 
-	// Start server in goroutine
 	go func() {
 		log.Printf("Starting server on %s in %s mode", serverAddr, a.Config.Server.Mode)
 		if err := a.Server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
@@ -207,11 +244,9 @@ func (a *App) Start() error {
 		}
 	}()
 
-	// Wait for interrupt signal
 	<-quit
 	log.Println("Shutting down server...")
 
-	// Graceful shutdown with timeout
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
@@ -236,4 +271,5 @@ func (a *App) Cleanup() {
 			log.Printf("Error closing redis connection: %v", err)
 		}
 	}
+
 }

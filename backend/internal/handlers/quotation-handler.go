@@ -49,13 +49,11 @@ func (h *QuotationHandler) CreateQuotation(w http.ResponseWriter, r *http.Reques
 	// Create quotation domain object
 	quotation := &domain.Quotation{
 		ID:         uuid.New(),
-		ProductID:  req.ProductID,
 		CustomerID: customerID,
 		SellerID:   req.SellerID,
-		Quantity:   req.Quantity,
 		Location:   req.Location,
 		QuoType:    req.QuoType,
-		Price:      req.Price,
+		TotalPrice: req.TotalPrice,
 		Status:     "pending",
 	}
 
@@ -277,8 +275,8 @@ func (h *QuotationHandler) UpdateQuotation(w http.ResponseWriter, r *http.Reques
 	// Create updates map
 	updates := make(map[string]any)
 
-	// Only seller can update price
-	if req.Price != nil {
+	// Only seller can update total price
+	if req.TotalPrice != nil {
 		if userRole != "seller" && !isAdmin {
 			sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "Only sellers can update price")
 			return
@@ -289,7 +287,7 @@ func (h *QuotationHandler) UpdateQuotation(w http.ResponseWriter, r *http.Reques
 			return
 		}
 
-		updates["price"] = *req.Price
+		updates["total_price"] = *req.TotalPrice
 	}
 
 	// Status can be updated by both customer and seller depending on the value

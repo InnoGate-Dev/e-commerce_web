@@ -31,10 +31,10 @@ func (r *userRepository) CreateUser(ctx context.Context, user *domain.User) erro
 		Name:         user.Name,
 		Email:        user.Email,
 		PasswordHash: user.PasswordHash,
-		Role:         user.Role,
-		BusinessName: stringPtrToNullString(user.BusinessName),
 		Phone:        stringPtrToNullString(user.Phone),
 		Address:      stringPtrToNullString(user.Address),
+		IsSeller:     user.IsSeller,
+		IsAdmin:      user.IsAdmin,
 		ProfileImage: stringPtrToNullString(user.ProfileImage),
 	}
 
@@ -89,32 +89,40 @@ func (r *userRepository) UpdateUser(ctx context.Context, id uuid.UUID, updates m
 		params.Column4 = ""
 	}
 
-	if role, ok := updates["role"].(string); ok && role != "" {
-		params.Column5 = role
+	if phone, ok := updates["phone"].(string); ok {
+		params.Column5 = phone
 	} else {
 		params.Column5 = ""
 	}
 
-	if businessName, ok := updates["business_name"].(string); ok {
-		params.Column6 = businessName
+	if address, ok := updates["address"].(string); ok {
+		params.Column6 = address
 	} else {
 		params.Column6 = ""
 	}
 
-	if phone, ok := updates["phone"].(string); ok {
-		params.Column7 = phone
+	if isSeller, ok := updates["is_seller"].(bool); ok {
+		if isSeller {
+			params.Column7 = "true"
+		} else {
+			params.Column7 = "false"
+		}
 	} else {
 		params.Column7 = ""
 	}
 
-	if address, ok := updates["address"].(string); ok {
-		params.Column8 = address
+	if profileImage, ok := updates["profile_image"].(string); ok {
+		params.Column8 = profileImage
 	} else {
 		params.Column8 = ""
 	}
 
-	if profileImage, ok := updates["profile_image"].(string); ok {
-		params.Column9 = profileImage
+	if isAdmin, ok := updates["is_admin"].(bool); ok {
+		if isAdmin {
+			params.Column9 = "true"
+		} else {
+			params.Column9 = "false"
+		}
 	} else {
 		params.Column9 = ""
 	}
@@ -203,32 +211,34 @@ func (r *userRepository) DeleteUser(ctx context.Context, id uuid.UUID) error {
 }
 
 // GetUsersByRole gets users by role with pagination
+// DEPRECATED: Role column was removed in migration 004
 func (r *userRepository) GetUsersByRole(ctx context.Context, role string, page, limit int) ([]*domain.User, int, error) {
-	offset := (page - 1) * limit
-
-	params := query.GetUsersByRoleParams{
-		Role:   role,
-		Limit:  int32(limit),
-		Offset: int32(offset),
-	}
-
-	users, err := r.queries.GetUsersByRole(ctx, params)
-	if err != nil {
-		return nil, 0, fmt.Errorf("failed to get users by role: %w", err)
-	}
-
-	// Get total count
-	totalCount, err := r.queries.CountUsersByRole(ctx, role)
-	if err != nil {
-		return nil, 0, fmt.Errorf("failed to count users by role: %w", err)
-	}
-
-	domainUsers := make([]*domain.User, len(users))
-	for i, user := range users {
-		domainUsers[i] = sqlcUserToDomain(user)
-	}
-
-	return domainUsers, int(totalCount), nil
+	return nil, 0, fmt.Errorf("GetUsersByRole is deprecated: role column was removed from users table")
+	// offset := (page - 1) * limit
+	//
+	// params := query.GetUsersByRoleParams{
+	// 	Role:   role,
+	// 	Limit:  int32(limit),
+	// 	Offset: int32(offset),
+	// }
+	//
+	// users, err := r.queries.GetUsersByRole(ctx, params)
+	// if err != nil {
+	// 	return nil, 0, fmt.Errorf("failed to get users by role: %w", err)
+	// }
+	//
+	// // Get total count
+	// totalCount, err := r.queries.CountUsersByRole(ctx, role)
+	// if err != nil {
+	// 	return nil, 0, fmt.Errorf("failed to count users by role: %w", err)
+	// }
+	//
+	// domainUsers := make([]*domain.User, len(users))
+	// for i, user := range users {
+	// 	domainUsers[i] = sqlcUserToDomain(user)
+	// }
+	//
+	// return domainUsers, int(totalCount), nil
 }
 
 // GetUserStats returns user statistics
@@ -241,7 +251,6 @@ func (r *userRepository) GetUserStats(ctx context.Context) (*domain.UserStats, e
 	return &domain.UserStats{
 		TotalUsers:  int(stats.TotalUsers),
 		Customers:   int(stats.Customers),
-		Sellers:     int(stats.Sellers),
 		Admins:      int(stats.Admins),
 		RecentUsers: int(stats.RecentUsers),
 	}, nil
@@ -263,18 +272,20 @@ func (r *userRepository) UpdateUserPassword(ctx context.Context, id uuid.UUID, p
 }
 
 // GetRecentUsers gets recently created users
+// DEPRECATED: GetRecentUsers query was removed in simplified schema
 func (r *userRepository) GetRecentUsers(ctx context.Context, limit int) ([]*domain.User, error) {
-	users, err := r.queries.GetRecentUsers(ctx, int32(limit))
-	if err != nil {
-		return nil, fmt.Errorf("failed to get recent users: %w", err)
-	}
-
-	domainUsers := make([]*domain.User, len(users))
-	for i, user := range users {
-		domainUsers[i] = sqlcUserToDomain(user)
-	}
-
-	return domainUsers, nil
+	return nil, fmt.Errorf("GetRecentUsers is deprecated: query was removed from simplified schema")
+	// users, err := r.queries.GetRecentUsers(ctx, int32(limit))
+	// if err != nil {
+	// 	return nil, fmt.Errorf("failed to get recent users: %w", err)
+	// }
+	//
+	// domainUsers := make([]*domain.User, len(users))
+	// for i, user := range users {
+	// 	domainUsers[i] = sqlcUserToDomain(user)
+	// }
+	//
+	// return domainUsers, nil
 }
 
 // UserLogin authenticates a user with email and password
@@ -308,10 +319,10 @@ func sqlcUserToDomain(user query.User) *domain.User {
 		Name:         user.Name,
 		Email:        user.Email,
 		PasswordHash: user.PasswordHash,
-		Role:         user.Role,
-		BusinessName: nullStringToStringPtr(user.BusinessName),
 		Phone:        nullStringToStringPtr(user.Phone),
 		Address:      nullStringToStringPtr(user.Address),
+		IsSeller:     user.IsSeller,
+		IsAdmin:      user.IsAdmin,
 		ProfileImage: nullStringToStringPtr(user.ProfileImage),
 		CreatedAt:    user.CreatedAt,
 		UpdatedAt:    user.UpdatedAt,
