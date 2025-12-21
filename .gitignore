@@ -39,3 +39,4 @@ backend/vendor
 !example.tfvars
 terraform/.terraform/
 terraform/.terraform.lock.hcl
+frontend/bun.lockb
