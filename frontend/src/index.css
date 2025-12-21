@@ -1,5 +1,5 @@
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Poppins:wght@300;400;500;600;700;800;900&family=Playfair+Display:wght@400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700;900&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -7,6 +7,7 @@
 
 @layer base {
   :root {
+    /* Core Shad CN tokens */
     --background: 0 0% 100%;
     --foreground: 0 0% 3.9%;
     --card: 0 0% 100%;
@@ -26,18 +27,41 @@
     --border: 0 0% 89.8%;
     --input: 0 0% 89.8%;
     --ring: 0 0% 3.9%;
+    --radius: 0.5rem;
+    
+    /* Sidebar tokens */
+    --sidebar-background: 0 0% 98%;
+    --sidebar-foreground: 240 5.3% 26.1%;
+    --sidebar-primary: 240 5.9% 10%;
+    --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-accent: 240 4.8% 95.9%;
+    --sidebar-accent-foreground: 240 5.9% 10%;
+    --sidebar-border: 220 13% 91%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
+    
+    /* Chart tokens */
     --chart-1: 12 76% 61%;
     --chart-2: 173 58% 39%;
     --chart-3: 197 37% 24%;
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
-    --radius: 0.5rem;
+    
+    /* Category accent tokens */
+    --category-food: 142 71% 25%;
+    --category-food-foreground: 0 0% 98%;
+    --category-jewelry: 43 86% 38%;
+    --category-jewelry-foreground: 0 0% 98%;
+    --category-house: 0 0% 20%;
+    --category-house-foreground: 0 0% 98%;
+    --category-promotion: 25 95% 53%;
+    --category-promotion-foreground: 0 0% 98%;
   }
 
   .dark {
+    /* Core Shad CN tokens - dark mode */
     --background: 0 0% 3.9%;
     --foreground: 0 0% 98%;
-    --card: 0 0% 3.9%;
+    --card: 0 0% 5%;
     --card-foreground: 0 0% 98%;
     --popover: 0 0% 3.9%;
     --popover-foreground: 0 0% 98%;
@@ -54,11 +78,33 @@
     --border: 0 0% 14.9%;
     --input: 0 0% 14.9%;
     --ring: 0 0% 83.1%;
+    
+    /* Sidebar tokens - dark mode */
+    --sidebar-background: 240 5.9% 10%;
+    --sidebar-foreground: 240 4.8% 95.9%;
+    --sidebar-primary: 224.3 76.3% 48%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 240 3.7% 15.9%;
+    --sidebar-accent-foreground: 240 4.8% 95.9%;
+    --sidebar-border: 240 3.7% 15.9%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
+    
+    /* Chart tokens - dark mode */
     --chart-1: 220 70% 50%;
     --chart-2: 160 60% 45%;
     --chart-3: 30 80% 55%;
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
+    
+    /* Category accent tokens - dark mode */
+    --category-food: 142 71% 30%;
+    --category-food-foreground: 0 0% 98%;
+    --category-jewelry: 43 86% 45%;
+    --category-jewelry-foreground: 0 0% 98%;
+    --category-house: 0 0% 88%;
+    --category-house-foreground: 0 0% 10%;
+    --category-promotion: 25 95% 60%;
+    --category-promotion-foreground: 0 0% 10%;
   }
 }
 
@@ -67,23 +113,23 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground font-['Inter',sans-serif];
+    @apply bg-background text-foreground font-['Roboto',sans-serif];
     line-height: 1.6;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
   
   h1, h2, h3, h4, h5, h6 {
-    @apply font-['Playfair_Display',serif] font-medium;
+    @apply font-['Roboto',sans-serif] font-medium;
     line-height: 1.2;
   }
   
   .luxury-heading {
-    @apply font-['Playfair_Display',serif] font-medium;
+    @apply font-['Roboto',sans-serif] font-medium;
   }
   
   .body-text {
-    @apply font-['Inter',sans-serif];
+    @apply font-['Roboto',sans-serif];
   }
 }
 
@@ -250,34 +296,19 @@ html {
   background: #718096;
 }
 
-/* Old Money Button Styles */
-.btn-old-money {
-  @apply bg-old-money-charcoal text-white px-8 py-3 font-medium tracking-wide transition-all duration-300 hover:bg-gray-800;
+/* Category-specific utility classes */
+.category-accent-food {
+  @apply text-[hsl(var(--category-food))];
 }
 
-.btn-old-money-outline {
-  @apply border-2 border-old-money-charcoal text-old-money-charcoal px-8 py-3 font-medium tracking-wide transition-all duration-300 hover:bg-old-money-charcoal hover:text-white;
+.category-accent-jewelry {
+  @apply text-[hsl(var(--category-jewelry))];
 }
 
-.btn-food {
-  @apply bg-green-800 text-white px-6 py-2.5 font-medium tracking-wide transition-all duration-300 hover:bg-green-900;
+.category-accent-house {
+  @apply text-[hsl(var(--category-house))];
 }
 
-.btn-jewelry {
-  @apply bg-amber-600 text-white px-6 py-2.5 font-medium tracking-wide transition-all duration-300 hover:bg-amber-700;
-}
-
-.btn-house {
-  @apply bg-gray-800 text-white px-6 py-2.5 font-medium tracking-wide transition-all duration-300 hover:bg-black;
-}
-
-
-
-@layer base {
-  * {
-    @apply border-border;
-  }
-  body {
-    @apply bg-background text-foreground;
-  }
+.category-accent-promotion {
+  @apply text-[hsl(var(--category-promotion))];
 }

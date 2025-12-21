@@ -17,8 +17,7 @@ SELECT
     o.*,
     p.name as product_name,
     c.name as customer_name,
-    s.name as seller_name,
-    s.business_name as seller_business
+    s.name as seller_name
 FROM orders o
 LEFT JOIN products p ON o.product_id = p.id
 LEFT JOIN users c ON o.customer_id = c.id
@@ -29,8 +28,7 @@ WHERE o.id = $1;
 SELECT
     o.*,
     p.name as product_name,
-    s.name as seller_name,
-    s.business_name as seller_business
+    s.name as seller_name
 FROM orders o
 LEFT JOIN products p ON o.product_id = p.id
 LEFT JOIN users s ON o.seller_id = s.id
@@ -93,7 +91,6 @@ ORDER BY period;
 SELECT
     u.id,
     u.name as seller_name,
-    u.business_name,
     COUNT(o.id) as total_orders,
     SUM(o.total_price) as total_revenue,
     AVG(o.total_price) as avg_order_value
@@ -102,7 +99,7 @@ INNER JOIN orders o ON u.id = o.seller_id
 WHERE o.status IN ('delivered', 'shipped')
     AND ($1::timestamp IS NULL OR o.created_at >= $1)
     AND ($2::timestamp IS NULL OR o.created_at <= $2)
-GROUP BY u.id, u.name, u.business_name
+GROUP BY u.id, u.name
 ORDER BY SUM(o.total_price) DESC
 LIMIT $3;
 
@@ -127,8 +124,7 @@ SELECT
     o.*,
     p.name as product_name,
     c.name as customer_name,
-    s.name as seller_name,
-    s.business_name as seller_business
+    s.name as seller_name
 FROM orders o
 LEFT JOIN products p ON o.product_id = p.id
 LEFT JOIN users c ON o.customer_id = c.id
@@ -145,8 +141,7 @@ SELECT
     o.*,
     p.name as product_name,
     c.name as customer_name,
-    s.name as seller_name,
-    s.business_name as seller_business
+    s.name as seller_name
 FROM orders o
 LEFT JOIN products p ON o.product_id = p.id
 LEFT JOIN users c ON o.customer_id = c.id
@@ -159,8 +154,7 @@ SELECT
     o.*,
     p.name as product_name,
     c.name as customer_name,
-    s.name as seller_name,
-    s.business_name as seller_business
+    s.name as seller_name
 FROM orders o
 LEFT JOIN products p ON o.product_id = p.id
 LEFT JOIN users c ON o.customer_id = c.id

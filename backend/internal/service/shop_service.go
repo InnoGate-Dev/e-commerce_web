@@ -1,0 +1,159 @@
+package service
+
+import (
+	"context"
+	"fmt"
+
+	"ecommce-backend/internal/domain"
+	"ecommce-backend/internal/repository"
+
+	"github.com/google/uuid"
+)
+
+// ShopService handles business logic for shop operations
+type ShopService struct {
+	shopRepo repository.ShopRepository
+	userRepo repository.UserRepository
+}
+
+// NewShopService creates a new ShopService instance
+func NewShopService(shopRepo repository.ShopRepository, userRepo repository.UserRepository) *ShopService {
+	return &ShopService{
+		shopRepo: shopRepo,
+		userRepo: userRepo,
+	}
+}
+
+// CreateShop creates a new shop for a seller
+func (s *ShopService) CreateShop(ctx context.Context, sellerID uuid.UUID, req domain.CreateShopRequest) (*domain.Shop, error) {
+	// Validate input
+	if req.Name == "" {
+		return nil, ErrInvalidInput
+	}
+
+	// Verify seller exists
+	_, err := s.userRepo.GetUser(ctx, sellerID)
+	if err != nil {
+		return nil, ErrUserNotFound
+	}
+
+	// Create shop
+	shop := &domain.Shop{
+		SellerID:    sellerID,
+		ShopName:    req.Name,
+		Description: req.Description,
+		Logo:        req.Logo,
+		Banner:      req.Banner,
+		Status:      "active",
+	}
+
+	if err := s.shopRepo.Create(ctx, shop); err != nil {
+		return nil, fmt.Errorf("failed to create shop: %w", err)
+	}
+
+	return shop, nil
+}
+
+// GetShop retrieves a shop by ID
+func (s *ShopService) GetShop(ctx context.Context, shopID uuid.UUID) (*domain.Shop, error) {
+	shop, err := s.shopRepo.GetByID(ctx, shopID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get shop: %w", err)
+	}
+
+	return shop, nil
+}
+
+// GetUserShops retrieves all shops for a seller
+func (s *ShopService) GetUserShops(ctx context.Context, sellerID uuid.UUID, page, limit int) ([]*domain.Shop, int, error) {
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 || limit > 100 {
+		limit = 10
+	}
+
+	shops, total, err := s.shopRepo.GetBySeller(ctx, sellerID, page, limit)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to get user shops: %w", err)
+	}
+
+	return shops, total, nil
+}
+
+// GetAllShops retrieves all shops with filtering
+func (s *ShopService) GetAllShops(ctx context.Context, filter domain.ShopFilter) ([]*domain.Shop, int, error) {
+	if filter.Page < 1 {
+		filter.Page = 1
+	}
+	if filter.Limit < 1 || filter.Limit > 100 {
+		filter.Limit = 10
+	}
+
+	shops, total, err := s.shopRepo.GetAll(ctx, filter)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to get shops: %w", err)
+	}
+
+	return shops, total, nil
+}
+
+// UpdateShop updates a shop's details
+func (s *ShopService) UpdateShop(ctx context.Context, shopID uuid.UUID, sellerID uuid.UUID, req domain.UpdateShopRequest) error {
+	// Verify shop exists and belongs to seller
+	shop, err := s.shopRepo.GetByID(ctx, shopID)
+	if err != nil {
+		return fmt.Errorf("shop not found: %w", err)
+	}
+
+	if shop.SellerID != sellerID {
+		return fmt.Errorf("unauthorized: shop does not belong to seller")
+	}
+
+	// Build updates
+	updates := make(map[string]any)
+	if req.Name != nil {
+		updates["shop_name"] = *req.Name
+	}
+	if req.Description != nil {
+		updates["description"] = *req.Description
+	}
+	if req.Logo != nil {
+		updates["logo"] = *req.Logo
+	}
+	if req.Banner != nil {
+		updates["banner"] = *req.Banner
+	}
+	if req.Status != nil {
+		updates["status"] = *req.Status
+	}
+
+	if len(updates) == 0 {
+		return ErrInvalidInput
+	}
+
+	if err := s.shopRepo.Update(ctx, shopID, updates); err != nil {
+		return fmt.Errorf("failed to update shop: %w", err)
+	}
+
+	return nil
+}
+
+// DeleteShop deletes a shop
+func (s *ShopService) DeleteShop(ctx context.Context, shopID uuid.UUID, sellerID uuid.UUID) error {
+	// Verify shop exists and belongs to seller
+	shop, err := s.shopRepo.GetByID(ctx, shopID)
+	if err != nil {
+		return fmt.Errorf("shop not found: %w", err)
+	}
+
+	if shop.SellerID != sellerID {
+		return fmt.Errorf("unauthorized: shop does not belong to seller")
+	}
+
+	if err := s.shopRepo.Delete(ctx, shopID); err != nil {
+		return fmt.Errorf("failed to delete shop: %w", err)
+	}
+
+	return nil
+}

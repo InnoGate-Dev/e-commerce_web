@@ -13,6 +13,7 @@ import (
 	"ecommce-backend/internal/middleware"
 	"ecommce-backend/internal/pkg/database"
 	"ecommce-backend/internal/service"
+	"ecommce-backend/internal/utils"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
@@ -39,12 +40,12 @@ func NewUserHandlers(userService *service.UserService, fileService *service.File
 }
 
 type UpdateUserRequest struct {
-	Name         string `json:"name,omitempty"`
-	Email        string `json:"email,omitempty"`
-	Role         string `json:"role,omitempty"`
-	BusinessName string `json:"business_name,omitempty"`
-	Phone        string `json:"phone,omitempty"`
-	Address      string `json:"address,omitempty"`
+	Name     string `json:"name,omitempty"`
+	Email    string `json:"email,omitempty"`
+	Phone    string `json:"phone,omitempty"`
+	Address  string `json:"address,omitempty"`
+	IsSeller *bool  `json:"is_seller,omitempty"`
+	IsAdmin  *bool  `json:"is_admin,omitempty"`
 	ProfileImage string `json:"profile_image,omitempty"`
 }
 
@@ -56,10 +57,10 @@ type UserResponse struct {
 	ID           uuid.UUID `json:"id"`
 	Name         string    `json:"name"`
 	Email        string    `json:"email"`
-	Role         string    `json:"role"`
-	BusinessName *string   `json:"business_name,omitempty"`
 	Phone        *string   `json:"phone,omitempty"`
 	Address      *string   `json:"address,omitempty"`
+	IsSeller     bool      `json:"is_seller"`
+	IsAdmin      bool      `json:"is_admin"`
 	ProfileImage *string   `json:"profile_image,omitempty"`
 	CreatedAt    time.Time `json:"created_at"`
 	UpdatedAt    time.Time `json:"updated_at"`
@@ -94,10 +95,10 @@ func toUserResponse(user *domain.User) *UserResponse {
 		ID:           user.ID,
 		Name:         user.Name,
 		Email:        user.Email,
-		Role:         user.Role,
-		BusinessName: user.BusinessName,
 		Phone:        user.Phone,
 		Address:      user.Address,
+		IsSeller:     user.IsSeller,
+		IsAdmin:      user.IsAdmin,
 		ProfileImage: user.ProfileImage,
 		CreatedAt:    user.CreatedAt,
 		UpdatedAt:    user.UpdatedAt,
@@ -108,10 +109,10 @@ type CreateUserRequest struct {
 	Name         string  `json:"name" validate:"required,min=2"`
 	Email        string  `json:"email" validate:"required,email"`
 	Password     string  `json:"password" validate:"required,min=6"`
-	Role         string  `json:"role,omitempty"`
-	BusinessName *string `json:"business_name,omitempty"`
 	Phone        *string `json:"phone,omitempty"`
 	Address      *string `json:"address,omitempty"`
+	IsSeller     bool    `json:"is_seller"`
+	IsAdmin      bool    `json:"is_admin"`
 	ProfileImage *string `json:"profile_image,omitempty"`
 }
 
@@ -146,7 +147,7 @@ func (h *UserHandlers) Login(w http.ResponseWriter, r *http.Request) {
 	log.Printf("Login: Using JWT secret (length: %d) to generate token", len(jwtSecret))
 
 	// Generate JWT token
-	token, err := middleware.GenerateToken(user.ID, user.Name, user.Role, []byte(jwtSecret), config.JWTGlobalConfig.ExpirationTime)
+	token, err := middleware.GenerateToken(user.ID, user.Name, user.Email, []byte(jwtSecret), config.JWTGlobalConfig.ExpirationTime)
 	if err != nil {
 		log.Printf("Error generating token: %v", err)
 		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to generate authentication token")
@@ -154,11 +155,19 @@ func (h *UserHandlers) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Log successful token generation
-	log.Printf("Successfully generated token for user: %s with role: %s", user.Name, user.Role)
+	log.Printf("Successfully generated token for user: %s", user.Name)
+
+	// Encrypt the JWT token before sending to user
+	encryptedToken, err := utils.EncryptJWT(token, []byte(jwtSecret))
+	if err != nil {
+		log.Printf("Error encrypting token: %v", err)
+		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to secure authentication token")
+		return
+	}
 
 	response := LoginResponse{
 		User:  toUserResponse(user),
-		Token: token,
+		Token: encryptedToken,
 	}
 
 	sendJSONResponse(w, http.StatusOK, response)
@@ -228,20 +237,16 @@ func (h *UserHandlers) CreateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Set default role if not provided
-	if req.Role == "" {
-		req.Role = "user"
-	}
 
 	user := &domain.User{
 		ID:           uuid.New(),
 		Name:         req.Name,
 		Email:        req.Email,
 		PasswordHash: string(hashedPassword),
-		Role:         req.Role,
-		BusinessName: req.BusinessName,
 		Phone:        req.Phone,
 		Address:      req.Address,
+		IsSeller:     req.IsSeller,
+		IsAdmin:      req.IsAdmin,
 		ProfileImage: req.ProfileImage,
 	}
 
@@ -339,17 +344,17 @@ func (h *UserHandlers) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	if req.Email != "" {
 		updates["email"] = req.Email
 	}
-	if req.Role != "" {
-		updates["role"] = req.Role
-	}
-	if req.BusinessName != "" {
-		updates["business_name"] = req.BusinessName
-	}
 	if req.Phone != "" {
 		updates["phone"] = req.Phone
 	}
 	if req.Address != "" {
 		updates["address"] = req.Address
+	}
+	if req.IsSeller != nil {
+		updates["is_seller"] = *req.IsSeller
+	}
+	if req.IsAdmin != nil {
+		updates["is_admin"] = *req.IsAdmin
 	}
 	if req.ProfileImage != "" {
 		updates["profile_image"] = req.ProfileImage
@@ -426,53 +431,6 @@ func (h *UserHandlers) GetUserByEmail(w http.ResponseWriter, r *http.Request) {
 	sendJSONResponse(w, http.StatusOK, toUserResponse(user))
 }
 
-// GetUsersByRole handles getting users by role with pagination
-func (h *UserHandlers) GetUsersByRole(w http.ResponseWriter, r *http.Request) {
-	role := r.URL.Query().Get("role")
-	if role == "" {
-		sendErrorResponse(w, http.StatusBadRequest, nil, "Role parameter is required")
-		return
-	}
-
-	// Parse pagination parameters
-	page := 1
-	limit := 10
-
-	if pageStr := r.URL.Query().Get("page"); pageStr != "" {
-		if p, err := strconv.Atoi(pageStr); err == nil && p > 0 {
-			page = p
-		}
-	}
-
-	if limitStr := r.URL.Query().Get("limit"); limitStr != "" {
-		if l, err := strconv.Atoi(limitStr); err == nil && l > 0 {
-			limit = l
-		}
-	}
-
-	users, total, err := h.userService.GetUsersByRole(r.Context(), role, page, limit)
-	if err != nil {
-		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to get users")
-		return
-	}
-
-	userResponses := make([]*UserResponse, len(users))
-	for i, user := range users {
-		userResponses[i] = toUserResponse(user)
-	}
-
-	totalPages := (total + limit - 1) / limit
-
-	response := PaginatedUsersResponse{
-		Users:      userResponses,
-		Total:      total,
-		Page:       page,
-		Limit:      limit,
-		TotalPages: totalPages,
-	}
-
-	sendJSONResponse(w, http.StatusOK, response)
-}
 
 // GetUserStats handles getting user statistics
 func (h *UserHandlers) GetUserStats(w http.ResponseWriter, r *http.Request) {
@@ -734,7 +692,6 @@ func (h *UserHandlers) RegisterProtectedRoutes(router *mux.Router) {
 
 	// Additional user routes
 	router.HandleFunc("/users/email", h.GetUserByEmail).Methods("GET")
-	router.HandleFunc("/users/role", h.GetUsersByRole).Methods("GET")
 	router.HandleFunc("/users/stats", h.GetUserStats).Methods("GET")
 	router.HandleFunc("/users/recent", h.GetRecentUsers).Methods("GET")
 	router.HandleFunc("/users/{id}/password", h.UpdateUserPassword).Methods("PUT")

@@ -1,27 +1,22 @@
 -- name: CreateQuotation :one
 INSERT INTO quotations (
-    product_id,
     customer_id,
     seller_id,
-    quantity,
     location,
     quo_type,
-    price,
+    total_price,
     status,
     created_at,
     updated_at
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 RETURNING *;
 
 -- name: GetQuotationByID :one
 SELECT
     q.*,
-    p.name as product_name,
     c.name as customer_name,
-    s.name as seller_name,
-    s.business_name as seller_business
+    s.name as seller_name
 FROM quotations q
-LEFT JOIN products p ON q.product_id = p.id
 LEFT JOIN users c ON q.customer_id = c.id
 LEFT JOIN users s ON q.seller_id = s.id
 WHERE q.id = $1;
@@ -29,11 +24,8 @@ WHERE q.id = $1;
 -- name: GetQuotationsByCustomer :many
 SELECT
     q.*,
-    p.name as product_name,
-    s.name as seller_name,
-    s.business_name as seller_business
+    s.name as seller_name
 FROM quotations q
-LEFT JOIN products p ON q.product_id = p.id
 LEFT JOIN users s ON q.seller_id = s.id
 WHERE q.customer_id = $1
 ORDER BY q.created_at DESC
@@ -45,10 +37,8 @@ SELECT COUNT(*) FROM quotations WHERE customer_id = $1;
 -- name: GetQuotationsBySeller :many
 SELECT
     q.*,
-    p.name as product_name,
     c.name as customer_name
 FROM quotations q
-LEFT JOIN products p ON q.product_id = p.id
 LEFT JOIN users c ON q.customer_id = c.id
 WHERE q.seller_id = $1
 ORDER BY q.created_at DESC
@@ -59,7 +49,7 @@ SELECT COUNT(*) FROM quotations WHERE seller_id = $1;
 
 -- name: UpdateQuotation :exec
 UPDATE quotations
-SET price = COALESCE($2, price),
+SET total_price = COALESCE($2, total_price),
     status = COALESCE($3, status),
     updated_at = $4
 WHERE id = $1;
@@ -92,7 +82,7 @@ SELECT
     COUNT(CASE WHEN status = 'offered' THEN 1 END) as offered_quotations,
     COUNT(CASE WHEN status = 'accepted' THEN 1 END) as accepted_quotations,
     COUNT(CASE WHEN status = 'rejected' THEN 1 END) as rejected_quotations,
-    COALESCE(AVG(price), 0) as average_quote_price,
+    COALESCE(AVG(total_price), 0) as average_quote_price,
     COUNT(CASE WHEN created_at >= NOW() - INTERVAL '30 days' THEN 1 END) as recent_quotations,
     CASE
         WHEN COUNT(*) > 0
@@ -104,12 +94,9 @@ FROM quotations;
 -- name: GetQuotationsByStatus :many
 SELECT
     q.*,
-    p.name as product_name,
     c.name as customer_name,
-    s.name as seller_name,
-    s.business_name as seller_business
+    s.name as seller_name
 FROM quotations q
-LEFT JOIN products p ON q.product_id = p.id
 LEFT JOIN users c ON q.customer_id = c.id
 LEFT JOIN users s ON q.seller_id = s.id
 WHERE q.status = $1
@@ -122,12 +109,9 @@ SELECT COUNT(*) FROM quotations WHERE status = $1;
 -- name: GetQuotationsByDateRange :many
 SELECT
     q.*,
-    p.name as product_name,
     c.name as customer_name,
-    s.name as seller_name,
-    s.business_name as seller_business
+    s.name as seller_name
 FROM quotations q
-LEFT JOIN products p ON q.product_id = p.id
 LEFT JOIN users c ON q.customer_id = c.id
 LEFT JOIN users s ON q.seller_id = s.id
 WHERE q.created_at BETWEEN $1 AND $2
@@ -138,7 +122,6 @@ LIMIT $3 OFFSET $4;
 SELECT
     u.id,
     u.name as seller_name,
-    u.business_name,
     COUNT(q.id) as total_quotations,
     COUNT(CASE WHEN q.status = 'accepted' THEN 1 END) as accepted_quotations,
     COUNT(CASE WHEN q.status = 'rejected' THEN 1 END) as rejected_quotations,
@@ -147,24 +130,21 @@ SELECT
         THEN ROUND((COUNT(CASE WHEN q.status = 'accepted' THEN 1 END)::numeric / COUNT(q.id)::numeric * 100), 2)
         ELSE 0
     END as acceptance_rate,
-    COALESCE(AVG(q.price), 0) as avg_quote_price
+    COALESCE(AVG(q.total_price), 0) as avg_quote_price
 FROM users u
 INNER JOIN quotations q ON u.id = q.seller_id
 WHERE ($1::timestamp IS NULL OR q.created_at >= $1)
     AND ($2::timestamp IS NULL OR q.created_at <= $2)
-GROUP BY u.id, u.name, u.business_name
+GROUP BY u.id, u.name
 ORDER BY COUNT(q.id) DESC
 LIMIT $3;
 
 -- name: GetRecentQuotations :many
 SELECT
     q.*,
-    p.name as product_name,
     c.name as customer_name,
-    s.name as seller_name,
-    s.business_name as seller_business
+    s.name as seller_name
 FROM quotations q
-LEFT JOIN products p ON q.product_id = p.id
 LEFT JOIN users c ON q.customer_id = c.id
 LEFT JOIN users s ON q.seller_id = s.id
 ORDER BY q.created_at DESC
@@ -191,7 +171,7 @@ SELECT
     COUNT(*) as total_quotations,
     COUNT(CASE WHEN status = 'accepted' THEN 1 END) as accepted_quotations,
     COUNT(CASE WHEN status = 'rejected' THEN 1 END) as rejected_quotations,
-    AVG(price) as avg_price
+    AVG(total_price) as avg_price
 FROM quotations
 WHERE created_at >= $2
     AND created_at <= $3

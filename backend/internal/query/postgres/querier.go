@@ -28,7 +28,6 @@ type Querier interface {
 	CountQuotationsByStatus(ctx context.Context, status sql.NullString) (int64, error)
 	CountRequirementsByCustomer(ctx context.Context, customerID uuid.NullUUID) (int64, error)
 	CountSearchRequirements(ctx context.Context, arg CountSearchRequirementsParams) (int64, error)
-	CountUsersByRole(ctx context.Context, role string) (int64, error)
 	CreateCategory(ctx context.Context, arg CreateCategoryParams) (Category, error)
 	CreateOrder(ctx context.Context, arg CreateOrderParams) (Order, error)
 	CreateProduct(ctx context.Context, arg CreateProductParams) (Product, error)
@@ -79,11 +78,10 @@ type Querier interface {
 	GetRecentOrders(ctx context.Context, limit int32) ([]GetRecentOrdersRow, error)
 	GetRecentProducts(ctx context.Context, limit int32) ([]GetRecentProductsRow, error)
 	GetRecentQuotations(ctx context.Context, limit int32) ([]GetRecentQuotationsRow, error)
-	GetRecentUsers(ctx context.Context, limit int32) ([]User, error)
 	GetRequirementByID(ctx context.Context, id uuid.UUID) (GetRequirementByIDRow, error)
 	GetRequirementsByCustomer(ctx context.Context, arg GetRequirementsByCustomerParams) ([]GetRequirementsByCustomerRow, error)
 	GetRevenueByPeriod(ctx context.Context, arg GetRevenueByPeriodParams) ([]GetRevenueByPeriodRow, error)
-	GetSessionsByUser(ctx context.Context, userID int32) ([]Session, error)
+	GetSessionsByUser(ctx context.Context, userID uuid.UUID) ([]Session, error)
 	GetTopCustomersByOrders(ctx context.Context, arg GetTopCustomersByOrdersParams) ([]GetTopCustomersByOrdersRow, error)
 	GetTopRatedProducts(ctx context.Context, arg GetTopRatedProductsParams) ([]GetTopRatedProductsRow, error)
 	GetTopSellersByQuotations(ctx context.Context, arg GetTopSellersByQuotationsParams) ([]GetTopSellersByQuotationsRow, error)
@@ -91,7 +89,10 @@ type Querier interface {
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
 	GetUserStats(ctx context.Context) (GetUserStatsRow, error)
-	GetUsersByRole(ctx context.Context, arg GetUsersByRoleParams) ([]User, error)
+	// Role-based queries removed (role column no longer exists)
+	// SELECT * FROM users WHERE role = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3;
+	// SELECT COUNT(*) FROM users WHERE role = $1;
+	GetUsersByRole(ctx context.Context, limit int32) ([]User, error)
 	SearchProductsAdvanced(ctx context.Context, arg SearchProductsAdvancedParams) ([]SearchProductsAdvancedRow, error)
 	SearchRequirements(ctx context.Context, arg SearchRequirementsParams) ([]SearchRequirementsRow, error)
 	UpdateCategory(ctx context.Context, arg UpdateCategoryParams) error

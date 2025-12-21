@@ -18,8 +18,8 @@ RETURNING id, user_id, status, created_at, updated_at
 `
 
 type CreateSessionParams struct {
-	UserID int32  `json:"user_id"`
-	Status string `json:"status"`
+	UserID uuid.UUID `json:"user_id"`
+	Status string    `json:"status"`
 }
 
 func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) (Session, error) {
@@ -48,7 +48,7 @@ const getSessionsByUser = `-- name: GetSessionsByUser :many
 SELECT id, user_id, status, created_at, updated_at FROM sessions WHERE user_id = $1
 `
 
-func (q *Queries) GetSessionsByUser(ctx context.Context, userID int32) ([]Session, error) {
+func (q *Queries) GetSessionsByUser(ctx context.Context, userID uuid.UUID) ([]Session, error) {
 	rows, err := q.db.QueryContext(ctx, getSessionsByUser, userID)
 	if err != nil {
 		return nil, err

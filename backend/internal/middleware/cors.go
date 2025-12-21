@@ -20,7 +20,18 @@ type CORSConfig struct {
 // DefaultCORSConfig returns default CORS configuration for development
 func DefaultCORSConfig() *CORSConfig {
 	return &CORSConfig{
-		AllowedOrigins: []string{"*"},
+		// Explicitly list development origins since AllowCredentials is true
+		// Wildcard (*) cannot be used with credentials
+		AllowedOrigins: []string{
+			"http://localhost:8080",
+			"http://localhost:5173",
+			"http://localhost:3000",
+			"http://localhost:4173",
+			"http://127.0.0.1:8080",
+			"http://127.0.0.1:5173",
+			"http://127.0.0.1:3000",
+			"http://127.0.0.1:4173",
+		},
 		AllowedMethods: []string{
 			http.MethodGet,
 			http.MethodPost,
@@ -41,7 +52,7 @@ func DefaultCORSConfig() *CORSConfig {
 		ExposedHeaders:   []string{"Authorization"},
 		AllowCredentials: true,
 		MaxAge:           86400, // 24 hours
-		AllowAllOrigins:  false, // Should be false if you specify origins
+		AllowAllOrigins:  false,
 	}
 }
 

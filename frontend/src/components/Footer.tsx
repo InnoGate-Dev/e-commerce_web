@@ -12,16 +12,11 @@ import {
 
 const Footer = () => {
   return (
-    <footer className="bg-black text-white">
+    <footer className="bg-primary text-primary-foreground">
       <div className="container mx-auto px-4 py-16">
         <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
           {/* Company Info */}
           <div>
-            <div className="flex items-center space-x-2 mb-6">
-              <div className="bg-orange-500 text-white px-4 py-2 rounded-lg font-bold text-xl">
-                FoodieHub
-              </div>
-            </div>
             <p className="text-gray-400 mb-6 leading-relaxed">
               Your trusted partner for food delivery, groceries, and more.
               Connecting you with the best restaurants and stores in your city

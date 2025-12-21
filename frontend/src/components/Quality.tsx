@@ -1,77 +1,99 @@
 import React, { useState } from "react";
 import {
   Globe,
-  Users,
   Shield,
-  Package,
   CheckCircle,
   Play,
   ArrowRight,
+  TrendingUp,
+  Award,
+  Users,
 } from "lucide-react";
-const Qualities = () => {
-  const [hoveredCard, setHoveredCard] = useState(null);
+import { About3 } from "./about3";
 
-  const stats = [
+// Type definitions for better type safety
+interface Stat {
+  id: string;
+  value: string;
+  label: string;
+  icon?: React.ReactNode;
+}
+
+interface FeatureCard {
+  id: string;
+  title: string;
+  description: string;
+  icon: React.ReactNode;
+  gradient: string;
+}
+
+const Qualities = () => {
+  const [hoveredCard, setHoveredCard] = useState<string | null>(null);
+
+  // Platform statistics
+  const stats: Stat[] = [
     {
-      icon: Globe,
+      id: "stat-1",
+      value: "250%+",
+      label: "Average growth in user engagement",
+      icon: <TrendingUp className="w-6 h-6" />,
+    },
+    {
+      id: "stat-2",
+      value: "$2.5M",
+      label: "Annual savings per enterprise partner",
+      icon: <Award className="w-6 h-6" />,
+    },
+    {
+      id: "stat-3",
       value: "200+",
-      label: "Countries & Regions",
-      color: "blue",
+      label: "Integrations with top industry platforms",
+      icon: <Globe className="w-6 h-6" />,
     },
     {
-      icon: Users,
-      value: "40M+",
-      label: "Active Buyers",
-      color: "green",
-    },
-    {
-      icon: Package,
-      value: "200K+",
-      label: "Premium Suppliers",
-      color: "purple",
-    },
-    {
-      icon: Shield,
+      id: "stat-4",
       value: "99.9%",
-      label: "Order Protection",
-      color: "orange",
+      label: "Customer satisfaction over the last year",
+      icon: <Users className="w-6 h-6" />,
     },
   ];
 
-  const colorVariants = {
-    blue: {
-      bg: "bg-blue-100",
-      text: "text-blue-600",
-      border: "border-blue-200",
+  // Additional features
+  const features: FeatureCard[] = [
+    {
+      id: "quality",
+      title: "Quality Assured",
+      description: "Third-party verified suppliers with proven track records",
+      icon: <CheckCircle className="w-6 h-6 text-white" />,
+      gradient: "from-green-400 to-green-600",
     },
-    green: {
-      bg: "bg-green-100",
-      text: "text-green-600",
-      border: "border-green-200",
+    {
+      id: "security",
+      title: "Secure Payments",
+      description: "Protected transactions with dispute resolution support",
+      icon: <Shield className="w-6 h-6 text-white" />,
+      gradient: "from-blue-400 to-blue-600",
     },
-    purple: {
-      bg: "bg-purple-100",
-      text: "text-purple-600",
-      border: "border-purple-200",
+    {
+      id: "global",
+      title: "Global Reach",
+      description: "Connect with suppliers from over 200 countries worldwide",
+      icon: <Globe className="w-6 h-6 text-white" />,
+      gradient: "from-purple-400 to-purple-600",
     },
-    orange: {
-      bg: "bg-orange-100",
-      text: "text-orange-600",
-      border: "border-orange-200",
-    },
-  };
+  ];
 
   return (
-    <section className="relative min-h-screen overflow-hidden">
-      {/* Decorative shapes */}
-      <div className="absolute top-20 left-10 w-32 h-32 bg-gradient-to-br from-amber-200 to-orange-300 rounded-full opacity-20 blur-xl" />
-      <div className="absolute bottom-20 right-10 w-40 h-40 bg-gradient-to-br from-orange-200 to-amber-300 rounded-full opacity-20 blur-xl" />
+    <section className="relative min-h-screen overflow-hidden bg-gradient-to-b from-amber-50/30 via-white to-orange-50/20">
+      {/* Animated Background Decorations */}
+      <div className="absolute top-20 left-10 w-32 h-32 bg-gradient-to-br from-amber-200 to-orange-300 rounded-full opacity-20 blur-xl animate-pulse" />
+      <div className="absolute bottom-20 right-10 w-40 h-40 bg-gradient-to-br from-orange-200 to-amber-300 rounded-full opacity-20 blur-xl animate-pulse delay-1000" />
       <div className="absolute top-1/2 left-1/4 w-24 h-24 bg-gradient-to-br from-yellow-200 to-amber-200 rounded-full opacity-15 blur-lg" />
 
       <div className="relative container mx-auto px-4 py-16 lg:py-20 max-w-7xl z-10">
         {/* Header Section */}
-        <div className="text-center mb-16">
-          <div className="inline-flex items-center gap-2 bg-white/80 backdrop-blur-sm rounded-full px-6 py-3 mb-8 shadow-sm border border-white/30">
+        <div className="text-center mb-16 animate-fade-in">
+          <div className="inline-flex items-center gap-2 bg-white/80 backdrop-blur-sm rounded-full px-6 py-3 mb-8 shadow-sm border border-white/30 hover:shadow-md transition-shadow duration-300">
             <div className="w-3 h-3 bg-gradient-to-r from-amber-400 to-orange-500 rounded-full animate-pulse" />
             <span className="text-amber-800 text-sm font-medium">
               Learn about Heritage.com
@@ -81,7 +103,7 @@ const Qualities = () => {
           <h1 className="text-4xl lg:text-6xl xl:text-7xl font-bold leading-tight mb-6">
             <span className="text-gray-800">Trade with confidence from</span>
             <br />
-            <span className="bg-gradient-to-r from-amber-600 via-orange-600 to-amber-700 bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-category-promotion to-category-promotion/80 bg-clip-text text-transparent">
               production quality to purchase protection
             </span>
           </h1>
@@ -96,7 +118,7 @@ const Qualities = () => {
         <div className="grid lg:grid-cols-2 gap-8 mb-20">
           {/* Verified Supplier Card */}
           <div
-            className="group relative bg-white/90 backdrop-blur-sm rounded-3xl p-8 lg:p-12 shadow-xl border border-white/50 hover:shadow-2xl transition-all duration-500 hover:-translate-y-2"
+            className="group relative bg-white/90 backdrop-blur-sm rounded-3xl p-8 lg:p-12 shadow-xl border border-white/50 hover:shadow-2xl transition-all duration-500 hover:-translate-y-2 cursor-pointer"
             onMouseEnter={() => setHoveredCard("supplier")}
             onMouseLeave={() => setHoveredCard(null)}
           >
@@ -112,34 +134,34 @@ const Qualities = () => {
                     Verified
                   </span>
                   <span className="text-3xl lg:text-4xl font-bold text-gray-800">
-                    Supplier
+                    Suppliers
                   </span>
                 </div>
               </div>
               <p className="text-gray-600 text-lg leading-relaxed mb-8">
                 Connect with a variety of suppliers with third-party-verified
                 credentials and capabilities. Look for the "Verified" logo to
-                begin sourcing with experienced suppliers your business could
+                begin sourcing with experienced suppliers your business can
                 rely on.
               </p>
               <div className="flex flex-col sm:flex-row gap-4">
-                <button className="flex items-center justify-center gap-2 bg-gray-800 hover:bg-blue-600 text-white px-6 py-3 rounded-full transition-all duration-300 font-medium shadow-lg hover:shadow-xl">
-                  <Play className="w-5 h-5" />
+                <button className="flex items-center justify-center gap-2 bg-gray-800 hover:bg-blue-600 text-white px-6 py-3 rounded-full transition-all duration-300 font-medium shadow-lg hover:shadow-xl group/btn">
+                  <Play className="w-5 h-5 group-hover/btn:scale-110 transition-transform" />
                   Watch video
                 </button>
-                <button className="flex items-center justify-center gap-2 border border-gray-300 text-gray-700 hover:bg-gray-50 px-6 py-3 rounded-full transition-all duration-300 bg-white font-medium hover:border-gray-400">
+                <button className="flex items-center justify-center gap-2 border border-gray-300 text-gray-700 hover:bg-gray-50 px-6 py-3 rounded-full transition-all duration-300 bg-white font-medium hover:border-gray-400 group/btn">
                   Learn more
-                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                  <ArrowRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" />
                 </button>
               </div>
             </div>
-            <div className="absolute top-8 right-8 w-16 h-16 bg-gradient-to-br from-blue-100 to-blue-200 rounded-2xl opacity-50 group-hover:opacity-80 transition-opacity rotate-12 group-hover:rotate-6 transition-transform duration-500" />
+            <div className="absolute top-8 right-8 w-16 h-16 bg-gradient-to-br from-blue-100 to-blue-200 rounded-2xl opacity-50 group-hover:opacity-80 transition-all rotate-12 group-hover:rotate-6 duration-500" />
             <div className="absolute bottom-8 left-8 w-8 h-8 bg-gradient-to-br from-blue-200 to-blue-300 rounded-full opacity-30 group-hover:opacity-60 transition-opacity" />
           </div>
 
           {/* Trade Assurance Card */}
           <div
-            className="group relative bg-white/90 backdrop-blur-sm rounded-3xl p-8 lg:p-12 shadow-xl border border-white/50 hover:shadow-2xl transition-all duration-500 hover:-translate-y-2"
+            className="group relative bg-white/90 backdrop-blur-sm rounded-3xl p-8 lg:p-12 shadow-xl border border-white/50 hover:shadow-2xl transition-all duration-500 hover:-translate-y-2 cursor-pointer"
             onMouseEnter={() => setHoveredCard("assurance")}
             onMouseLeave={() => setHoveredCard(null)}
           >
@@ -165,68 +187,36 @@ const Qualities = () => {
                 on Heritage.com.
               </p>
               <div className="flex flex-col sm:flex-row gap-4">
-                <button className="flex items-center justify-center gap-2 bg-gray-800 hover:bg-orange-600 text-white px-6 py-3 rounded-full transition-all duration-300 font-medium shadow-lg hover:shadow-xl">
-                  <Play className="w-5 h-5" />
+                <button className="flex items-center justify-center gap-2 bg-gray-800 hover:bg-orange-600 text-white px-6 py-3 rounded-full transition-all duration-300 font-medium shadow-lg hover:shadow-xl group/btn">
+                  <Play className="w-5 h-5 group-hover/btn:scale-110 transition-transform" />
                   Watch video
                 </button>
-                <button className="flex items-center justify-center gap-2 border border-gray-300 text-gray-700 hover:bg-gray-50 px-6 py-3 rounded-full transition-all duration-300 bg-white font-medium hover:border-gray-400">
+                <button className="flex items-center justify-center gap-2 border border-gray-300 text-gray-700 hover:bg-gray-50 px-6 py-3 rounded-full transition-all duration-300 bg-white font-medium hover:border-gray-400 group/btn">
                   Learn more
-                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                  <ArrowRight className="w-4 h-4 group-hover/btn:translate-x-1 transition-transform" />
                 </button>
               </div>
             </div>
-            <div className="absolute top-8 right-8 w-16 h-16 bg-gradient-to-br from-yellow-100 to-orange-200 rounded-2xl opacity-50 group-hover:opacity-80 transition-opacity rotate-12 group-hover:rotate-6 transition-transform duration-500" />
+            <div className="absolute top-8 right-8 w-16 h-16 bg-gradient-to-br from-yellow-100 to-orange-200 rounded-2xl opacity-50 group-hover:opacity-80 transition-all rotate-12 group-hover:rotate-6 duration-500" />
             <div className="absolute bottom-8 left-8 w-8 h-8 bg-gradient-to-br from-orange-200 to-yellow-300 rounded-full opacity-30 group-hover:opacity-60 transition-opacity" />
           </div>
         </div>
 
-        {/* Stats Section */}
-        <div className="max-w-6xl mx-auto">
+        {/* Stats Section - Platform Performance Insights */}
+        <div className="max-w-6xl mx-auto mb-20">
           <div className="text-center mb-12">
             <h2 className="text-3xl lg:text-4xl font-bold text-gray-800 mb-4">
-              Trusted by businesses worldwide
+              Platform Performance Insights
             </h2>
-            <p className="text-xl text-gray-600">
-              Join millions of businesses that trade with confidence on our
-              platform
+            <p className="text-xl text-gray-600 mb-6">
+              Ensuring stability and scalability for all users
             </p>
           </div>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
-            {stats.map((stat, index) => {
-              const colors = colorVariants[stat.color];
-              const Icon = stat.icon;
-              return (
-                <div
-                  key={index}
-                  className="group bg-white/90 backdrop-blur-sm rounded-2xl p-6 shadow-lg border border-white/50 hover:shadow-xl transition-all duration-300 hover:-translate-y-1"
-                >
-                  <div className="text-center">
-                    <div
-                      className={`inline-flex p-4 rounded-2xl ${colors.bg} ${colors.border} border mb-4 group-hover:scale-110 transition-transform duration-300 shadow-sm`}
-                    >
-                      <Icon className={`w-8 h-8 ${colors.text}`} />
-                    </div>
-                    <div
-                      className={`text-3xl lg:text-4xl font-bold ${colors.text} mb-2 transition-colors duration-300`}
-                    >
-                      {stat.value}
-                    </div>
-                    <div className="text-gray-600 font-medium text-sm lg:text-base group-hover:text-gray-700 transition-colors duration-300">
-                      {stat.label}
-                    </div>
-                  </div>
-                  <div
-                    className={`absolute inset-0 ${colors.bg} opacity-0 group-hover:opacity-20 transition-opacity duration-300 rounded-2xl`}
-                  />
-                </div>
-              );
-            })}
-          </div>
         </div>
-
+        <About3 />
         {/* Call to Action Section */}
         <div className="text-center mt-20">
-          <div className="bg-white/80 backdrop-blur-sm rounded-3xl p-8 lg:p-12 shadow-xl border border-white/50 max-w-4xl mx-auto">
+          <div className="bg-white/80 backdrop-blur-sm rounded-3xl p-8 lg:p-12 shadow-xl border border-white/50 max-w-4xl mx-auto hover:shadow-2xl transition-shadow duration-500">
             <h3 className="text-3xl lg:text-4xl font-bold text-gray-800 mb-4">
               Ready to start trading with confidence?
             </h3>
@@ -235,50 +225,14 @@ const Qualities = () => {
               suppliers and trade assurance program
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
-              <button className="bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-700 hover:to-orange-700 text-white px-12 py-4 rounded-full text-lg font-semibold shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-1 min-w-[280px]">
-                Start Trading with Confidence
+              <button className="bg-gradient-to-r from-category-promotion to-category-promotion/80 hover:from-category-promotion/90 hover:to-category-promotion/70 text-category-promotion-foreground px-12 py-4 rounded-full text-lg font-semibold shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-1 min-w-[280px] group">
+                Start Trading Now
+                <ArrowRight className="inline-block ml-2 w-5 h-5 group-hover:translate-x-1 transition-transform" />
               </button>
-              <button className="border-2 border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-gray-400 px-8 py-4 rounded-full text-lg font-semibold transition-all duration-300 min-w-[200px]">
+              <button className="border-2 border-gray-300 text-gray-700 hover:bg-gray-50 hover:border-gray-400 px-8 py-4 rounded-full text-lg font-semibold transition-all duration-300 hover:-translate-y-1 min-w-[200px]">
                 Learn More
               </button>
             </div>
-          </div>
-        </div>
-
-        {/* Additional Features */}
-        <div className="mt-16 grid md:grid-cols-3 gap-6 max-w-5xl mx-auto">
-          <div className="text-center p-6 bg-white/70 backdrop-blur-sm rounded-2xl border border-white/40 shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
-            <div className="w-12 h-12 bg-gradient-to-br from-green-400 to-green-600 rounded-xl flex items-center justify-center mx-auto mb-4">
-              <CheckCircle className="w-6 h-6 text-white" />
-            </div>
-            <h4 className="text-xl font-bold text-gray-800 mb-2">
-              Quality Assured
-            </h4>
-            <p className="text-gray-600">
-              Third-party verified suppliers with proven track records
-            </p>
-          </div>
-          <div className="text-center p-6 bg-white/70 backdrop-blur-sm rounded-2xl border border-white/40 shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
-            <div className="w-12 h-12 bg-gradient-to-br from-blue-400 to-blue-600 rounded-xl flex items-center justify-center mx-auto mb-4">
-              <Shield className="w-6 h-6 text-white" />
-            </div>
-            <h4 className="text-xl font-bold text-gray-800 mb-2">
-              Secure Payments
-            </h4>
-            <p className="text-gray-600">
-              Protected transactions with dispute resolution support
-            </p>
-          </div>
-          <div className="text-center p-6 bg-white/70 backdrop-blur-sm rounded-2xl border border-white/40 shadow-lg hover:shadow-xl transition-all duration-300 hover:-translate-y-1">
-            <div className="w-12 h-12 bg-gradient-to-br from-purple-400 to-purple-600 rounded-xl flex items-center justify-center mx-auto mb-4">
-              <Globe className="w-6 h-6 text-white" />
-            </div>
-            <h4 className="text-xl font-bold text-gray-800 mb-2">
-              Global Reach
-            </h4>
-            <p className="text-gray-600">
-              Connect with suppliers from over 200 countries worldwide
-            </p>
           </div>
         </div>
       </div>

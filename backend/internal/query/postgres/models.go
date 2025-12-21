@@ -25,25 +25,39 @@ type Order struct {
 	ProductID   uuid.NullUUID  `json:"product_id"`
 	CustomerID  uuid.NullUUID  `json:"customer_id"`
 	SellerID    uuid.NullUUID  `json:"seller_id"`
+	ShopID      uuid.NullUUID  `json:"shop_id"`
 	Quantity    int32          `json:"quantity"`
 	TotalPrice  sql.NullString `json:"total_price"`
+	PriceType   sql.NullString `json:"price_type"`
 	Status      sql.NullString `json:"status"`
 	CreatedAt   time.Time      `json:"created_at"`
 	UpdatedAt   time.Time      `json:"updated_at"`
 }
 
 type Product struct {
-	ID          uuid.UUID      `json:"id"`
-	SellerID    uuid.NullUUID  `json:"seller_id"`
-	Name        string         `json:"name"`
-	CategoryID  uuid.NullUUID  `json:"category_id"`
-	Price       string         `json:"price"`
-	MinOrderQty sql.NullInt32  `json:"min_order_qty"`
-	Type        string         `json:"type"`
-	Description sql.NullString `json:"description"`
-	Images      []string       `json:"images"`
-	CreatedAt   time.Time      `json:"created_at"`
-	UpdatedAt   time.Time      `json:"updated_at"`
+	ID             uuid.UUID      `json:"id"`
+	SellerID       uuid.NullUUID  `json:"seller_id"`
+	ShopID         uuid.NullUUID  `json:"shop_id"`
+	Name           string         `json:"name"`
+	CategoryID     uuid.NullUUID  `json:"category_id"`
+	RetailPrice    sql.NullString `json:"retail_price"`
+	WholesalePrice sql.NullString `json:"wholesale_price"`
+	MinOrderQty    sql.NullInt32  `json:"min_order_qty"`
+	Description    sql.NullString `json:"description"`
+	Images         []string       `json:"images"`
+	CreatedAt      time.Time      `json:"created_at"`
+	UpdatedAt      time.Time      `json:"updated_at"`
+}
+
+type ProductModel struct {
+	ModelID          uuid.UUID      `json:"model_id"`
+	ProductID        uuid.NullUUID  `json:"product_id"`
+	ModelDescription sql.NullString `json:"model_description"`
+	ModelRetailPrice sql.NullString `json:"model_retail_price"`
+	ModelWholeSale   sql.NullString `json:"model_whole_sale"`
+	Images           []string       `json:"images"`
+	CreatedAt        time.Time      `json:"created_at"`
+	UpdatedAt        time.Time      `json:"updated_at"`
 }
 
 type ProductReview struct {
@@ -58,13 +72,11 @@ type ProductReview struct {
 
 type Quotation struct {
 	ID         uuid.UUID      `json:"id"`
-	ProductID  uuid.NullUUID  `json:"product_id"`
 	CustomerID uuid.NullUUID  `json:"customer_id"`
 	SellerID   uuid.NullUUID  `json:"seller_id"`
-	Quantity   int32          `json:"quantity"`
 	Location   sql.NullString `json:"location"`
 	QuoType    string         `json:"quo_type"`
-	Price      sql.NullString `json:"price"`
+	TotalPrice sql.NullString `json:"total_price"`
 	Status     sql.NullString `json:"status"`
 	CreatedAt  time.Time      `json:"created_at"`
 	UpdatedAt  time.Time      `json:"updated_at"`
@@ -76,6 +88,18 @@ type QuotationComment struct {
 	UserID      uuid.NullUUID  `json:"user_id"`
 	Comment     sql.NullString `json:"comment"`
 	CreatedAt   time.Time      `json:"created_at"`
+}
+
+type QuotationItem struct {
+	ID             uuid.UUID      `json:"id"`
+	QuotationID    uuid.UUID      `json:"quotation_id"`
+	ProductID      uuid.UUID      `json:"product_id"`
+	Quantity       int32          `json:"quantity"`
+	RequestedPrice sql.NullString `json:"requested_price"`
+	OfferedPrice   sql.NullString `json:"offered_price"`
+	PriceType      string         `json:"price_type"`
+	CreatedAt      time.Time      `json:"created_at"`
+	UpdatedAt      time.Time      `json:"updated_at"`
 }
 
 type Requirement struct {
@@ -90,11 +114,23 @@ type Requirement struct {
 }
 
 type Session struct {
-	ID        int32        `json:"id"`
-	UserID    int32        `json:"user_id"`
+	ID        uuid.UUID    `json:"id"`
+	UserID    uuid.UUID    `json:"user_id"`
 	Status    string       `json:"status"`
 	CreatedAt sql.NullTime `json:"created_at"`
 	UpdatedAt sql.NullTime `json:"updated_at"`
+}
+
+type Shop struct {
+	ID          uuid.UUID      `json:"id"`
+	SellerID    uuid.UUID      `json:"seller_id"`
+	ShopName    string         `json:"shop_name"`
+	Description sql.NullString `json:"description"`
+	Logo        sql.NullString `json:"logo"`
+	Banner      sql.NullString `json:"banner"`
+	Status      string         `json:"status"`
+	CreatedAt   time.Time      `json:"created_at"`
+	UpdatedAt   time.Time      `json:"updated_at"`
 }
 
 type User struct {
@@ -102,11 +138,20 @@ type User struct {
 	Name         string         `json:"name"`
 	Email        string         `json:"email"`
 	PasswordHash string         `json:"password_hash"`
-	Role         string         `json:"role"`
-	BusinessName sql.NullString `json:"business_name"`
 	Phone        sql.NullString `json:"phone"`
 	Address      sql.NullString `json:"address"`
+	IsSeller     bool           `json:"is_seller"`
+	IsAdmin      bool           `json:"is_admin"`
 	ProfileImage sql.NullString `json:"profile_image"`
 	CreatedAt    time.Time      `json:"created_at"`
 	UpdatedAt    time.Time      `json:"updated_at"`
+}
+
+type UserCart struct {
+	ID        uuid.UUID `json:"id"`
+	UserID    uuid.UUID `json:"user_id"`
+	ProductID uuid.UUID `json:"product_id"`
+	Quantity  int32     `json:"quantity"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }

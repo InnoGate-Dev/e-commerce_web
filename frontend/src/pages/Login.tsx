@@ -1,10 +1,11 @@
 import React, { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Eye, EyeOff, Mail, Lock, User, Shield } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { authService, LoginError } from "@/lib/auth/auth";
+import { useAuth } from "@/contexts/AuthContext";
+import { LoginError } from "@/lib/auth/auth";
 
 const Login = () => {
   const [userType, setUserType] = useState("customer");
@@ -17,6 +18,11 @@ const Login = () => {
   const [error, setError] = useState<string | null>(null);
 
   const navigate = useNavigate();
+  const location = useLocation();
+  const { login } = useAuth();
+
+  // Get the return URL from location state, default to dashboard
+  const from = (location.state as any)?.from || "/user/dashboard";
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -24,27 +30,11 @@ const Login = () => {
     setError(null);
 
     try {
-      // Use the login function from authService
-      const response = await authService.login(email, password);
+      // Use the login function from AuthContext
+      await login(email, password);
 
-      // Store the user session
-      authService.storeUserSession(response.data.user, response.data.token);
-
-      // Navigate based on the user's role returned from the backend
-      const userRole = response.data.user.role;
-      switch (userRole) {
-        case "customer":
-          navigate("/customer/dashboard");
-          break;
-        case "seller":
-          navigate("/seller/dashboard");
-          break;
-        case "admin":
-          navigate("/admin-dashboard");
-          break;
-        default:
-          navigate("/");
-      }
+      // Navigate to the intended destination or dashboard
+      navigate(from, { replace: true });
     } catch (err) {
       if (err instanceof LoginError) {
         setError(err.message);

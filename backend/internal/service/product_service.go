@@ -25,7 +25,11 @@ func NewProductService(productRepo repository.ProductRepository, categoryRepo re
 }
 
 func (s *ProductService) Create(ctx context.Context, product *domain.Product) error {
-	if product.Name == "" || product.Price <= 0 {
+	if product.Name == "" {
+		return ErrInvalidInput
+	}
+	// Validate at least one price is set
+	if (product.RetailPrice == nil || *product.RetailPrice <= 0) && (product.WholesalePrice == nil || *product.WholesalePrice <= 0) {
 		return ErrInvalidInput
 	}
 

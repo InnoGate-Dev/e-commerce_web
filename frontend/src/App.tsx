@@ -1,6 +1,8 @@
-import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { BrowserRouter as Router, Routes, Route, Outlet } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import { CartProvider } from "@/contexts/CartContext";
+import { SellerModeProvider } from "@/contexts/SellerModeContext";
+import { AuthProvider } from "@/contexts/AuthContext";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import Index from "@/pages/Index";
@@ -12,48 +14,65 @@ import Properties from "@/pages/Properties";
 import Restaurants from "@/pages/Restaurants";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
-import AdminDashboard from "@/pages/admin/AdminDashboard";
-import SellerDashboard from "@/pages/seller/SellerDashboard";
-import CustomerDashboard from "@/pages/customer/CustomerDashboard";
 import ProductDetail from "@/pages/ProductDetail";
 import Cart from "@/pages/Cart";
-import Notifications from "@/pages/Notifications";
 import NotFound from "@/pages/NotFound";
+import CustomerDashboard from "@/pages/customerdash/CustomerDashboard";
+import ProductShowcase from "./pages/ProductShowcase";
+import ProtectedRoute from "@/components/ProtectedRoute";
+
+// Layout component for pages with Header and Footer
+function Layout() {
+  return (
+    <div className="min-h-screen flex flex-col">
+      <Header />
+      <main className="flex-1">
+        <Outlet />
+      </main>
+      <Footer />
+      <Toaster />
+    </div>
+  );
+}
 
 function App() {
   return (
-    <CartProvider>
-      <Router>
-        <div className="min-h-screen flex flex-col">
-          <Header />
-          <main className="flex-1">
+    <SellerModeProvider>
+      <CartProvider>
+        <AuthProvider>
+          <Router>
             <Routes>
-              <Route path="/" element={<Index />} />
-              <Route path="/about" element={<AboutUs />} />
-              <Route path="/contact" element={<ContactUs />} />
-              <Route path="/groceries" element={<Groceries />} />
-              <Route path="/fashion" element={<Fashion />} />
-              <Route path="/properties" element={<Properties />} />
-              <Route path="/restaurants" element={<Restaurants />} />
-              <Route path="/login" element={<Login />} />
-              <Route path="/register" element={<Register />} />
-              <Route path="/admin-dashboard" element={<AdminDashboard />} />
-              <Route path="/seller-dashboard" element={<SellerDashboard />} />
-              <Route
-                path="/customer-dashboard"
-                element={<CustomerDashboard />}
+              {/* Protected Dashboard Route */}
+              <Route 
+                path="/user/dashboard" 
+                element={
+                  <ProtectedRoute>
+                    <CustomerDashboard />
+                  </ProtectedRoute>
+                } 
               />
-              <Route path="/product/:id" element={<ProductDetail />} />
-              <Route path="/cart" element={<Cart />} />
-              <Route path="/notifications" element={<Notifications />} />
-              <Route path="*" element={<NotFound />} />
+              
+              {/* All other routes with Header and Footer */}
+              <Route element={<Layout />}>
+                <Route path="/" element={<Index />} />
+                <Route path="/about" element={<AboutUs />} />
+                <Route path="/contact" element={<ContactUs />} />
+                <Route path="/groceries" element={<Groceries />} />
+                <Route path="/fashion" element={<Fashion />} />
+                <Route path="/properties" element={<Properties />} />
+                <Route path="/restaurants" element={<Restaurants />} />
+                <Route path="/login" element={<Login />} />
+                <Route path="/register" element={<Register />} />
+                <Route path="/product/:id" element={<ProductDetail />} />
+                <Route path="/productshowcase" element={<ProductShowcase />} />
+                <Route path="/cart" element={<Cart />} />
+                <Route path="*" element={<NotFound />} />
+              </Route>
             </Routes>
-          </main>
-          <Footer />
-          <Toaster />
-        </div>
-      </Router>
-    </CartProvider>
+          </Router>
+        </AuthProvider>
+      </CartProvider>
+    </SellerModeProvider>
   );
 }
 

@@ -1,6 +1,7 @@
 
 import React from 'react';
 import { Users, Target, Award, Globe, Heart, Shield } from 'lucide-react';
+import { Faq1 } from '@/components/faq1';
 
 const AboutUs = () => {
   return (
@@ -108,6 +109,7 @@ const AboutUs = () => {
           </div>
         </div>
       </section>
+      <Faq1 />
     </div>
   );
 };

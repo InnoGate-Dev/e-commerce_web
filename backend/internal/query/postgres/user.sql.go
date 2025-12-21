@@ -39,41 +39,32 @@ func (q *Queries) CheckEmailExistsForNew(ctx context.Context, email string) (boo
 	return exists, err
 }
 
-const countUsersByRole = `-- name: CountUsersByRole :one
-SELECT COUNT(*) FROM users WHERE role = $1
-`
-
-func (q *Queries) CountUsersByRole(ctx context.Context, role string) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countUsersByRole, role)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (
     name,
     email,
     password_hash,
-    role,
-    business_name,
     phone,
     address,
+    is_seller,
+    is_admin,
     profile_image,
     created_at,
     updated_at
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
-RETURNING id, name, email, password_hash, role, business_name, phone, address, profile_image, created_at, updated_at
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW()
+)
+RETURNING id, name, email, password_hash, phone, address, is_seller, is_admin, profile_image, created_at, updated_at
 `
 
 type CreateUserParams struct {
 	Name         string         `json:"name"`
 	Email        string         `json:"email"`
 	PasswordHash string         `json:"password_hash"`
-	Role         string         `json:"role"`
-	BusinessName sql.NullString `json:"business_name"`
 	Phone        sql.NullString `json:"phone"`
 	Address      sql.NullString `json:"address"`
+	IsSeller     bool           `json:"is_seller"`
+	IsAdmin      bool           `json:"is_admin"`
 	ProfileImage sql.NullString `json:"profile_image"`
 }
 
@@ -82,10 +73,10 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		arg.Name,
 		arg.Email,
 		arg.PasswordHash,
-		arg.Role,
-		arg.BusinessName,
 		arg.Phone,
 		arg.Address,
+		arg.IsSeller,
+		arg.IsAdmin,
 		arg.ProfileImage,
 	)
 	var i User
@@ -94,10 +85,10 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.Name,
 		&i.Email,
 		&i.PasswordHash,
-		&i.Role,
-		&i.BusinessName,
 		&i.Phone,
 		&i.Address,
+		&i.IsSeller,
+		&i.IsAdmin,
 		&i.ProfileImage,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -115,7 +106,7 @@ func (q *Queries) DeleteUserByID(ctx context.Context, id uuid.UUID) error {
 }
 
 const getAllUsers = `-- name: GetAllUsers :many
-SELECT id, name, email, password_hash, role, business_name, phone, address, profile_image, created_at, updated_at FROM users
+SELECT id, name, email, password_hash, phone, address, is_seller, is_admin, profile_image, created_at, updated_at FROM users
 `
 
 func (q *Queries) GetAllUsers(ctx context.Context) ([]User, error) {
@@ -132,49 +123,10 @@ func (q *Queries) GetAllUsers(ctx context.Context) ([]User, error) {
 			&i.Name,
 			&i.Email,
 			&i.PasswordHash,
-			&i.Role,
-			&i.BusinessName,
 			&i.Phone,
 			&i.Address,
-			&i.ProfileImage,
-			&i.CreatedAt,
-			&i.UpdatedAt,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const getRecentUsers = `-- name: GetRecentUsers :many
-SELECT id, name, email, password_hash, role, business_name, phone, address, profile_image, created_at, updated_at FROM users ORDER BY created_at DESC LIMIT $1
-`
-
-func (q *Queries) GetRecentUsers(ctx context.Context, limit int32) ([]User, error) {
-	rows, err := q.db.QueryContext(ctx, getRecentUsers, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []User
-	for rows.Next() {
-		var i User
-		if err := rows.Scan(
-			&i.ID,
-			&i.Name,
-			&i.Email,
-			&i.PasswordHash,
-			&i.Role,
-			&i.BusinessName,
-			&i.Phone,
-			&i.Address,
+			&i.IsSeller,
+			&i.IsAdmin,
 			&i.ProfileImage,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -193,7 +145,7 @@ func (q *Queries) GetRecentUsers(ctx context.Context, limit int32) ([]User, erro
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, name, email, password_hash, role, business_name, phone, address, profile_image, created_at, updated_at FROM users WHERE email = $1
+SELECT id, name, email, password_hash, phone, address, is_seller, is_admin, profile_image, created_at, updated_at FROM users WHERE email = $1
 `
 
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
@@ -204,10 +156,10 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.Name,
 		&i.Email,
 		&i.PasswordHash,
-		&i.Role,
-		&i.BusinessName,
 		&i.Phone,
 		&i.Address,
+		&i.IsSeller,
+		&i.IsAdmin,
 		&i.ProfileImage,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -216,7 +168,7 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, name, email, password_hash, role, business_name, phone, address, profile_image, created_at, updated_at FROM users WHERE id = $1
+SELECT id, name, email, password_hash, phone, address, is_seller, is_admin, profile_image, created_at, updated_at FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
@@ -227,10 +179,10 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.Name,
 		&i.Email,
 		&i.PasswordHash,
-		&i.Role,
-		&i.BusinessName,
 		&i.Phone,
 		&i.Address,
+		&i.IsSeller,
+		&i.IsAdmin,
 		&i.ProfileImage,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -241,9 +193,8 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 const getUserStats = `-- name: GetUserStats :one
 SELECT
     COUNT(*) as total_users,
-    COUNT(CASE WHEN role = 'customer' THEN 1 END) as customers,
-    COUNT(CASE WHEN role = 'seller' THEN 1 END) as sellers,
-    COUNT(CASE WHEN role = 'admin' THEN 1 END) as admins,
+    COUNT(*) as customers, -- All users are customers now
+    0 as admins,
     COUNT(CASE WHEN created_at >= NOW() - INTERVAL '30 days' THEN 1 END) as recent_users
 FROM users
 `
@@ -251,8 +202,7 @@ FROM users
 type GetUserStatsRow struct {
 	TotalUsers  int64 `json:"total_users"`
 	Customers   int64 `json:"customers"`
-	Sellers     int64 `json:"sellers"`
-	Admins      int64 `json:"admins"`
+	Admins      int32 `json:"admins"`
 	RecentUsers int64 `json:"recent_users"`
 }
 
@@ -262,7 +212,6 @@ func (q *Queries) GetUserStats(ctx context.Context) (GetUserStatsRow, error) {
 	err := row.Scan(
 		&i.TotalUsers,
 		&i.Customers,
-		&i.Sellers,
 		&i.Admins,
 		&i.RecentUsers,
 	)
@@ -270,17 +219,16 @@ func (q *Queries) GetUserStats(ctx context.Context) (GetUserStatsRow, error) {
 }
 
 const getUsersByRole = `-- name: GetUsersByRole :many
-SELECT id, name, email, password_hash, role, business_name, phone, address, profile_image, created_at, updated_at FROM users WHERE role = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3
+
+
+SELECT id, name, email, password_hash, phone, address, is_seller, is_admin, profile_image, created_at, updated_at FROM users ORDER BY created_at DESC LIMIT $1
 `
 
-type GetUsersByRoleParams struct {
-	Role   string `json:"role"`
-	Limit  int32  `json:"limit"`
-	Offset int32  `json:"offset"`
-}
-
-func (q *Queries) GetUsersByRole(ctx context.Context, arg GetUsersByRoleParams) ([]User, error) {
-	rows, err := q.db.QueryContext(ctx, getUsersByRole, arg.Role, arg.Limit, arg.Offset)
+// Role-based queries removed (role column no longer exists)
+// SELECT * FROM users WHERE role = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3;
+// SELECT COUNT(*) FROM users WHERE role = $1;
+func (q *Queries) GetUsersByRole(ctx context.Context, limit int32) ([]User, error) {
+	rows, err := q.db.QueryContext(ctx, getUsersByRole, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -293,10 +241,10 @@ func (q *Queries) GetUsersByRole(ctx context.Context, arg GetUsersByRoleParams) 
 			&i.Name,
 			&i.Email,
 			&i.PasswordHash,
-			&i.Role,
-			&i.BusinessName,
 			&i.Phone,
 			&i.Address,
+			&i.IsSeller,
+			&i.IsAdmin,
 			&i.ProfileImage,
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -319,10 +267,10 @@ UPDATE users
 SET name = $2,
     email = $3,
     password_hash = $4,
-    role = $5,
-    business_name = $6,
-    phone = $7,
-    address = $8,
+    phone = $5,
+    address = $6,
+    is_seller = $7,
+    is_admin = $8,
     profile_image = $9,
     updated_at = NOW()
 WHERE id = $1
@@ -333,10 +281,10 @@ type UpdateUserByIDParams struct {
 	Name         string         `json:"name"`
 	Email        string         `json:"email"`
 	PasswordHash string         `json:"password_hash"`
-	Role         string         `json:"role"`
-	BusinessName sql.NullString `json:"business_name"`
 	Phone        sql.NullString `json:"phone"`
 	Address      sql.NullString `json:"address"`
+	IsSeller     bool           `json:"is_seller"`
+	IsAdmin      bool           `json:"is_admin"`
 	ProfileImage sql.NullString `json:"profile_image"`
 }
 
@@ -346,10 +294,10 @@ func (q *Queries) UpdateUserByID(ctx context.Context, arg UpdateUserByIDParams) 
 		arg.Name,
 		arg.Email,
 		arg.PasswordHash,
-		arg.Role,
-		arg.BusinessName,
 		arg.Phone,
 		arg.Address,
+		arg.IsSeller,
+		arg.IsAdmin,
 		arg.ProfileImage,
 	)
 	return err
@@ -360,11 +308,11 @@ UPDATE users
 SET name = COALESCE(NULLIF($2, ''), name),
     email = COALESCE(NULLIF($3, ''), email),
     password_hash = COALESCE(NULLIF($4, ''), password_hash),
-    role = COALESCE(NULLIF($5, ''), role),
-    business_name = COALESCE(NULLIF($6, ''), business_name),
-    phone = COALESCE(NULLIF($7, ''), phone),
-    address = COALESCE(NULLIF($8, ''), address),
-    profile_image = COALESCE(NULLIF($9, ''), profile_image),
+    phone = COALESCE(NULLIF($5, ''), phone),
+    address = COALESCE(NULLIF($6, ''), address),
+    is_seller = CASE WHEN $7 = '' THEN is_seller ELSE $7::boolean END,
+    profile_image = COALESCE(NULLIF($8, ''), profile_image),
+    is_admin = CASE WHEN $9 = '' THEN is_admin ELSE $9::boolean END,
     updated_at = NOW()
 WHERE id = $1
 `

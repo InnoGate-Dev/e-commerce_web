@@ -136,6 +136,7 @@ func (a *App) initializeServices() error {
 		repos.Order,
 		repos.Review,
 		repos.Requirement,
+		repos.Cart,
 	)
 
 	return nil

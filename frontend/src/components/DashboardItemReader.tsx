@@ -51,7 +51,7 @@ const DashboardItemReader = ({
         <h2 className="text-2xl font-bold text-gray-900 capitalize">{type}</h2>
         <Button 
           onClick={onAdd}
-          className="bg-blue-600 hover:bg-blue-700 text-white"
+          className="bg-primary hover:bg-primary/90 text-primary-foreground"
         >
           <Plus className="w-4 h-4 mr-2" />
           Add New

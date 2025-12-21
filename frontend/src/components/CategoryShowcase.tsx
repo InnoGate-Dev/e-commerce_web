@@ -47,13 +47,13 @@ const CategoriesShowcase = () => {
   ];
 
   return (
-    <div className="bg-white py-16 px-4">
+    <div className="bg-background py-16 px-4">
       <div className="max-w-7xl mx-auto">
         {/* Header Section */}
         <div className="flex flex-col lg:flex-row justify-between items-start mb-16">
           {/* Title */}
           <div className="lg:max-w-2xl mb-8 lg:mb-0">
-            <h1 className="text-3xl lg:text-5xl font-bold text-gray-900 leading-tight font-sans">
+            <h1 className="text-3xl lg:text-5xl font-bold text-foreground leading-tight font-sans">
               Explore millions of offerings tailored to your business needs
             </h1>
           </div>
@@ -62,10 +62,10 @@ const CategoriesShowcase = () => {
           <div className="grid grid-cols-2 gap-8 lg:gap-12">
             {stats.map((stat, index) => (
               <div key={index} className="text-right">
-                <div className="text-3xl lg:text-4xl font-bold text-orange-500 mb-1">
+                <div className="text-3xl lg:text-4xl font-bold text-category-promotion mb-1">
                   {stat.value}
                 </div>
-                <div className="text-gray-600 text-sm lg:text-base">
+                <div className="text-muted-foreground text-sm lg:text-base">
                   {stat.label}
                 </div>
               </div>
@@ -81,10 +81,10 @@ const CategoriesShowcase = () => {
               return (
                 <div
                   key={index}
-                  className="bg-gray-50 rounded-full p-6 lg:p-8 flex flex-col items-center justify-center hover:bg-gray-100 transition-colors duration-200 cursor-pointer group min-h-[120px] lg:min-h-[140px]"
+                  className="bg-muted rounded-full p-6 lg:p-8 flex flex-col items-center justify-center hover:bg-accent transition-colors duration-200 cursor-pointer group min-h-[120px] lg:min-h-[140px]"
                 >
-                  <IconComponent className="w-8 h-8 lg:w-10 lg:h-10 text-gray-700 mb-3 group-hover:text-gray-900 transition-colors" />
-                  <span className="text-xs lg:text-sm text-gray-700 text-center leading-tight font-medium group-hover:text-gray-900 transition-colors">
+                  <IconComponent className="w-8 h-8 lg:w-10 lg:h-10 text-muted-foreground mb-3 group-hover:text-foreground transition-colors" />
+                  <span className="text-xs lg:text-sm text-muted-foreground text-center leading-tight font-medium group-hover:text-foreground transition-colors">
                     {category.label}
                   </span>
                 </div>

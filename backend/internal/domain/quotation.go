@@ -8,36 +8,33 @@ import (
 
 type Quotation struct {
 	ID         uuid.UUID  `json:"id" db:"id"`
-	ProductID  *uuid.UUID `json:"product_id,omitempty" db:"product_id"`
 	CustomerID uuid.UUID  `json:"customer_id" db:"customer_id"`
 	SellerID   uuid.UUID  `json:"seller_id" db:"seller_id"`
-	Quantity   int        `json:"quantity" db:"quantity" validate:"required,gt=0"`
 	Location   *string    `json:"location,omitempty" db:"location"`
 	QuoType    string     `json:"quo_type" db:"quo_type" validate:"required,oneof=initial custom"`
-	Price      *float64   `json:"price,omitempty" db:"price"`
+	TotalPrice *float64   `json:"total_price,omitempty" db:"total_price"`
 	Status     string     `json:"status" db:"status"`
 	CreatedAt  time.Time  `json:"created_at" db:"created_at"`
 	UpdatedAt  time.Time  `json:"updated_at" db:"updated_at"`
 
 	// Joined fields
-	ProductName    *string `json:"product_name,omitempty" db:"product_name"`
 	CustomerName   *string `json:"customer_name,omitempty" db:"customer_name"`
 	SellerName     *string `json:"seller_name,omitempty" db:"seller_name"`
 	SellerBusiness *string `json:"seller_business,omitempty" db:"seller_business"`
+	ItemCount      *int    `json:"item_count,omitempty" db:"item_count"`
 }
 
 type CreateQuotationRequest struct {
-	ProductID *uuid.UUID `json:"product_id,omitempty"`
-	SellerID  uuid.UUID  `json:"seller_id" validate:"required"`
-	Quantity  int        `json:"quantity" validate:"required,gt=0"`
-	Location  *string    `json:"location,omitempty"`
-	QuoType   string     `json:"quo_type" validate:"required,oneof=initial custom"`
-	Price     *float64   `json:"price,omitempty"`
+	SellerID   uuid.UUID                      `json:"seller_id" validate:"required"`
+	Items      []CreateQuotationItemRequest    `json:"items" validate:"required,min=1"`
+	Location   *string                        `json:"location,omitempty"`
+	QuoType    string                         `json:"quo_type" validate:"required,oneof=initial custom"`
+	TotalPrice *float64                       `json:"total_price,omitempty"`
 }
 
 type UpdateQuotationRequest struct {
-	Price  *float64 `json:"price,omitempty" validate:"omitempty,gt=0"`
-	Status *string  `json:"status,omitempty" validate:"omitempty,oneof=pending offered rejected accepted"`
+	TotalPrice *float64 `json:"total_price,omitempty" validate:"omitempty,gt=0"`
+	Status     *string  `json:"status,omitempty" validate:"omitempty,oneof=pending offered rejected accepted"`
 }
 
 type QuotationComment struct {

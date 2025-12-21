@@ -3,9 +3,9 @@ INSERT INTO products (
     seller_id,
     name,
     category_id,
-    price,
+    retail_price,
+    wholesale_price,
     min_order_qty,
-    type,
     description,
     images,
     created_at,
@@ -18,7 +18,6 @@ SELECT
     p.*,
     c.name as category_name,
     u.name as seller_name,
-    u.business_name as seller_business,
     COALESCE(AVG(pr.rating), 0) as average_rating,
     COUNT(pr.id)::int as review_count
 FROM products p
@@ -26,14 +25,13 @@ LEFT JOIN category c ON p.category_id = c.id
 LEFT JOIN users u ON p.seller_id = u.id
 LEFT JOIN product_reviews pr ON p.id = pr.product_id
 WHERE p.id = $1
-GROUP BY p.id, c.name, u.name, u.business_name;
+GROUP BY p.id, c.name, u.name;
 
 -- name: GetAllProducts :many
 SELECT
     p.*,
     c.name as category_name,
     u.name as seller_name,
-    u.business_name as seller_business,
     COALESCE(AVG(pr.rating), 0) as average_rating,
     COUNT(pr.id)::int as review_count
 FROM products p
@@ -42,25 +40,23 @@ LEFT JOIN users u ON p.seller_id = u.id
 LEFT JOIN product_reviews pr ON p.id = pr.product_id
 WHERE
     ($1::int IS NULL OR p.category_id = $1) AND
-    ($2::text IS NULL OR p.type = $2) AND
-    ($3::numeric IS NULL OR p.price >= $3) AND
-    ($4::numeric IS NULL OR p.price <= $4) AND
-    ($5::uuid IS NULL OR p.seller_id = $5) AND
-    ($6::text IS NULL OR p.name ILIKE '%' || $6 || '%' OR p.description ILIKE '%' || $6 || '%')
-GROUP BY p.id, c.name, u.name, u.business_name
+    ($2::numeric IS NULL OR p.retail_price >= $2) AND
+    ($3::numeric IS NULL OR p.wholesale_price >= $3) AND
+    ($4::uuid IS NULL OR p.seller_id = $4) AND
+    ($5::text IS NULL OR p.name ILIKE '%' || $5 || '%' OR p.description ILIKE '%' || $5 || '%')
+GROUP BY p.id, c.name, u.name
 ORDER BY p.created_at DESC
-LIMIT $7 OFFSET $8;
+LIMIT $6 OFFSET $7;
 
 -- name: CountAllProducts :one
 SELECT COUNT(*)
 FROM products p
 WHERE
     ($1::int IS NULL OR p.category_id = $1) AND
-    ($2::text IS NULL OR p.type = $2) AND
-    ($3::numeric IS NULL OR p.price >= $3) AND
-    ($4::numeric IS NULL OR p.price <= $4) AND
-    ($5::uuid IS NULL OR p.seller_id = $5) AND
-    ($6::text IS NULL OR p.name ILIKE '%' || $6 || '%' OR p.description ILIKE '%' || $6 || '%');
+    ($2::numeric IS NULL OR p.retail_price >= $2) AND
+    ($3::numeric IS NULL OR p.wholesale_price >= $3) AND
+    ($4::uuid IS NULL OR p.seller_id = $4) AND
+    ($5::text IS NULL OR p.name ILIKE '%' || $5 || '%' OR p.description ILIKE '%' || $5 || '%');
 
 -- name: GetProductsBySeller :many
 SELECT
@@ -83,9 +79,9 @@ SELECT COUNT(*) FROM products WHERE seller_id = $1;
 UPDATE products
 SET name = COALESCE($2, name),
     category_id = COALESCE($3, category_id),
-    price = COALESCE($4, price),
-    min_order_qty = COALESCE($5, min_order_qty),
-    type = COALESCE($6, type),
+    retail_price = COALESCE($4, retail_price),
+    wholesale_price = COALESCE($5, wholesale_price),
+    min_order_qty = COALESCE($6, min_order_qty),
     description = COALESCE($7, description),
     images = COALESCE($8, images),
     updated_at = $9
@@ -99,14 +95,13 @@ SELECT
     p.*,
     c.name as category_name,
     u.name as seller_name,
-    u.business_name as seller_business,
     COALESCE(AVG(pr.rating), 0) as average_rating,
     COUNT(pr.id)::int as review_count
 FROM products p
 LEFT JOIN category c ON p.category_id = c.id
 LEFT JOIN users u ON p.seller_id = u.id
 LEFT JOIN product_reviews pr ON p.id = pr.product_id
-GROUP BY p.id, c.name, u.name, u.business_name
+GROUP BY p.id, c.name, u.name
 HAVING COUNT(pr.id) >= $1
 ORDER BY AVG(pr.rating) DESC, COUNT(pr.id) DESC
 LIMIT $2;
@@ -116,7 +111,6 @@ SELECT
     p.*,
     c.name as category_name,
     u.name as seller_name,
-    u.business_name as seller_business,
     COUNT(pr.id)::int as review_count,
     COUNT(o.id)::int as order_count
 FROM products p
@@ -125,7 +119,7 @@ LEFT JOIN users u ON p.seller_id = u.id
 LEFT JOIN product_reviews pr ON p.id = pr.product_id
 LEFT JOIN orders o ON p.id = o.product_id
 WHERE p.created_at >= NOW() - INTERVAL '30 days'
-GROUP BY p.id, c.name, u.name, u.business_name
+GROUP BY p.id, c.name, u.name
 ORDER BY COUNT(o.id) DESC, COUNT(pr.id) DESC
 LIMIT $1;
 
@@ -134,14 +128,13 @@ SELECT
     p.*,
     c.name as category_name,
     u.name as seller_name,
-    u.business_name as seller_business,
     COALESCE(AVG(pr.rating), 0) as average_rating,
     COUNT(pr.id)::int as review_count
 FROM products p
 LEFT JOIN category c ON p.category_id = c.id
 LEFT JOIN users u ON p.seller_id = u.id
 LEFT JOIN product_reviews pr ON p.id = pr.product_id
-GROUP BY p.id, c.name, u.name, u.business_name
+GROUP BY p.id, c.name, u.name
 ORDER BY p.created_at DESC
 LIMIT $1;
 
@@ -149,24 +142,23 @@ LIMIT $1;
 SELECT
     p.*,
     c.name as category_name,
-    u.name as seller_name,
-    u.business_name as seller_business
+    u.name as seller_name
 FROM products p
 LEFT JOIN category c ON p.category_id = c.id
 LEFT JOIN users u ON p.seller_id = u.id
-WHERE p.price BETWEEN $1 AND $2
-ORDER BY p.price ASC
+WHERE (p.retail_price BETWEEN $1 AND $2 OR p.wholesale_price BETWEEN $1 AND $2)
+ORDER BY LEAST(p.retail_price, p.wholesale_price) ASC
 LIMIT $3 OFFSET $4;
 
 -- name: GetProductStats :one
 SELECT
     COUNT(*) as total_products,
-    COUNT(CASE WHEN type = 'wholesale' THEN 1 END) as wholesale_products,
-    COUNT(CASE WHEN type = 'retail' THEN 1 END) as retail_products,
-    COUNT(CASE WHEN type = 'both' THEN 1 END) as both_products,
-    AVG(price) as average_price,
-    MIN(price) as min_price,
-    MAX(price) as max_price,
+    COUNT(CASE WHEN retail_price IS NOT NULL THEN 1 END) as retail_products,
+    COUNT(CASE WHEN wholesale_price IS NOT NULL THEN 1 END) as wholesale_products,
+    COUNT(CASE WHEN retail_price IS NOT NULL AND wholesale_price IS NOT NULL THEN 1 END) as both_products,
+    AVG(COALESCE(retail_price, wholesale_price)) as average_price,
+    MIN(LEAST(COALESCE(retail_price, 9999999), COALESCE(wholesale_price, 9999999))) as min_price,
+    MAX(GREATEST(COALESCE(retail_price, 0), COALESCE(wholesale_price, 0))) as max_price,
     COUNT(CASE WHEN created_at >= NOW() - INTERVAL '30 days' THEN 1 END) as recent_products
 FROM products;
 
@@ -174,9 +166,9 @@ FROM products;
 SELECT
     c.name as category_name,
     COUNT(p.id) as product_count,
-    AVG(p.price) as average_price,
-    MIN(p.price) as min_price,
-    MAX(p.price) as max_price,
+    AVG(COALESCE(p.retail_price, p.wholesale_price)) as average_price,
+    MIN(LEAST(COALESCE(p.retail_price, 9999999), COALESCE(p.wholesale_price, 9999999))) as min_price,
+    MAX(GREATEST(COALESCE(p.retail_price, 0), COALESCE(p.wholesale_price, 0))) as max_price,
     COALESCE(AVG(pr.rating), 0) as average_rating,
     COUNT(pr.id) as total_reviews
 FROM category c
@@ -191,7 +183,6 @@ SELECT
     p.*,
     c.name as category_name,
     u.name as seller_name,
-    u.business_name as seller_business,
     COALESCE(AVG(pr.rating), 0) as average_rating,
     COUNT(pr.id)::int as review_count
 FROM products p
@@ -201,20 +192,19 @@ LEFT JOIN product_reviews pr ON p.id = pr.product_id
 WHERE
     ($1::text IS NULL OR p.name ILIKE '%' || $1 || '%' OR p.description ILIKE '%' || $1 || '%') AND
     ($2::int IS NULL OR p.category_id = $2) AND
-    ($3::text IS NULL OR p.type = $3) AND
-    ($4::numeric IS NULL OR p.price >= $4) AND
-    ($5::numeric IS NULL OR p.price <= $5) AND
-    ($6::uuid IS NULL OR p.seller_id = $6) AND
-    ($7::numeric IS NULL OR p.min_order_qty <= $7)
-GROUP BY p.id, c.name, u.name, u.business_name
+    ($3::numeric IS NULL OR p.retail_price >= $3 OR p.wholesale_price >= $3) AND
+    ($4::numeric IS NULL OR p.retail_price <= $4 OR p.wholesale_price <= $4) AND
+    ($5::uuid IS NULL OR p.seller_id = $5) AND
+    ($6::numeric IS NULL OR p.min_order_qty <= $6)
+GROUP BY p.id, c.name, u.name
 HAVING
-    ($8::numeric IS NULL OR COALESCE(AVG(pr.rating), 0) >= $8) AND
-    ($9::int IS NULL OR COUNT(pr.id) >= $9)
+    ($7::numeric IS NULL OR COALESCE(AVG(pr.rating), 0) >= $7) AND
+    ($8::int IS NULL OR COUNT(pr.id) >= $8)
 ORDER BY
-    CASE WHEN $10 = 'price_asc' THEN p.price END ASC,
-    CASE WHEN $10 = 'price_desc' THEN p.price END DESC,
-    CASE WHEN $10 = 'rating_desc' THEN COALESCE(AVG(pr.rating), 0) END DESC,
-    CASE WHEN $10 = 'reviews_desc' THEN COUNT(pr.id) END DESC,
-    CASE WHEN $10 = 'newest' THEN p.created_at END DESC,
+    CASE WHEN $9 = 'price_asc' THEN LEAST(COALESCE(p.retail_price, 9999999), COALESCE(p.wholesale_price, 9999999)) END ASC,
+    CASE WHEN $9 = 'price_desc' THEN GREATEST(COALESCE(p.retail_price, 0), COALESCE(p.wholesale_price, 0)) END DESC,
+    CASE WHEN $9 = 'rating_desc' THEN COALESCE(AVG(pr.rating), 0) END DESC,
+    CASE WHEN $9 = 'reviews_desc' THEN COUNT(pr.id) END DESC,
+    CASE WHEN $9 = 'newest' THEN p.created_at END DESC,
     p.created_at DESC
-LIMIT $11 OFFSET $12;
+LIMIT $10 OFFSET $11;

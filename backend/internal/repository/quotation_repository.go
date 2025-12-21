@@ -4,67 +4,83 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"strconv"
-	"time"
 
 	"ecommce-backend/internal/domain"
-	query "ecommce-backend/internal/query/postgres"
 
 	"github.com/google/uuid"
 )
 
 type quotationRepository struct {
-	db      *sql.DB
-	queries *query.Queries
+	db *sql.DB
 }
 
 // NewQuotationRepository creates a new PostgreSQL quotation repository
 func NewQuotationRepository(db *sql.DB) QuotationRepository {
 	return &quotationRepository{
-		db:      db,
-		queries: query.New(db),
+		db: db,
 	}
 }
 
 // Create creates a new quotation in the database
 func (r *quotationRepository) Create(ctx context.Context, quotation *domain.Quotation) error {
-	var productID uuid.NullUUID
-	if quotation.ProductID != nil {
-		productID = uuid.NullUUID{UUID: *quotation.ProductID, Valid: true}
-	}
+	query := `
+		INSERT INTO quotations (id, customer_id, seller_id, location, quo_type, 
+		                       total_price, status, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
+		RETURNING id, created_at, updated_at
+	`
 
-	var price sql.NullString
-	if quotation.Price != nil {
-		price = sql.NullString{String: fmt.Sprintf("%.2f", *quotation.Price), Valid: true}
-	}
+	quotation.ID = uuid.New()
+	err := r.db.QueryRowContext(ctx, query,
+		quotation.ID,
+		quotation.CustomerID,
+		quotation.SellerID,
+		quotation.Location,
+		quotation.QuoType,
+		quotation.TotalPrice,
+		quotation.Status,
+	).Scan(&quotation.ID, &quotation.CreatedAt, &quotation.UpdatedAt)
 
-	params := query.CreateQuotationParams{
-		ProductID:  productID,
-		CustomerID: uuid.NullUUID{UUID: quotation.CustomerID, Valid: true},
-		SellerID:   uuid.NullUUID{UUID: quotation.SellerID, Valid: true},
-		Quantity:   int32(quotation.Quantity),
-		Location:   stringPtrToNullString(quotation.Location),
-		QuoType:    quotation.QuoType,
-		Price:      price,
-		Status:     sql.NullString{String: quotation.Status, Valid: true},
-	}
-
-	createdQuotation, err := r.queries.CreateQuotation(ctx, params)
 	if err != nil {
 		return fmt.Errorf("failed to create quotation: %w", err)
 	}
-
-	// Update the quotation with generated data
-	quotation.ID = createdQuotation.ID
-	quotation.CreatedAt = createdQuotation.CreatedAt
-	quotation.UpdatedAt = createdQuotation.UpdatedAt
 
 	return nil
 }
 
 // GetByID gets a quotation by ID
 func (r *quotationRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Quotation, error) {
-	quotationRow, err := r.queries.GetQuotationByID(ctx, id)
+	query := `
+		SELECT q.id, q.customer_id, q.seller_id, q.location, q.quo_type, q.total_price,
+		       q.status, q.created_at, q.updated_at,
+		       uc.name as customer_name, us.name as seller_name, us.business_name as seller_business,
+		       (SELECT COUNT(*) FROM quotation_items WHERE quotation_id = q.id) as item_count
+		FROM quotations q
+		LEFT JOIN users uc ON q.customer_id = uc.id
+		LEFT JOIN users us ON q.seller_id = us.id
+		WHERE q.id = $1
+	`
+
+	quotation := &domain.Quotation{}
+	var customerName, sellerName, sellerBusiness sql.NullString
+	var itemCount sql.NullInt32
+
+	err := r.db.QueryRowContext(ctx, query, id).Scan(
+		&quotation.ID,
+		&quotation.CustomerID,
+		&quotation.SellerID,
+		&quotation.Location,
+		&quotation.QuoType,
+		&quotation.TotalPrice,
+		&quotation.Status,
+		&quotation.CreatedAt,
+		&quotation.UpdatedAt,
+		&customerName,
+		&sellerName,
+		&sellerBusiness,
+		&itemCount,
+	)
+
 	if err != nil {
 		if err == sql.ErrNoRows {
 			return nil, fmt.Errorf("quotation not found")
@@ -72,104 +88,210 @@ func (r *quotationRepository) GetByID(ctx context.Context, id uuid.UUID) (*domai
 		return nil, fmt.Errorf("failed to get quotation: %w", err)
 	}
 
-	return sqlcQuotationRowToDomain(quotationRow), nil
+	if customerName.Valid {
+		quotation.CustomerName = &customerName.String
+	}
+	if sellerName.Valid {
+		quotation.SellerName = &sellerName.String
+	}
+	if sellerBusiness.Valid {
+		quotation.SellerBusiness = &sellerBusiness.String
+	}
+	if itemCount.Valid {
+		count := int(itemCount.Int32)
+		quotation.ItemCount = &count
+	}
+
+	return quotation, nil
 }
 
 // GetByCustomer gets quotations by customer with pagination
 func (r *quotationRepository) GetByCustomer(ctx context.Context, customerID uuid.UUID, page, limit int) ([]*domain.Quotation, int, error) {
 	offset := (page - 1) * limit
 
-	params := query.GetQuotationsByCustomerParams{
-		CustomerID: uuid.NullUUID{UUID: customerID, Valid: true},
-		Limit:      int32(limit),
-		Offset:     int32(offset),
-	}
-
-	quotations, err := r.queries.GetQuotationsByCustomer(ctx, params)
-	if err != nil {
-		return nil, 0, fmt.Errorf("failed to get quotations by customer: %w", err)
-	}
+	query := `
+		SELECT q.id, q.customer_id, q.seller_id, q.location, q.quo_type, q.total_price,
+		       q.status, q.created_at, q.updated_at,
+		       uc.name as customer_name, us.name as seller_name, us.business_name as seller_business,
+		       (SELECT COUNT(*) FROM quotation_items WHERE quotation_id = q.id) as item_count
+		FROM quotations q
+		LEFT JOIN users uc ON q.customer_id = uc.id
+		LEFT JOIN users us ON q.seller_id = us.id
+		WHERE q.customer_id = $1
+		ORDER BY q.created_at DESC
+		LIMIT $2 OFFSET $3
+	`
 
 	// Get total count
-	totalCount, err := r.queries.CountQuotationsByCustomer(ctx, uuid.NullUUID{UUID: customerID, Valid: true})
+	var totalCount int
+	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM quotations WHERE customer_id = $1`, customerID).Scan(&totalCount)
 	if err != nil {
-		return nil, 0, fmt.Errorf("failed to count quotations by customer: %w", err)
+		return nil, 0, fmt.Errorf("failed to count quotations: %w", err)
 	}
 
-	domainQuotations := make([]*domain.Quotation, len(quotations))
-	for i, quotation := range quotations {
-		domainQuotations[i] = sqlcQuotationCustomerRowToDomain(quotation)
+	rows, err := r.db.QueryContext(ctx, query, customerID, limit, offset)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to get quotations: %w", err)
+	}
+	defer rows.Close()
+
+	quotations := []*domain.Quotation{}
+	for rows.Next() {
+		quotation := &domain.Quotation{}
+		var customerName, sellerName, sellerBusiness sql.NullString
+		var itemCount sql.NullInt32
+
+		err := rows.Scan(
+			&quotation.ID,
+			&quotation.CustomerID,
+			&quotation.SellerID,
+			&quotation.Location,
+			&quotation.QuoType,
+			&quotation.TotalPrice,
+			&quotation.Status,
+			&quotation.CreatedAt,
+			&quotation.UpdatedAt,
+			&customerName,
+			&sellerName,
+			&sellerBusiness,
+			&itemCount,
+		)
+		if err != nil {
+			return nil, 0, fmt.Errorf("failed to scan quotation: %w", err)
+		}
+
+		if customerName.Valid {
+			quotation.CustomerName = &customerName.String
+		}
+		if sellerName.Valid {
+			quotation.SellerName = &sellerName.String
+		}
+		if sellerBusiness.Valid {
+			quotation.SellerBusiness = &sellerBusiness.String
+		}
+		if itemCount.Valid {
+			count := int(itemCount.Int32)
+			quotation.ItemCount = &count
+		}
+
+		quotations = append(quotations, quotation)
 	}
 
-	return domainQuotations, int(totalCount), nil
+	return quotations, totalCount, nil
 }
 
 // GetBySeller gets quotations by seller with pagination
 func (r *quotationRepository) GetBySeller(ctx context.Context, sellerID uuid.UUID, page, limit int) ([]*domain.Quotation, int, error) {
 	offset := (page - 1) * limit
 
-	params := query.GetQuotationsBySellerParams{
-		SellerID: uuid.NullUUID{UUID: sellerID, Valid: true},
-		Limit:    int32(limit),
-		Offset:   int32(offset),
-	}
-
-	quotations, err := r.queries.GetQuotationsBySeller(ctx, params)
-	if err != nil {
-		return nil, 0, fmt.Errorf("failed to get quotations by seller: %w", err)
-	}
+	query := `
+		SELECT q.id, q.customer_id, q.seller_id, q.location, q.quo_type, q.total_price,
+		       q.status, q.created_at, q.updated_at,
+		       uc.name as customer_name, us.name as seller_name, us.business_name as seller_business,
+		       (SELECT COUNT(*) FROM quotation_items WHERE quotation_id = q.id) as item_count
+		FROM quotations q
+		LEFT JOIN users uc ON q.customer_id = uc.id
+		LEFT JOIN users us ON q.seller_id = us.id
+		WHERE q.seller_id = $1
+		ORDER BY q.created_at DESC
+		LIMIT $2 OFFSET $3
+	`
 
 	// Get total count
-	totalCount, err := r.queries.CountQuotationsBySeller(ctx, uuid.NullUUID{UUID: sellerID, Valid: true})
+	var totalCount int
+	err := r.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM quotations WHERE seller_id = $1`, sellerID).Scan(&totalCount)
 	if err != nil {
-		return nil, 0, fmt.Errorf("failed to count quotations by seller: %w", err)
+		return nil, 0, fmt.Errorf("failed to count quotations: %w", err)
 	}
 
-	domainQuotations := make([]*domain.Quotation, len(quotations))
-	for i, quotation := range quotations {
-		domainQuotations[i] = sqlcQuotationSellerRowToDomain(quotation)
+	rows, err := r.db.QueryContext(ctx, query, sellerID, limit, offset)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to get quotations: %w", err)
+	}
+	defer rows.Close()
+
+	quotations := []*domain.Quotation{}
+	for rows.Next() {
+		quotation := &domain.Quotation{}
+		var customerName, sellerName, sellerBusiness sql.NullString
+		var itemCount sql.NullInt32
+
+		err := rows.Scan(
+			&quotation.ID,
+			&quotation.CustomerID,
+			&quotation.SellerID,
+			&quotation.Location,
+			&quotation.QuoType,
+			&quotation.TotalPrice,
+			&quotation.Status,
+			&quotation.CreatedAt,
+			&quotation.UpdatedAt,
+			&customerName,
+			&sellerName,
+			&sellerBusiness,
+			&itemCount,
+		)
+		if err != nil {
+			return nil, 0, fmt.Errorf("failed to scan quotation: %w", err)
+		}
+
+		if customerName.Valid {
+			quotation.CustomerName = &customerName.String
+		}
+		if sellerName.Valid {
+			quotation.SellerName = &sellerName.String
+		}
+		if sellerBusiness.Valid {
+			quotation.SellerBusiness = &sellerBusiness.String
+		}
+		if itemCount.Valid {
+			count := int(itemCount.Int32)
+			quotation.ItemCount = &count
+		}
+
+		quotations = append(quotations, quotation)
 	}
 
-	return domainQuotations, int(totalCount), nil
+	return quotations, totalCount, nil
 }
 
 // Update updates a quotation with partial updates
 func (r *quotationRepository) Update(ctx context.Context, id uuid.UUID, updates map[string]any) error {
-	// Get existing quotation first
-	existing, err := r.queries.GetQuotationByID(ctx, id)
-	if err != nil {
-		return fmt.Errorf("failed to get existing quotation: %w", err)
-	}
+	// Build dynamic update query
+	setClause := ""
+	args := []interface{}{}
+	argCount := 1
 
-	// Prepare update parameters with existing values as defaults
-	params := query.UpdateQuotationParams{
-		ID:        id,
-		Price:     existing.Price,
-		Status:    existing.Status,
-		UpdatedAt: time.Now(),
-	}
-
-	// Apply updates from map - only Price and Status can be updated based on the generated struct
 	for key, value := range updates {
-		switch key {
-		case "price":
-			if price, ok := value.(*float64); ok {
-				if price != nil {
-					params.Price = sql.NullString{String: fmt.Sprintf("%.2f", *price), Valid: true}
-				} else {
-					params.Price = sql.NullString{Valid: false}
-				}
-			}
-		case "status":
-			if status, ok := value.(string); ok {
-				params.Status = sql.NullString{String: status, Valid: true}
-			}
+		if argCount > 1 {
+			setClause += ", "
 		}
+		setClause += fmt.Sprintf("%s = $%d", key, argCount)
+		args = append(args, value)
+		argCount++
 	}
 
-	err = r.queries.UpdateQuotation(ctx, params)
+	if len(args) == 0 {
+		return fmt.Errorf("no fields to update")
+	}
+
+	setClause += fmt.Sprintf(", updated_at = NOW()")
+
+	query := fmt.Sprintf("UPDATE quotations SET %s WHERE id = $%d", setClause, argCount)
+	args = append(args, id)
+
+	result, err := r.db.ExecContext(ctx, query, args...)
 	if err != nil {
 		return fmt.Errorf("failed to update quotation: %w", err)
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to get rows affected: %w", err)
+	}
+
+	if rowsAffected == 0 {
+		return fmt.Errorf("quotation not found")
 	}
 
 	return nil
@@ -177,9 +299,20 @@ func (r *quotationRepository) Update(ctx context.Context, id uuid.UUID, updates 
 
 // Delete deletes a quotation by ID
 func (r *quotationRepository) Delete(ctx context.Context, id uuid.UUID) error {
-	err := r.queries.DeleteQuotation(ctx, id)
+	query := `DELETE FROM quotations WHERE id = $1`
+
+	result, err := r.db.ExecContext(ctx, query, id)
 	if err != nil {
 		return fmt.Errorf("failed to delete quotation: %w", err)
+	}
+
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to get rows affected: %w", err)
+	}
+
+	if rowsAffected == 0 {
+		return fmt.Errorf("quotation not found")
 	}
 
 	return nil
@@ -187,188 +320,67 @@ func (r *quotationRepository) Delete(ctx context.Context, id uuid.UUID) error {
 
 // CreateComment creates a new quotation comment
 func (r *quotationRepository) CreateComment(ctx context.Context, comment *domain.QuotationComment) error {
-	params := query.CreateQuotationCommentParams{
-		QuotationID: uuid.NullUUID{UUID: comment.QuotationID, Valid: true},
-		UserID:      uuid.NullUUID{UUID: comment.UserID, Valid: true},
-		Comment:     sql.NullString{String: comment.Comment, Valid: true},
-	}
+	query := `
+		INSERT INTO quotation_comments (id, quotation_id, user_id, comment, created_at)
+		VALUES ($1, $2, $3, $4, NOW())
+		RETURNING id, created_at
+	`
 
-	createdComment, err := r.queries.CreateQuotationComment(ctx, params)
+	comment.ID = uuid.New()
+	err := r.db.QueryRowContext(ctx, query,
+		comment.ID,
+		comment.QuotationID,
+		comment.UserID,
+		comment.Comment,
+	).Scan(&comment.ID, &comment.CreatedAt)
+
 	if err != nil {
 		return fmt.Errorf("failed to create quotation comment: %w", err)
 	}
-
-	// Update the comment with generated data
-	comment.ID = createdComment.ID
-	comment.CreatedAt = createdComment.CreatedAt
 
 	return nil
 }
 
 // GetComments gets all comments for a quotation
 func (r *quotationRepository) GetComments(ctx context.Context, quotationID uuid.UUID) ([]*domain.QuotationComment, error) {
-	comments, err := r.queries.GetQuotationComments(ctx, uuid.NullUUID{UUID: quotationID, Valid: true})
+	query := `
+		SELECT qc.id, qc.quotation_id, qc.user_id, qc.comment, qc.created_at,
+		       u.name as user_name
+		FROM quotation_comments qc
+		LEFT JOIN users u ON qc.user_id = u.id
+		WHERE qc.quotation_id = $1
+		ORDER BY qc.created_at ASC
+	`
+
+	rows, err := r.db.QueryContext(ctx, query, quotationID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get quotation comments: %w", err)
 	}
+	defer rows.Close()
 
-	domainComments := make([]*domain.QuotationComment, len(comments))
-	for i, comment := range comments {
-		domainComments[i] = sqlcQuotationCommentRowToDomain(comment)
-	}
+	comments := []*domain.QuotationComment{}
+	for rows.Next() {
+		comment := &domain.QuotationComment{}
+		var userName sql.NullString
 
-	return domainComments, nil
-}
+		err := rows.Scan(
+			&comment.ID,
+			&comment.QuotationID,
+			&comment.UserID,
+			&comment.Comment,
+			&comment.CreatedAt,
+			&userName,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan comment: %w", err)
+		}
 
-// Helper functions
+		if userName.Valid {
+			comment.UserName = &userName.String
+		}
 
-// sqlcQuotationRowToDomain converts sqlc GetQuotationByIDRow to domain Quotation
-func sqlcQuotationRowToDomain(row query.GetQuotationByIDRow) *domain.Quotation {
-	quotation := &domain.Quotation{
-		ID:        row.ID,
-		Quantity:  int(row.Quantity),
-		QuoType:   row.QuoType,
-		CreatedAt: row.CreatedAt,
-		UpdatedAt: row.UpdatedAt,
-	}
-
-	if row.ProductID.Valid {
-		quotation.ProductID = &row.ProductID.UUID
-	}
-	if row.CustomerID.Valid {
-		quotation.CustomerID = row.CustomerID.UUID
-	}
-	if row.SellerID.Valid {
-		quotation.SellerID = row.SellerID.UUID
-	}
-	if row.Location.Valid {
-		quotation.Location = &row.Location.String
-	}
-	if row.Price.Valid {
-		price, _ := strconv.ParseFloat(row.Price.String, 64)
-		quotation.Price = &price
-	}
-	if row.Status.Valid {
-		quotation.Status = row.Status.String
-	}
-	if row.ProductName.Valid {
-		quotation.ProductName = &row.ProductName.String
-	}
-	if row.CustomerName.Valid {
-		quotation.CustomerName = &row.CustomerName.String
-	}
-	if row.SellerName.Valid {
-		quotation.SellerName = &row.SellerName.String
-	}
-	if row.SellerBusiness.Valid {
-		quotation.SellerBusiness = &row.SellerBusiness.String
+		comments = append(comments, comment)
 	}
 
-	return quotation
-}
-
-// sqlcQuotationCustomerRowToDomain converts sqlc GetQuotationsByCustomerRow to domain Quotation
-func sqlcQuotationCustomerRowToDomain(row query.GetQuotationsByCustomerRow) *domain.Quotation {
-	quotation := &domain.Quotation{
-		ID:        row.ID,
-		Quantity:  int(row.Quantity),
-		QuoType:   row.QuoType,
-		CreatedAt: row.CreatedAt,
-		UpdatedAt: row.UpdatedAt,
-	}
-
-	if row.ProductID.Valid {
-		quotation.ProductID = &row.ProductID.UUID
-	}
-	if row.CustomerID.Valid {
-		quotation.CustomerID = row.CustomerID.UUID
-	}
-	if row.SellerID.Valid {
-		quotation.SellerID = row.SellerID.UUID
-	}
-	if row.Location.Valid {
-		quotation.Location = &row.Location.String
-	}
-	if row.Price.Valid {
-		price, _ := strconv.ParseFloat(row.Price.String, 64)
-		quotation.Price = &price
-	}
-	if row.Status.Valid {
-		quotation.Status = row.Status.String
-	}
-	if row.ProductName.Valid {
-		quotation.ProductName = &row.ProductName.String
-	}
-	// Note: GetQuotationsByCustomerRow doesn't have CustomerName field
-	if row.SellerName.Valid {
-		quotation.SellerName = &row.SellerName.String
-	}
-	if row.SellerBusiness.Valid {
-		quotation.SellerBusiness = &row.SellerBusiness.String
-	}
-
-	return quotation
-}
-
-// sqlcQuotationSellerRowToDomain converts sqlc GetQuotationsBySellerRow to domain Quotation
-func sqlcQuotationSellerRowToDomain(row query.GetQuotationsBySellerRow) *domain.Quotation {
-	quotation := &domain.Quotation{
-		ID:        row.ID,
-		Quantity:  int(row.Quantity),
-		QuoType:   row.QuoType,
-		CreatedAt: row.CreatedAt,
-		UpdatedAt: row.UpdatedAt,
-	}
-
-	if row.ProductID.Valid {
-		quotation.ProductID = &row.ProductID.UUID
-	}
-	if row.CustomerID.Valid {
-		quotation.CustomerID = row.CustomerID.UUID
-	}
-	if row.SellerID.Valid {
-		quotation.SellerID = row.SellerID.UUID
-	}
-	if row.Location.Valid {
-		quotation.Location = &row.Location.String
-	}
-	if row.Price.Valid {
-		price, _ := strconv.ParseFloat(row.Price.String, 64)
-		quotation.Price = &price
-	}
-	if row.Status.Valid {
-		quotation.Status = row.Status.String
-	}
-	if row.ProductName.Valid {
-		quotation.ProductName = &row.ProductName.String
-	}
-	if row.CustomerName.Valid {
-		quotation.CustomerName = &row.CustomerName.String
-	}
-	// Note: GetQuotationsBySellerRow doesn't have SellerName or SellerBusiness fields
-
-	return quotation
-}
-
-// sqlcQuotationCommentRowToDomain converts sqlc GetQuotationCommentsRow to domain QuotationComment
-func sqlcQuotationCommentRowToDomain(row query.GetQuotationCommentsRow) *domain.QuotationComment {
-	comment := &domain.QuotationComment{
-		ID:        row.ID,
-		CreatedAt: row.CreatedAt,
-	}
-
-	if row.QuotationID.Valid {
-		comment.QuotationID = row.QuotationID.UUID
-	}
-	if row.UserID.Valid {
-		comment.UserID = row.UserID.UUID
-	}
-	if row.Comment.Valid {
-		comment.Comment = row.Comment.String
-	}
-	if row.UserName.Valid {
-		comment.UserName = &row.UserName.String
-	}
-
-	return comment
+	return comments, nil
 }

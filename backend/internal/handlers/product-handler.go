@@ -45,9 +45,9 @@ func (h *ProductHandler) CreateProduct(w http.ResponseWriter, r *http.Request) {
 		SellerID:    userID,
 		Name:        req.Name,
 		CategoryID:  req.CategoryID,
-		Price:       req.Price,
+		RetailPrice: req.RetailPrice,
+		WholesalePrice: req.WholesalePrice,
 		MinOrderQty: req.MinOrderQty,
-		Type:        req.Type,
 		Description: req.Description,
 		Images:      req.Images,
 	}
@@ -129,8 +129,14 @@ func (h *ProductHandler) GetProducts(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	if typeStr := r.URL.Query().Get("type"); typeStr != "" {
-		filter.Type = &typeStr
+	if priceType := r.URL.Query().Get("price_type"); priceType != "" {
+		filter.PriceType = &priceType
+	}
+
+	if shopIDStr := r.URL.Query().Get("shop_id"); shopIDStr != "" {
+		if shopID, err := uuid.Parse(shopIDStr); err == nil {
+			filter.ShopID = &shopID
+		}
 	}
 
 	if minPriceStr := r.URL.Query().Get("min_price"); minPriceStr != "" {
@@ -282,14 +288,14 @@ func (h *ProductHandler) UpdateProduct(w http.ResponseWriter, r *http.Request) {
 	if req.CategoryID != nil {
 		updates["category_id"] = *req.CategoryID
 	}
-	if req.Price != nil {
-		updates["price"] = *req.Price
+	if req.RetailPrice != nil {
+		updates["retail_price"] = *req.RetailPrice
+	}
+	if req.WholesalePrice != nil {
+		updates["wholesale_price"] = *req.WholesalePrice
 	}
 	if req.MinOrderQty != nil {
 		updates["min_order_qty"] = *req.MinOrderQty
-	}
-	if req.Type != nil {
-		updates["type"] = *req.Type
 	}
 	if req.Description != nil {
 		updates["description"] = *req.Description

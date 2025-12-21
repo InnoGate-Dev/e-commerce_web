@@ -1,7 +1,7 @@
 -- This schema file represents the final state after all migrations
 -- Used only for sqlc code generation, not for actual database migrations
 
--- Users table (role and business_name removed in migration 004)
+-- Users table (role and business_name removed in migration 004, is_seller added in migration 005, is_admin added in migration 006)
 CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name TEXT NOT NULL,
@@ -9,6 +9,8 @@ CREATE TABLE users (
     password_hash TEXT NOT NULL,
     phone TEXT,
     address TEXT,
+    is_seller BOOLEAN NOT NULL DEFAULT false,
+    is_admin BOOLEAN NOT NULL DEFAULT false,
     profile_image TEXT,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL
@@ -51,6 +53,19 @@ CREATE TABLE products (
     created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
+
+
+-- product models (store the various product models details)
+CREATE TABLE product_model(
+  model_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  product_id UUID REFERENCES Products(id) ON DELETE CASCADE,
+  model_description TEXT,
+  model_retail_price DECIMAL(10,2),
+  model_whole_sale DECIMAL(10,2),
+  images TEXT[],
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+); 
 
 -- Product reviews
 CREATE TABLE product_reviews (
@@ -126,6 +141,17 @@ CREATE TABLE orders (
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
 
+-- user cart (user cart details)
+CREATE TABLE user_cart(
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  quantity INTEGER NOT NULL CHECK (quantity > 0),
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  UNIQUE(user_id, product_id)
+);
+
 -- Sessions (updated in migration 003)
 CREATE TABLE sessions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -148,3 +174,5 @@ CREATE INDEX idx_quotations_seller_id ON quotations(seller_id);
 CREATE INDEX idx_orders_customer_id ON orders(customer_id);
 CREATE INDEX idx_orders_seller_id ON orders(seller_id);
 CREATE INDEX idx_orders_shop_id ON orders(shop_id);
+CREATE INDEX idx_user_cart_user_id ON user_cart(user_id);
+CREATE INDEX idx_user_cart_product_id ON user_cart(product_id);

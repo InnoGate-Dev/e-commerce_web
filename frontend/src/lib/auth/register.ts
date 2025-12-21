@@ -34,16 +34,17 @@ export const RegisterUser = async (
     let headers: any = {};
 
     if (profileImage) {
-      data = new FormData();
-      data.append("name", name);
-      data.append("email", email);
-      data.append("password", password);
-      data.append("role", role);
-      data.append("phone", phone);
-      data.append("address", address);
-      if (businessName) data.append("businessName", businessName);
-      data.append("profileImage", profileImage);
+      const formData = new FormData();
+      formData.append("name", name);
+      formData.append("email", email);
+      formData.append("password", password);
+      formData.append("role", role);
+      formData.append("phone", phone);
+      formData.append("address", address);
+      if (businessName) formData.append("businessName", businessName);
+      formData.append("profileImage", profileImage);
       headers["Content-Type"] = "multipart/form-data";
+      data = formData;
     } else {
       data = {
         name,
@@ -67,13 +68,20 @@ export const RegisterUser = async (
     return { success: true };
   } catch (error) {
     if (axios.isAxiosError(error)) {
-      const axiosError = error as AxiosError;
+      const axiosError = error as AxiosError<any>;
+      const responseData = axiosError.response?.data;
+      
+      // Backend returns { success: false, error: { message, code, details } }
+      const errorMessage = 
+        responseData?.error?.message ||  // New nested structure
+        responseData?.message ||         // Legacy structure
+        responseData?.error ||           // Fallback
+        axiosError.message ||
+        "Registration failed";
+      
       return {
         success: false,
-        error:
-          axiosError.response?.data?.message ||
-          axiosError.response?.data?.error ||
-          "Registration failed",
+        error: typeof errorMessage === 'string' ? errorMessage : "Registration failed",
       };
     }
     return { success: false, error: "Registration failed" };

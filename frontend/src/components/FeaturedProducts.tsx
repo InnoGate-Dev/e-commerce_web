@@ -84,7 +84,7 @@ const FeaturedProducts = () => {
   };
 
   return (
-    <section className="py-24 bg-white">
+    <section className="py-24 bg-background">
       <div className="container mx-auto px-4">
         <div className="text-center mb-20 animate-fade-scale">
           <h2 className="text-4xl lg:text-6xl luxury-heading text-old-money-primary mb-8">
@@ -101,7 +101,7 @@ const FeaturedProducts = () => {
         <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
           {products.map((product, index) => (
             <Link key={product.id} to={`/product/${product.id}`}>
-              <Card className="overflow-hidden hover:shadow-2xl transition-all duration-500 group border-0 shadow-lg bg-white cursor-pointer animate-fade-scale"
+              <Card className="overflow-hidden hover:shadow-2xl transition-all duration-500 group border-0 shadow-lg bg-card cursor-pointer animate-fade-scale"
                     style={{ animationDelay: `${index * 150}ms` }}>
                 <div className="relative">
                   <img
@@ -115,7 +115,7 @@ const FeaturedProducts = () => {
                     </span>
                   </div>
                   <button 
-                    className="absolute top-4 right-4 bg-white bg-opacity-90 rounded-full p-2 shadow-lg hover:bg-opacity-100 transition-all hover:scale-110"
+                    className="absolute top-4 right-4 bg-card bg-opacity-90 rounded-full p-2 shadow-lg hover:bg-opacity-100 transition-all hover:scale-110"
                     onClick={(e) => {
                       e.preventDefault();
                       e.stopPropagation();
@@ -125,7 +125,7 @@ const FeaturedProducts = () => {
                   </button>
                   {product.originalPrice && (
                     <div className="absolute top-4 right-16">
-                      <span className="bg-red-500 text-white text-sm px-3 py-1.5 rounded-full font-medium shadow-lg body-text">
+                      <span className="bg-destructive text-destructive-foreground text-sm px-3 py-1.5 rounded-full font-medium shadow-lg body-text">
                         ${(product.originalPrice - product.price).toFixed(0)} OFF
                       </span>
                     </div>

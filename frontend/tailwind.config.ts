@@ -21,21 +21,17 @@ export default {
     	extend: {
     		fontFamily: {
     			sans: [
-    				'Inter',
+    				'Roboto',
     				'system-ui',
     				'sans-serif'
     			],
     			display: [
-    				'Playfair Display',
-    				'serif'
-    			],
-    			inter: [
-    				'Inter',
+    				'Roboto',
     				'sans-serif'
     			],
-    			playfair: [
-    				'Playfair Display',
-    				'serif'
+    			roboto: [
+    				'Roboto',
+    				'sans-serif'
     			]
     		},
     		colors: {
@@ -82,6 +78,7 @@ export default {
     				border: 'hsl(var(--sidebar-border))',
     				ring: 'hsl(var(--sidebar-ring))'
     			},
+    			// Legacy category colors (kept for backwards compatibility with old-money aesthetic)
     			'old-money': {
     				cream: '#faf9f7',
     				stone: '#f7f6f4',
@@ -90,25 +87,16 @@ export default {
     				secondary: '#4a5568',
     				muted: '#718096'
     			},
-    			food: {
-    				green: '#2d5a27',
-    				orange: '#c05621',
-    				'light-green': '#f0f7f0',
-    				'light-orange': '#fff7ed'
-    			},
-    			jewelry: {
-    				gold: '#b8860b',
-    				black: '#1a1a1a',
-    				purple: '#553c9a',
-    				'light-gold': '#fefcf3',
-    				'light-purple': '#f7f5ff'
-    			},
-    			house: {
-    				black: '#1a1a1a',
-    				silver: '#a0aec0',
-    				earth: '#8b7355',
-    				'light-silver': '#f7fafc',
-    				'light-earth': '#f6f3f0'
+    			// Category accent colors using semantic tokens
+    			category: {
+    				food: 'hsl(var(--category-food))',
+    				'food-foreground': 'hsl(var(--category-food-foreground))',
+    				jewelry: 'hsl(var(--category-jewelry))',
+    				'jewelry-foreground': 'hsl(var(--category-jewelry-foreground))',
+    				house: 'hsl(var(--category-house))',
+    				'house-foreground': 'hsl(var(--category-house-foreground))',
+    				promotion: 'hsl(var(--category-promotion))',
+    				'promotion-foreground': 'hsl(var(--category-promotion-foreground))'
     			},
     			chart: {
     				'1': 'hsl(var(--chart-1))',

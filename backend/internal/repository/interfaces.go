@@ -77,3 +77,31 @@ type RequirementRepository interface {
 	Update(ctx context.Context, id uuid.UUID, updates map[string]any) error
 	Delete(ctx context.Context, id uuid.UUID) error
 }
+
+type ShopRepository interface {
+	Create(ctx context.Context, shop *domain.Shop) error
+	GetByID(ctx context.Context, id uuid.UUID) (*domain.Shop, error)
+	GetAll(ctx context.Context, filter domain.ShopFilter) ([]*domain.Shop, int, error)
+	GetBySeller(ctx context.Context, sellerID uuid.UUID, page, limit int) ([]*domain.Shop, int, error)
+	Update(ctx context.Context, id uuid.UUID, updates map[string]any) error
+	Delete(ctx context.Context, id uuid.UUID) error
+}
+
+type QuotationItemRepository interface {
+	Create(ctx context.Context, item *domain.QuotationItem) error
+	CreateBatch(ctx context.Context, items []*domain.QuotationItem) error
+	GetByID(ctx context.Context, id uuid.UUID) (*domain.QuotationItem, error)
+	GetByQuotation(ctx context.Context, quotationID uuid.UUID) ([]*domain.QuotationItem, error)
+	Update(ctx context.Context, id uuid.UUID, updates map[string]any) error
+	Delete(ctx context.Context, id uuid.UUID) error
+	DeleteByQuotation(ctx context.Context, quotationID uuid.UUID) error
+}
+
+type CartRepository interface {
+	AddToCart(ctx context.Context, userID, productID uuid.UUID, quantity int) error
+	GetUserCart(ctx context.Context, userID uuid.UUID) ([]*domain.CartItem, error)
+	UpdateCartItem(ctx context.Context, cartItemID, userID uuid.UUID, quantity int) error
+	RemoveFromCart(ctx context.Context, cartItemID, userID uuid.UUID) error
+	ClearCart(ctx context.Context, userID uuid.UUID) error
+	GetCartItem(ctx context.Context, cartItemID, userID uuid.UUID) (*domain.Cart, error)
+}

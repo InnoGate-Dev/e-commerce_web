@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RegisterUser } from "@/lib/auth/register";
+import { useAuth } from "@/contexts/AuthContext";
 
 const Register = () => {
   const [showPassword, setShowPassword] = useState(false);
@@ -81,6 +82,7 @@ const Register = () => {
   };
 
   const navigate = useNavigate();
+  const { login } = useAuth();
 
   const validateForm = (): boolean => {
     const { fullname, email, phone, password, confirmPassword, agreeToTerms } =
@@ -154,17 +156,22 @@ const Register = () => {
       console.log(result);
       if (result.success) {
         console.log("Registration successful:", result);
-        navigate("/login");
-        alert(
-          "Registration successful! Please check your email for verification.",
-        );
+        
+        // Automatically log in the user after successful registration
+        try {
+          await login(formData.email.trim(), formData.password);
+          // Navigate to dashboard on successful auto-login
+          navigate("/login", { replace: true });
+        } catch (loginError) {
+          // If auto-login fails, redirect to login page
+          console.error("Auto-login failed:", loginError);
+          alert(
+            "Registration successful! Please log in with your credentials.",
+          );
+          navigate("/login");
+        }
       } else {
-        const errorMessage =
-          result.error &&
-          typeof result.error === "object" &&
-          result.error.message
-            ? result.error.message
-            : result.error || "Registration failed. Please try again.";
+        const errorMessage = result.error || "Registration failed. Please try again.";
         setError(errorMessage);
       }
     } catch (error) {
@@ -182,13 +189,6 @@ const Register = () => {
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 flex items-center justify-center p-4">
       <div className="w-full max-w-2xl">
-        <div className="text-center mb-8 animate-slide-up">
-          <Link to="/" className="inline-block">
-            <div className="bg-gradient-to-r from-blue-600 to-purple-600 text-white px-6 py-3 rounded-xl font-bold text-2xl shadow-lg">
-              FoodieHub
-            </div>
-          </Link>
-        </div>
         <div className="bg-white rounded-2xl shadow-xl p-8 animate-fade-scale">
           <h1 className="text-3xl font-bold text-gray-900 text-center mb-2">
             Create Account
@@ -200,85 +200,6 @@ const Register = () => {
             </div>
           )}
           <form onSubmit={HandleSubmitUserRegistration}>
-            <div className="mb-6">
-              <Label className="text-sm font-medium text-gray-700 mb-3 block">
-                Profile Picture
-              </Label>
-              <div className="flex items-center space-x-6">
-                <div className="relative">
-                  <img
-                    src={profileImage || defaultAvatar}
-                    alt="Profile"
-                    className="w-20 h-20 rounded-full object-cover border-4 border-gray-200 shadow-md"
-                  />
-                  {profileImage && (
-                    <button
-                      type="button"
-                      onClick={removeImage}
-                      className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-xs hover:bg-red-600 transition-colors"
-                    >
-                      ×
-                    </button>
-                  )}
-                </div>
-                <div className="flex-1">
-                  <input
-                    type="file"
-                    id="profileImage"
-                    accept="image/*"
-                    onChange={handleImageUpload}
-                    className="hidden"
-                  />
-                  <label
-                    htmlFor="profileImage"
-                    className="inline-flex items-center px-4 py-2 bg-gray-100 hover:bg-gray-200 border border-gray-300 rounded-lg cursor-pointer transition-colors"
-                  >
-                    <Upload className="w-4 h-4 mr-2 text-gray-600" />
-                    <span className="text-sm text-gray-700">Upload Photo</span>
-                  </label>
-                  <p className="text-xs text-gray-500 mt-2">
-                    PNG, JPG up to 5MB. Optional.
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="mb-6">
-              <Label className="text-sm font-medium text-gray-700 mb-3 block">
-                Register as
-              </Label>
-              <div className="grid grid-cols-2 gap-4">
-                <button
-                  type="button"
-                  onClick={() => setUserType("customer")}
-                  className={`p-4 rounded-lg border-2 transition-all duration-300 ${
-                    userType === "customer"
-                      ? "border-blue-500 bg-blue-50 text-blue-700"
-                      : "border-gray-200 hover:border-gray-300"
-                  }`}
-                >
-                  <User className="w-6 h-6 mx-auto mb-2" />
-                  <div className="font-medium">Customer</div>
-                  <div className="text-xs text-gray-500">
-                    Order food & groceries
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setUserType("seller")}
-                  className={`p-4 rounded-lg border-2 transition-all duration-300 ${
-                    userType === "seller"
-                      ? "border-green-500 bg-green-50 text-green-700"
-                      : "border-gray-200 hover:border-gray-300"
-                  }`}
-                >
-                  <Shield className="w-6 h-6 mx-auto mb-2" />
-                  <div className="font-medium">Seller</div>
-                  <div className="text-xs text-gray-500">
-                    Sell your products
-                  </div>
-                </button>
-              </div>
-            </div>
             <div className="space-y-6">
               <div>
                 <Label htmlFor="fullname">Full Name *</Label>
@@ -326,7 +247,7 @@ const Register = () => {
               </div>
               {userType === "customer" && (
                 <div>
-                  <Label htmlFor="address">Delivery Address *</Label>
+                  <Label htmlFor="address">Address *</Label>
                   <div className="relative mt-2">
                     <MapPin className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
                     <Input

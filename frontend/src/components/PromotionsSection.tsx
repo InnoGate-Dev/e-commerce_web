@@ -73,7 +73,7 @@ const FactorySourceSection = () => {
                     )}
                   </div>
                   {card.hasIcon && (
-                    <div className="bg-orange-500 rounded-full p-2 flex-shrink-0">
+                    <div className="bg-category-promotion rounded-full p-2 flex-shrink-0">
                       <Play className="w-5 h-5 text-white fill-white ml-0.5" />
                     </div>
                   )}

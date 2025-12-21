@@ -2,7 +2,7 @@ import axios, { AxiosError } from "axios";
 
 // Get backend URL from environment variables or use a default
 const backendServer: string =
-  import.meta.env.VITE_BACKEND_URL || "http://localhost:18080";
+  import.meta.env.VITE_BACKEND_URL || "http://localhost:18081";
 
 interface ErrorResponse {
   message: string;
@@ -186,11 +186,11 @@ export const authService = {
     }
   },
 
-  // Session storage functions with expiration
+  // Session storage functions with expiration (using localStorage for 7-day persistence)
   storeUserSession: (userData: UserData, token: string): void => {
     if (typeof window !== "undefined") {
       const expiration = new Date();
-      expiration.setMonth(expiration.getMonth() + 1); // One month expiration
+      expiration.setDate(expiration.getDate() + 7); // 7 days expiration
 
       const sessionData: SessionData = {
         user: userData,
@@ -198,7 +198,7 @@ export const authService = {
         expiration: expiration.toISOString(),
       };
 
-      sessionStorage.setItem("userSession", JSON.stringify(sessionData));
+      localStorage.setItem("userSession", JSON.stringify(sessionData));
       // Also store token in localStorage for auth service to use
       localStorage.setItem("authToken", token);
     }
@@ -206,7 +206,7 @@ export const authService = {
 
   getUserSession: (): { user: UserData; token: string } | null => {
     if (typeof window !== "undefined") {
-      const sessionData = sessionStorage.getItem("userSession");
+      const sessionData = localStorage.getItem("userSession");
 
       if (sessionData) {
         const parsedData = JSON.parse(sessionData) as SessionData;
@@ -217,7 +217,7 @@ export const authService = {
 
         if (now > expiration) {
           // Session expired, clear it and return null
-          sessionStorage.removeItem("userSession");
+          localStorage.removeItem("userSession");
           localStorage.removeItem("authToken");
           return null;
         }
@@ -233,14 +233,14 @@ export const authService = {
 
   clearUserSession: (): void => {
     if (typeof window !== "undefined") {
-      sessionStorage.removeItem("userSession");
+      localStorage.removeItem("userSession");
       localStorage.removeItem("authToken");
     }
   },
 
   isAuthenticated: (): boolean => {
     if (typeof window !== "undefined") {
-      const session = sessionStorage.getItem("userSession");
+      const session = localStorage.getItem("userSession");
       if (!session) return false;
 
       const parsedData = JSON.parse(session) as SessionData;
@@ -254,7 +254,7 @@ export const authService = {
 
   getUserRole: (): string | null => {
     if (typeof window !== "undefined") {
-      const session = sessionStorage.getItem("userSession");
+      const session = localStorage.getItem("userSession");
       if (!session) return null;
 
       const parsedData = JSON.parse(session) as SessionData;
