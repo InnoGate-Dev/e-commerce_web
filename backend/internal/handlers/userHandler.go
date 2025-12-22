@@ -268,6 +268,18 @@ func (h *UserHandlers) CreateUser(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+//enable seller mode
+func (h *UserHandlers) EnableSellerMode(w http.ResponseWriter, r *http.Request) {
+	
+}
+
+//disable seller mode
+func (h *UserHandlers) DisableSellerMode(w http.ResponseWriter, r *http.Request) {
+	
+}
+
+
+
 // GetUser handles getting a user by ID
 func (h *UserHandlers) GetUser(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
@@ -681,20 +693,20 @@ func (h *UserHandlers) UpdateUserProfileImage(w http.ResponseWriter, r *http.Req
 // RegisterProtectedRoutes registers routes that require authentication
 func (h *UserHandlers) RegisterProtectedRoutes(router *mux.Router) {
 	// Auth logout route (requires authentication)
-	router.HandleFunc("/auth/logout/{id}", h.Logout).Methods("POST")
+	router.HandleFunc("/auth/logout/{id}", h.Logout).Methods("POST", "OPTIONS")
 
 	// User CRUD routes
-	router.HandleFunc("/users", h.GetAllUsers).Methods("GET")
-	router.HandleFunc("/users", h.CreateUser).Methods("POST")
-	router.HandleFunc("/users/{id}", h.GetUser).Methods("GET")
-	router.HandleFunc("/users/{id}", h.UpdateUser).Methods("PUT")
-	router.HandleFunc("/users/{id}", h.DeleteUser).Methods("DELETE")
+	router.HandleFunc("/users", h.GetAllUsers).Methods("GET", "OPTIONS")
+	router.HandleFunc("/users", h.CreateUser).Methods("POST", "OPTIONS")
+	router.HandleFunc("/users/{id}", h.GetUser).Methods("GET", "OPTIONS")
+	router.HandleFunc("/users/{id}", h.UpdateUser).Methods("PUT", "OPTIONS")
+	router.HandleFunc("/users/{id}", h.DeleteUser).Methods("DELETE", "OPTIONS")
 
 	// Additional user routes
-	router.HandleFunc("/users/email", h.GetUserByEmail).Methods("GET")
-	router.HandleFunc("/users/stats", h.GetUserStats).Methods("GET")
-	router.HandleFunc("/users/recent", h.GetRecentUsers).Methods("GET")
-	router.HandleFunc("/users/{id}/password", h.UpdateUserPassword).Methods("PUT")
-	router.HandleFunc("/users/{id}/profile-image", h.UpdateUserProfileImage).Methods("PUT")
-	router.HandleFunc("/users/{id}/upload-profile-image", h.UploadAndUpdateProfileImage).Methods("POST")
+	router.HandleFunc("/users/email", h.GetUserByEmail).Methods("GET", "OPTIONS")
+	router.HandleFunc("/users/stats", h.GetUserStats).Methods("GET", "OPTIONS")
+	router.HandleFunc("/users/recent", h.GetRecentUsers).Methods("GET", "OPTIONS")
+	router.HandleFunc("/users/{id}/password", h.UpdateUserPassword).Methods("PUT", "OPTIONS")
+	router.HandleFunc("/users/{id}/profile-image", h.UpdateUserProfileImage).Methods("PUT", "OPTIONS")
+	router.HandleFunc("/users/{id}/upload-profile-image", h.UploadAndUpdateProfileImage).Methods("POST", "OPTIONS")
 }

@@ -56,7 +56,9 @@ export const profileApi = {
       throw new Error(errorData.message || 'Failed to fetch profile');
     }
 
-    return response.json();
+    const result = await response.json();
+    // Handle nested response structure {success: true, data: {...}}
+    return result.data || result;
   },
 
   // Update user profile
@@ -85,7 +87,9 @@ export const profileApi = {
       throw new Error(errorData.message || 'Failed to update profile');
     }
 
-    return response.json();
+    const result = await response.json();
+    // Handle nested response structure {success: true, data: {...}}
+    return result.data || result;
   },
 
   // Change password

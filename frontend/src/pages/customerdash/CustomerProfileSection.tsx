@@ -7,14 +7,7 @@ import { Label } from "@/components/ui/label"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Switch } from "@/components/ui/switch"
 import { toast } from "sonner"
-import { User, Mail, Phone, Upload, Calendar, Store } from "lucide-react"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+import { User, Mail, Phone, Upload, Store, MapPin } from "lucide-react"
 import { useSellerMode } from "@/contexts/SellerModeContext"
 import { SellerModeDialog } from "@/components/SellerModeDialog"
 import { useAuth } from "@/contexts/AuthContext"
@@ -23,7 +16,7 @@ export default function CustomerProfileSection() {
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [formData, setFormData] = useState<UpdateProfileRequest & { dateOfBirth?: string; gender?: string }>({})
+  const [formData, setFormData] = useState<UpdateProfileRequest >({})
   const [showSellerDialog, setShowSellerDialog] = useState(false)
   const [pendingSellerMode, setPendingSellerMode] = useState(false)
   const { isSellerMode, setSellerMode } = useSellerMode()
@@ -35,6 +28,7 @@ export default function CustomerProfileSection() {
 
   const fetchProfile = async () => {
     const userId = getUserId()
+    console.log("User ID:", userId)
     if (!userId) {
       toast.error("User not authenticated")
       setLoading(false)
@@ -49,8 +43,9 @@ export default function CustomerProfileSection() {
         name: data.name,
         email: data.email,
         phone: data.phone || "",
+        address: data.address || "",
       })
-      
+      console.log("Profile data:", data)
       // Sync seller mode from backend
       if (data.is_seller !== undefined) {
         setSellerMode(data.is_seller)
@@ -158,6 +153,7 @@ export default function CustomerProfileSection() {
   }
 
   const getInitials = (name: string) => {
+    if (!name) return ""
     return name
       .split(" ")
       .map((n) => n[0])
@@ -312,35 +308,18 @@ export default function CustomerProfileSection() {
                   />
                 </div>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="gender">Gender</Label>
-                <Select 
-                  value={formData.gender || ""} 
-                  onValueChange={(value) => setFormData({ ...formData, gender: value })}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select gender" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="male">Male</SelectItem>
-                    <SelectItem value="female">Female</SelectItem>
-                    <SelectItem value="other">Other</SelectItem>
-                    <SelectItem value="prefer-not">Prefer not to say</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
               <div className="space-y-2 md:col-span-2">
-                <Label htmlFor="dob">Date of Birth</Label>
+                <Label htmlFor="address">Address</Label>
                 <div className="relative">
-                  <Calendar className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+                  <MapPin className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                   <Input
-                    id="dob"
-                    type="date"
-                    value={formData.dateOfBirth || ""}
+                    id="address"
+                    value={formData.address || ""}
                     onChange={(e) =>
-                      setFormData({ ...formData, dateOfBirth: e.target.value })
+                      setFormData({ ...formData, address: e.target.value })
                     }
                     className="pl-10"
+                    placeholder="Your full address"
                   />
                 </div>
               </div>
