@@ -1,153 +1,141 @@
-import { useEffect, useState } from "react"
-import { useSearchParams } from "react-router-dom"
-import { CustomerSidebar } from "@/components/customer-sidebar"
-import { SiteHeader } from "@/components/site-header"
-import {
-  SidebarInset,
-  SidebarProvider,
-} from "@/components/ui/sidebar"
+import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { CustomerSidebar } from "@/components/customer-sidebar";
+import { SiteHeader } from "@/components/site-header";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 
 // Import customer dashboard sections
-import OverviewSection from "@/pages/customerdash/OverviewSection"
-import CustomerOrdersSection from "@/pages/customerdash/CustomerOrdersSection"
-import CustomerCartSection from "@/pages/customerdash/CustomerCartSection"
-import WishlistSection from "@/pages/customerdash/WishlistSection"
-import CustomerReviewsSection from "@/pages/customerdash/CustomerReviewsSection"
-import AddressBookSection from "@/pages/customerdash/AddressBookSection"
-import PaymentMethodsSection from "@/pages/customerdash/PaymentMethodsSection"
-import VouchersSection from "@/pages/customerdash/VouchersSection"
-import ReturnsSection from "@/pages/customerdash/ReturnsSection"
-import CustomerProfileSection from "@/pages/customerdash/CustomerProfileSection"
-import AccountSecuritySection from "@/pages/customerdash/AccountSecuritySection"
-import CustomerHelpSection from "@/pages/customerdash/CustomerHelpSection"
-import ShopList from "@/components/ShopList"
-import QuotationsSection from "@/pages/userdash/QuotationsSection"
-import RequirementsSection from "@/pages/userdash/RequirementsSection"
-import NotificationsSection from "@/pages/userdash/NotificationsSection"
-import SellerOverview from "@/pages/userdash/Seller-overview"
-import ProductsManagement from "@/pages/userdash/seller/ProductsManagement"
-import ShopOrdersSection from "@/pages/userdash/seller/ShopOrdersSection"
-import AnalyticsSection from "@/pages/userdash/seller/AnalyticsSection"
-import InventorySection from "@/pages/userdash/seller/InventorySection"
+import OverviewSection from "@/pages/customerdash/OverviewSection";
+import CustomerOrdersSection from "@/pages/customerdash/CustomerOrdersSection";
+import CustomerCartSection from "@/pages/customerdash/CustomerCartSection";
+import CustomerReviewsSection from "@/pages/customerdash/CustomerReviewsSection";
+import AddressBookSection from "@/pages/customerdash/AddressBookSection";
+import PaymentMethodsSection from "@/pages/customerdash/PaymentMethodsSection";
+import VouchersSection from "@/pages/customerdash/VouchersSection";
+import ReturnsSection from "@/pages/customerdash/ReturnsSection";
+import CustomerProfileSection from "@/pages/customerdash/CustomerProfileSection";
+import AccountSecuritySection from "@/pages/customerdash/AccountSecuritySection";
+import CustomerHelpSection from "@/pages/customerdash/CustomerHelpSection";
+import ShopList from "@/components/ShopList";
+import QuotationsSection from "@/pages/userdash/QuotationsSection";
+import RequirementsSection from "@/pages/userdash/RequirementsSection";
+import NotificationsSection from "@/pages/userdash/NotificationsSection";
+import SellerOverview from "@/pages/userdash/Seller-overview";
+import ProductsManagement from "@/pages/userdash/seller/ProductsManagement";
+import ShopOrdersSection from "@/pages/userdash/seller/ShopOrdersSection";
+import AnalyticsSection from "@/pages/userdash/seller/AnalyticsSection";
+import InventorySection from "@/pages/userdash/seller/InventorySection";
 
-import Header from "@/components/Header"
+import Header from "@/components/Header";
 
 export default function CustomerDashboard() {
-  const [searchParams] = useSearchParams()
-  const [activeSection, setActiveSection] = useState("overview")
+  const [searchParams] = useSearchParams();
+  const [activeSection, setActiveSection] = useState("overview");
 
   useEffect(() => {
-    const section = searchParams.get("section")
+    const section = searchParams.get("section");
     if (section) {
-      setActiveSection(section)
+      setActiveSection(section);
     }
-  }, [searchParams])
+  }, [searchParams]);
 
   const getSectionTitle = () => {
     switch (activeSection) {
       case "overview":
-        return "Dashboard Overview"
+        return "Dashboard Overview";
       case "shops":
-        return "My Shops"
+        return "My Shops";
       case "quotations":
-        return "Quotation Requests"
+        return "Quotation Requests";
       case "orders":
-        return "My Orders"
+        return "My Orders";
       case "requirements":
-        return "Requirements"
+        return "Requirements";
       case "cart":
-        return "Shopping Cart"
-      case "wishlist":
-        return "My Wishlist"
+        return "Shopping Cart";
       case "reviews":
-        return "My Reviews"
+        return "My Reviews";
       case "addresses":
-        return "Address Book"
+        return "Address Book";
       case "payments":
-        return "Payment Methods"
-      case "vouchers":
-        return "My Vouchers"
+        return "Payment Methods";
       case "returns":
-        return "Returns & Refunds"
+        return "Returns & Refunds";
       case "notifications":
-        return "Notifications"
+        return "Notifications";
       case "profile":
-        return "My Profile"
+        return "My Profile";
       case "security":
-        return "Account Security"
+        return "Account Security";
       case "help":
-        return "Help & Support"
+        return "Help & Support";
       case "seller-overview":
-        return "Seller Overview"
+        return "Seller Overview";
       case "seller-products":
-        return "Products Management"
+        return "Products Management";
       case "seller-orders":
-        return "Shop Orders"
+        return "Shop Orders";
       case "seller-analytics":
-        return "Analytics"
+        return "Analytics";
       case "seller-inventory":
-        return "Inventory Management"
+        return "Inventory Management";
       default:
-        return "Customer Dashboard"
+        return "Customer Dashboard";
     }
-  }
+  };
 
   const renderSection = () => {
     switch (activeSection) {
       case "overview":
-        return <OverviewSection />
+        return <OverviewSection />;
       case "shops":
-        return <ShopList />
+        return <ShopList />;
       case "quotations":
-        return <QuotationsSection />
+        return <QuotationsSection />;
       case "orders":
-        return <CustomerOrdersSection />
+        return <CustomerOrdersSection />;
       case "requirements":
-        return <RequirementsSection />
+        return <RequirementsSection />;
       case "cart":
-        return <CustomerCartSection />
-      case "wishlist":
-        return <WishlistSection />
+        return <CustomerCartSection />;
       case "reviews":
-        return <CustomerReviewsSection />
+        return <CustomerReviewsSection />;
       case "addresses":
-        return <AddressBookSection />
+        return <AddressBookSection />;
       case "payments":
-        return <PaymentMethodsSection />
-      case "vouchers":
-        return <VouchersSection />
+        return <PaymentMethodsSection />;
       case "returns":
-        return <ReturnsSection />
+        return <ReturnsSection />;
       case "notifications":
-        return <NotificationsSection />
+        return <NotificationsSection />;
       case "profile":
-        return <CustomerProfileSection />
+        return <CustomerProfileSection />;
       case "security":
-        return <AccountSecuritySection />
+        return <AccountSecuritySection />;
       case "help":
-        return <CustomerHelpSection />
+        return <CustomerHelpSection />;
       case "seller-overview":
-        return <SellerOverview />
+        return <SellerOverview />;
       case "seller-products":
-        return <ProductsManagement />
+        return <ProductsManagement />;
       case "seller-orders":
-        return <ShopOrdersSection />
+        return <ShopOrdersSection />;
       case "seller-analytics":
-        return <AnalyticsSection />
+        return <AnalyticsSection />;
       case "seller-inventory":
-        return <InventorySection />
+        return <InventorySection />;
       default:
-        return <OverviewSection />
+        return <OverviewSection />;
     }
-  }
+  };
 
   return (
     <div className="flex flex-col h-screen">
       {/* Fixed Header at Top */}
       <div className="flex-shrink-0 w-full sticky top-0 z-50">
-        <Header/>
+        <Header />
       </div>
-      
+
       {/* Sidebar and Main Content Below Header */}
       <SidebarProvider
         style={
@@ -161,12 +149,10 @@ export default function CustomerDashboard() {
         <SidebarInset className="flex-1 flex flex-col overflow-hidden">
           <SiteHeader title={getSectionTitle()} />
           <div className="flex-1 bg-background overflow-auto">
-            <div className="@container/main p-4 md:p-6">
-              {renderSection()}
-            </div>
+            <div className="@container/main p-4 md:p-6">{renderSection()}</div>
           </div>
         </SidebarInset>
       </SidebarProvider>
     </div>
-  )
+  );
 }

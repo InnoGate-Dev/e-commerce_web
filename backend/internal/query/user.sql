@@ -50,13 +50,6 @@ SET name = COALESCE(NULLIF($2, ''), name),
     updated_at = NOW()
 WHERE id = $1;
 
-
---name: EnableSellerMode :exec
-UPDATE users SET is_seller = true WHERE id = $1;
-
--- name: DisableSellerMode :exec
-UPDATE users SET is_seller = false WHERE id = $1;
-
 -- name: DeleteUserByID :exec
 DELETE FROM users WHERE id = $1;
 
