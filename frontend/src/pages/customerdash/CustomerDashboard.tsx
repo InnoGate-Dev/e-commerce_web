@@ -26,10 +26,15 @@ import AnalyticsSection from "@/pages/userdash/seller/AnalyticsSection";
 import InventorySection from "@/pages/userdash/seller/InventorySection";
 
 import Header from "@/components/Header";
+import { useAuth } from "@/contexts/AuthContext";
+import { useSellerMode } from "@/contexts/SellerModeContext";
+import { profileApi } from "@/lib/profileApi";
 
 export default function CustomerDashboard() {
   const [searchParams] = useSearchParams();
   const [activeSection, setActiveSection] = useState("overview");
+  const { getUserId } = useAuth();
+  const { setSellerMode } = useSellerMode();
 
   useEffect(() => {
     const section = searchParams.get("section");
@@ -37,6 +42,27 @@ export default function CustomerDashboard() {
       setActiveSection(section);
     }
   }, [searchParams]);
+
+  // Sync seller mode from backend on mount
+  useEffect(() => {
+    const syncSellerMode = async () => {
+      const userId = getUserId();
+      if (!userId) return;
+
+      try {
+        const profile = await profileApi.getUserProfile(userId);
+        // Sync seller mode from backend if available
+        if (profile.is_seller !== undefined) {
+          setSellerMode(profile.is_seller);
+        }
+      } catch (error) {
+        console.error("Failed to sync seller mode:", error);
+        // Don't show error to user, just log it
+      }
+    };
+
+    syncSellerMode();
+  }, [getUserId, setSellerMode]);
 
   const getSectionTitle = () => {
     switch (activeSection) {

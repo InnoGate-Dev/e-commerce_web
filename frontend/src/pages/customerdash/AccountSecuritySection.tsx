@@ -133,7 +133,7 @@ export default function AccountSecuritySection() {
         </CardContent>
       </Card>
 
-      {/* Two-Factor Authentication */}
+      {/* Two-Factor Authentication
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -152,10 +152,10 @@ export default function AccountSecuritySection() {
             <Switch checked={twoFactorEnabled} onCheckedChange={handle2FAToggle} />
           </div>
         </CardContent>
-      </Card>
+      </Card> */}
 
       {/* Email Notifications */}
-      <Card>
+      {/* <Card>
         <CardHeader>
           <CardTitle>Privacy & Notifications</CardTitle>
         </CardHeader>
@@ -183,7 +183,7 @@ export default function AccountSecuritySection() {
             <Switch />
           </div>
         </CardContent>
-      </Card>
+      </Card> */}
 
       {/* Login Activity */}
       <Card className="bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-950 dark:to-purple-950 border-blue-200">
@@ -195,7 +195,7 @@ export default function AccountSecuritySection() {
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
           <p>• Use a strong, unique password for your account</p>
-          <p>• Enable two-factor authentication for added security</p>
+          {/* <p>• Enable two-factor authentication for added security</p> */}
           <p>• Never share your password with anyone</p>
           <p>• Regularly review your login activity</p>
           <p>• Log out when using shared or public devices</p>
