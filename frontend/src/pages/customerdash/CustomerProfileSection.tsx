@@ -6,8 +6,18 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Switch } from "@/components/ui/switch"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { toast } from "sonner"
-import { User, Mail, Phone, Upload, Store, MapPin } from "lucide-react"
+import { User, Mail, Phone, Upload, Store, MapPin, Pencil, Trash2 } from "lucide-react"
 import { useSellerMode } from "@/contexts/SellerModeContext"
 import { SellerModeDialog } from "@/components/SellerModeDialog"
 import { useAuth } from "@/contexts/AuthContext"
@@ -19,6 +29,7 @@ export default function CustomerProfileSection() {
   const [formData, setFormData] = useState<UpdateProfileRequest >({})
   const [showSellerDialog, setShowSellerDialog] = useState(false)
   const [pendingSellerMode, setPendingSellerMode] = useState(false)
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const { isSellerMode, setSellerMode } = useSellerMode()
   const { getUserId, updateUserData } = useAuth()
 
@@ -122,6 +133,7 @@ export default function CustomerProfileSection() {
     }
   }
 
+
   const handleSellerModeToggle = (checked: boolean) => {
     setPendingSellerMode(checked)
     setShowSellerDialog(true)
@@ -193,7 +205,7 @@ export default function CustomerProfileSection() {
           Manage your personal information
         </p>
       </div>
-
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
       {/* Profile Picture */}
       <Card>
         <CardHeader>
@@ -202,7 +214,7 @@ export default function CustomerProfileSection() {
         <CardContent className="flex items-center space-x-6">
           <Avatar className="h-24 w-24">
             <AvatarImage 
-              src={profile.profile_image}
+              src={profile.profile_image}       
               alt={profile.name}
               onLoad={() => console.log("✅ Profile image loaded successfully:", profile.profile_image)}
               onError={(e) => {
@@ -215,27 +227,57 @@ export default function CustomerProfileSection() {
             </AvatarFallback>
           </Avatar>
           <div className="flex-1">
-            <Label htmlFor="profile-image" className="cursor-pointer">
-              <div className="flex items-center space-x-2">
-                <Button type="button" variant="outline" size="sm" asChild>
-                  <span>
-                    <Upload className="mr-2 h-4 w-4" />
-                    Upload Image
-                  </span>
-                </Button>
+            {profile.profile_image ? (
+              // Show Edit and Delete buttons when image exists
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <Label htmlFor="profile-image-edit" className="cursor-pointer flex-1">
+                    <Button type="button" variant="outline" size="sm" className="w-full" asChild>
+                      <span>
+                        <Pencil className="mr-2 h-5 w-5" />
+                        Change Image
+                      </span>
+                    </Button>
+                  </Label>
+                </div>
+                <Input
+                  id="profile-image-edit"
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleImageUpload}
+                  disabled={saving}
+                />
+                <p className="text-xs text-muted-foreground">
+                  JPG, PNG or GIF (max. 5MB)
+                </p>
               </div>
-            </Label>
-            <Input
-              id="profile-image"
-              type="file"
-              accept="image/*"
-              className="hidden"
-              onChange={handleImageUpload}
-              disabled={saving}
-            />
-            <p className="text-xs text-muted-foreground mt-2">
-              JPG, PNG or GIF (max. 5MB)
-            </p>
+            ) : (
+              // Show Upload button when no image exists
+              <div>
+                <Label htmlFor="profile-image" className="cursor-pointer">
+                  <div className="flex items-center space-x-2">
+                    <Button type="button" variant="outline" size="sm" asChild>
+                      <span>
+                        <Upload className="mr-2 h-5 w-5" />
+                        Upload Image
+                      </span>
+                    </Button>
+                  </div>
+                </Label>
+                <Input
+                  id="profile-image"
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={handleImageUpload}
+                  disabled={saving}
+                />
+                <p className="text-xs text-muted-foreground mt-2">
+                  JPG, PNG or GIF (max. 5MB)
+                </p>
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -271,7 +313,7 @@ export default function CustomerProfileSection() {
           </div>
         </CardContent>
       </Card>
-
+       </div>
       {/* Profile Information */}
       <Card>
         <CardHeader>
@@ -358,6 +400,8 @@ export default function CustomerProfileSection() {
         onConfirm={handleSellerModeConfirm}
         isEnabling={pendingSellerMode}
       />
+
+  
     </div>
   )
 }
