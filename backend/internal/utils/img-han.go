@@ -2,9 +2,16 @@ package utils
 
 import (
 	"context"
+	"crypto"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"encoding/json"
+	"encoding/pem"
 	"fmt"
 	"io"
 	"mime/multipart"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -20,12 +27,12 @@ const (
 
 type ImageUploadResult struct {
 	Success  bool   `json:"success"`
-	ImageURL string `json:"imageUrl, omitempty"`
+	ImageURL string `json:"imageUrl,omitempty"`
 	Error    string `json:"error,omitempty"`
 }
 
 // UploadImageToGCS uploads an image file to Google Cloud Storage
-func UploadImageToGCS(file multipart.File, header *multipart.FileHeader, folder string) (*ImageUploadResult, error) {
+func UploadImageToGCS(file multipart.File, header *multipart.FileHeader, folder string, credentialsPath string, bucketName string) (*ImageUploadResult, error) {
 	// Validate file size
 	if header.Size > MaxFileSize {
 		return &ImageUploadResult{
@@ -49,43 +56,56 @@ func UploadImageToGCS(file multipart.File, header *multipart.FileHeader, folder 
 
 	ctx := context.Background()
 
+	fmt.Printf("[GCS Upload] Attempting to create storage client with credentials: %s\n", credentialsPath)
 	// Initialize Google Cloud Storage client
-	client, err := storage.NewClient(ctx, option.WithCredentialsFile("../../ecommerce-472208-5814345f3774.json"))
+	client, err := storage.NewClient(ctx, option.WithCredentialsFile(credentialsPath))
 	if err != nil {
+		fmt.Printf("[GCS Upload ERROR] Failed to create storage client: %v\n", err)
 		return &ImageUploadResult{
 			Success: false,
 			Error:   "Failed to initialize storage client",
 		}, fmt.Errorf("storage.NewClient: %v", err)
 	}
+	fmt.Printf("[GCS Upload] Storage client created successfully\n")
 	defer client.Close()
 
+	fmt.Printf("[GCS Upload] Using bucket: %s, object: %s\n", bucketName, objectName)
 	// Create object writer
-	bucket := client.Bucket(DefaultBucketName)
+	bucket := client.Bucket(bucketName)
 	obj := bucket.Object(objectName)
 	wc := obj.NewWriter(ctx)
 
-	// Set content type and make the file publicly readable
+	fmt.Printf("[GCS Upload] Setting content type: %s\n", contentType)
+
+	// Set content type
+	// Note: ACLs are not set here because the bucket uses uniform bucket-level access.
+	// Public access is configured via IAM policies on the bucket.
 	wc.ContentType = contentType
-	wc.ACL = []storage.ACLRule{{Entity: storage.AllUsers, Role: storage.RoleReader}}
 
 	// Copy file data to GCS
+	fmt.Printf("[GCS Upload] Copying file data to GCS...\n")
 	if _, err := io.Copy(wc, file); err != nil {
+		fmt.Printf("[GCS Upload ERROR] Failed to copy file data: %v\n", err)
 		return &ImageUploadResult{
 			Success: false,
 			Error:   "Failed to upload file",
 		}, fmt.Errorf("io.Copy: %v", err)
 	}
+	fmt.Printf("[GCS Upload] File data copied successfully\n")
 
 	// Close the writer
+	fmt.Printf("[GCS Upload] Closing writer...\n")
 	if err := wc.Close(); err != nil {
+		fmt.Printf("[GCS Upload ERROR] Failed to close writer: %v\n", err)
 		return &ImageUploadResult{
 			Success: false,
 			Error:   "Failed to finalize upload",
 		}, fmt.Errorf("Writer.Close: %v", err)
 	}
+	fmt.Printf("[GCS Upload] Upload completed successfully!\n")
 
 	// Generate public URL
-	imageURL := fmt.Sprintf("https://storage.googleapis.com/%s/%s", DefaultBucketName, objectName)
+	imageURL := fmt.Sprintf("https://storage.googleapis.com/%s/%s", bucketName, objectName)
 
 	return &ImageUploadResult{
 		Success:  true,
@@ -125,8 +145,72 @@ func generateUniqueFilename(originalFilename string) string {
 	return fmt.Sprintf("%s_%d%s", name, timestamp, ext)
 }
 
+// GenerateSignedURL generates a signed URL for a GCS object with temporary access
+func GenerateSignedURL(objectName string, credentialsPath string, bucketName string, expirationMinutes int) (string, error) {
+	if expirationMinutes <= 0 {
+		expirationMinutes = 60 // Default to 1 hour
+	}
+
+	// Set expiration time
+	expires := time.Now().Add(time.Duration(expirationMinutes) * time.Minute)
+
+	// Read the service account credentials file to extract email and signing function
+	jsonKey, err := os.ReadFile(credentialsPath)
+	if err != nil {
+		return "", fmt.Errorf("failed to read credentials file: %v", err)
+	}
+
+	// Parse the JSON to extract service account email
+	var credentials struct {
+		ClientEmail string `json:"client_email"`
+		PrivateKey  string `json:"private_key"`
+	}
+	if err := json.Unmarshal(jsonKey, &credentials); err != nil {
+		return "", fmt.Errorf("failed to parse credentials: %v", err)
+	}
+
+	// Parse the private key for signing
+	block, _ := pem.Decode([]byte(credentials.PrivateKey))
+	if block == nil {
+		return "", fmt.Errorf("failed to parse PEM block from private key")
+	}
+
+	privateKey, err := x509.ParsePKCS8PrivateKey(block.Bytes)
+	if err != nil {
+		return "", fmt.Errorf("failed to parse private key: %v", err)
+	}
+
+	rsaKey, ok := privateKey.(*rsa.PrivateKey)
+	if !ok {
+		return "", fmt.Errorf("private key is not RSA")
+	}
+
+	// Create signing function
+	signBytes := func(b []byte) ([]byte, error) {
+		hash := crypto.SHA256.New()
+		hash.Write(b)
+		return rsa.SignPKCS1v15(rand.Reader, rsaKey, crypto.SHA256, hash.Sum(nil))
+	}
+
+	// Generate signed URL
+	url, err := storage.SignedURL(bucketName, objectName, &storage.SignedURLOptions{
+		GoogleAccessID: credentials.ClientEmail,
+		SignBytes:      signBytes,
+		Method:         "GET",
+		Expires:        expires,
+		Scheme:         storage.SigningSchemeV4,
+	})
+
+	if err != nil {
+		return "", fmt.Errorf("failed to generate signed URL: %v", err)
+	}
+
+	fmt.Printf("[GCS] Generated signed URL for %s, expires at %s\n", objectName, expires.Format(time.RFC3339))
+	return url, nil
+}
+
 // DeleteImageFromGCS deletes an image from Google Cloud Storage
-func DeleteImageFromGCS(imageURL string) error {
+func DeleteImageFromGCS(imageURL string, credentialsPath string, bucketName string) error {
 	// Extract object name from URL
 	// Example: https://storage.googleapis.com/bucket-name/folder/filename.jpg
 	parts := strings.Split(imageURL, "/")
@@ -137,13 +221,13 @@ func DeleteImageFromGCS(imageURL string) error {
 	objectName := strings.Join(parts[4:], "/")
 
 	ctx := context.Background()
-	client, err := storage.NewClient(ctx, option.WithCredentialsFile("../../ecommerce-472208-5814345f3774.json"))
+	client, err := storage.NewClient(ctx, option.WithCredentialsFile(credentialsPath))
 	if err != nil {
 		return fmt.Errorf("storage.NewClient: %v", err)
 	}
 	defer client.Close()
 
-	obj := client.Bucket(DefaultBucketName).Object(objectName)
+	obj := client.Bucket(bucketName).Object(objectName)
 	if err := obj.Delete(ctx); err != nil {
 		return fmt.Errorf("failed to delete object: %v", err)
 	}

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"net/http"
 	"os"
 
@@ -48,6 +49,9 @@ func (h *UploadHandler) UploadProfileImage(w http.ResponseWriter, r *http.Reques
 
 	// Use file service to save the profile image
 	fileInfo, err := h.fileService.SaveProfileImage(file, header)
+	fmt.Print("profile image uploading info : ")
+	fmt.Print(fileInfo)
+	fmt.Print(err)
 	if err != nil {
 		sendErrorResponse(w, http.StatusBadRequest, err, "Failed to save profile image")
 		return
@@ -62,31 +66,6 @@ func (h *UploadHandler) UploadProfileImage(w http.ResponseWriter, r *http.Reques
 	}
 
 	sendJSONResponse(w, http.StatusCreated, response)
-}
-
-// ServeUploadedFile serves uploaded files
-func (h *UploadHandler) ServeUploadedFile(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	category := vars["category"]
-	filename := vars["filename"]
-
-	// Get file information using file service
-	fileInfo, err := h.fileService.GetFileInfo(category, filename)
-	if err != nil {
-		if os.IsNotExist(err) {
-			sendErrorResponse(w, http.StatusNotFound, err, "File not found")
-		} else {
-			sendErrorResponse(w, http.StatusBadRequest, err, "Invalid file request")
-		}
-		return
-	}
-
-	// Set appropriate headers
-	w.Header().Set("Content-Type", fileInfo.ContentType)
-	w.Header().Set("Cache-Control", "public, max-age=86400") // Cache for 1 day
-
-	// Serve file
-	http.ServeFile(w, r, fileInfo.Path)
 }
 
 // DeleteUploadedFile deletes an uploaded file
@@ -123,8 +102,8 @@ func (h *UploadHandler) RegisterUploadRoutes(router *mux.Router) {
 	// Upload routes
 	router.HandleFunc("/upload/profile-image", h.UploadProfileImage).Methods("POST", "OPTIONS")
 
-	// Serve uploaded files
-	router.HandleFunc("/uploads/{category}/{filename}", h.ServeUploadedFile).Methods("GET")
+	// GCS serves files directly - no need for local file serving route
+	// router.HandleFunc("/uploads/{category}/{filename}", h.ServeUploadedFile).Methods("GET")
 
 	// Delete uploaded files (protected route)
 	router.HandleFunc("/uploads/{category}/{filename}", h.DeleteUploadedFile).Methods("DELETE")

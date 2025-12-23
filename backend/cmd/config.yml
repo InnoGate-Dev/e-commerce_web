@@ -22,3 +22,7 @@ redis_db: 0
 jwt_secret: "verysecretkey"
 jwt_expiration_time: 1440 # 24 hours in minutes
 jwt_refresh_time: 10080 # 7 days in minutes
+
+gcs_project_id: "ecommerce-472208"
+gcs_bucket_name: "ecom-images-sri"
+gcs_credentials_path: "./ecommerce-472208-451d7f74a6b9.json"

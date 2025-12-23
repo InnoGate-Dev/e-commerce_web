@@ -1,6 +1,9 @@
 package service
 
-import "ecommce-backend/internal/repository"
+import (
+	"ecommce-backend/internal/config"
+	"ecommce-backend/internal/repository"
+)
 
 // ServiceContainer holds all services for dependency injection
 type ServiceContainer struct {
@@ -37,7 +40,7 @@ func NewServiceContainer(
 		OrderService:       NewOrderService(orderRepo, productRepo, userRepo),
 		ReviewService:      NewReviewService(reviewRepo, productRepo, userRepo),
 		RequirementService: NewRequirementService(requirementRepo, userRepo),
-		FileService:        NewFileService(),
+		FileService:        NewFileService(config.GetGCSConfig().CredentialsPath, config.GetGCSConfig().BucketName),
 		CartService:        NewCartService(cartRepo),
 	}
 }

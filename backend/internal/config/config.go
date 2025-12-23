@@ -14,14 +14,14 @@ type Config struct {
 	Redis    RedisConfig
 	JWT      JWTConfig
 	Email    EmailConfig
-	// GCS      GCSConfig
+	GCS      GCSConfig
 }
 
-// type GCSConfig struct {
-// 	ProjectID       string
-// 	BucketName      string
-// 	CredentialsPath string
-// }
+type GCSConfig struct {
+	ProjectID       string
+	BucketName      string
+	CredentialsPath string
+}
 
 type ServerConfig struct {
 	Host         string
@@ -123,8 +123,8 @@ func LoadConfig() (*Config, error) {
 	viper.SetDefault("JWT_REFRESH_TIME", 7*24*60) // 7 days in minutes
 	viper.SetDefault("jwt.refresh_time", 7*24*60)
 
-	// viper.SetDefault("GCS_BUCKET_NAME", "ecom-images-sri")
-	// viper.SetDefault("gcs.bucket_name", "ecom-images-sri")
+	viper.SetDefault("GCS_BUCKET_NAME", "ecom-images-sri")
+	viper.SetDefault("gcs.bucket_name", "ecom-images-sri")
 
 	// Auto read from environment
 	viper.AutomaticEnv()
@@ -170,11 +170,11 @@ func LoadConfig() (*Config, error) {
 			ExpirationTime: time.Duration(getIntValue("JWT_EXPIRATION_TIME", "jwt.expiration_time")) * time.Minute,
 			RefreshTime:    time.Duration(getIntValue("JWT_REFRESH_TIME", "jwt.refresh_time")) * time.Minute,
 		},
-		// GCS: GCSConfig{
-		// 	ProjectID:       getStringValue("GCS_PROJECT_ID", "gcs.project_id"),
-		// 	BucketName:      getStringValue("GCS_BUCKET_NAME", "gcs.bucket_name"),
-		// 	CredentialsPath: getStringValue("GCS_CREDENTIALS_PATH", "gcs.credentials_path"),
-		// },
+		GCS: GCSConfig{
+			ProjectID:       getStringValue("GCS_PROJECT_ID", "gcs.project_id"),
+			BucketName:      getStringValue("GCS_BUCKET_NAME", "gcs.bucket_name"),
+			CredentialsPath: getStringValue("GCS_CREDENTIALS_PATH", "gcs.credentials_path"),
+		},
 	}
 
 	// Validate required fields
@@ -191,7 +191,7 @@ func validateConfig(config *Config) error {
 		"database.password (DB_PASSWORD)": config.Database.Password,
 		"database.dbname (DB_NAME)":       config.Database.DBName,
 		"jwt.secret (JWT_SECRET)":         config.JWT.Secret,
-		//	"gcs.project_id (GCS_PROJECT_ID)": config.GCS.ProjectID,
+		"gcs.project_id (GCS_PROJECT_ID)": config.GCS.ProjectID,
 	}
 
 	for key, value := range required {

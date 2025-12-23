@@ -62,6 +62,9 @@ func (a *App) Initialize() error {
 	// This ensures the same JWT secret is used throughout the application
 	config.InitJWTConfig(a.Config)
 
+	// Initialize GCS config to make it available globally
+	config.InitGCSConfig(a.Config)
+
 	// Validate JWT secret
 	if a.Config.JWT.Secret == "" {
 		return fmt.Errorf("JWT secret cannot be empty")

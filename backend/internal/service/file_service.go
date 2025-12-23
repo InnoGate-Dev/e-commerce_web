@@ -1,8 +1,8 @@
 package service
 
 import (
+	"ecommce-backend/internal/utils"
 	"fmt"
-	"io"
 	"mime/multipart"
 	"os"
 	"path/filepath"
@@ -19,23 +19,35 @@ const (
 	UploadPath = "./uploads"
 	// ProfileImagePath is the subdirectory for profile images
 	ProfileImagePath = "profile-images"
+	// ProfileImageFolder is the GCS folder for profile images
+	ProfileImageFolder = "u_profile_img"
+
+	busineeLogoImageFolder = "business_logo"
+
+	busineeBannerImageFolder = "business_banner"
 )
 
 // FileService handles file operations
 type FileService struct {
-	baseUploadPath string
+	baseUploadPath      string
+	gcsCredentialsPath  string
+	gcsBucketName       string
 }
 
 // NewFileService creates a new file service
-func NewFileService() *FileService {
-	// Ensure upload directories exist
+func NewFileService(gcsCredentialsPath, gcsBucketName string) *FileService {
+	// Ensure upload directories exist (for fallback/local storage)
 	profilePath := filepath.Join(UploadPath, ProfileImagePath)
 	if err := os.MkdirAll(profilePath, 0755); err != nil {
 		panic(fmt.Sprintf("Failed to create upload directories: %v", err))
 	}
 
+
 	return &FileService{
-		baseUploadPath: UploadPath,
+		baseUploadPath:     UploadPath,
+		gcsCredentialsPath: gcsCredentialsPath,
+		gcsBucketName:      gcsBucketName,
+
 	}
 }
 
@@ -61,80 +73,82 @@ func (s *FileService) SaveProfileImage(file multipart.File, header *multipart.Fi
 		return nil, fmt.Errorf("file too large: size must be less than %d MB", MaxFileSize/(1<<20))
 	}
 
-	// Generate unique filename
-	filename := s.generateUniqueFilename(header.Filename)
-	filePath := filepath.Join(s.baseUploadPath, ProfileImagePath, filename)
+	return s.saveToGCS(file, header)
+}
 
-	// Save file to disk
-	if err := s.saveFile(file, filePath); err != nil {
-		return nil, fmt.Errorf("failed to save file: %w", err)
+// saveToGCS uploads file to Google Cloud Storage and returns a signed URL
+func (s *FileService) saveToGCS(file multipart.File, header *multipart.FileHeader) (*FileInfo, error) {
+	// Import the utils package for GCS upload
+	result, err := utils.UploadImageToGCS(file, header, ProfileImageFolder, s.gcsCredentialsPath, s.gcsBucketName)
+	if err != nil {
+		return nil, fmt.Errorf("failed to upload to GCS: %w", err)
 	}
 
-	// Generate URL for the uploaded file
-	fileURL := fmt.Sprintf("/api/uploads/profile-images/%s", filename)
+	if !result.Success {
+		return nil, fmt.Errorf("GCS upload failed: %s", result.Error)
+	}
+
+	// Extract object name from the public URL
+	filename := s.extractFilenameFromGCSURL(result.ImageURL)
+	objectName := fmt.Sprintf("%s/%s", ProfileImageFolder, filename)
+
+	// Generate signed URL (valid for 60 minutes)
+	signedURL, err := utils.GenerateSignedURL(objectName, s.gcsCredentialsPath, s.gcsBucketName, 60)
+	if err != nil {
+		// Log error but don't fail - return public URL as fallback
+		fmt.Printf("[WARNING] Failed to generate signed URL: %v, using public URL\n", err)
+		signedURL = result.ImageURL
+	}
 
 	return &FileInfo{
 		Filename:     filename,
 		OriginalName: header.Filename,
 		Size:         header.Size,
 		ContentType:  s.getContentType(header.Filename),
-		URL:          fileURL,
-		Path:         filePath,
+		URL:          signedURL, // Return signed URL instead of public URL
+		Path:         "", // GCS doesn't have local path
 	}, nil
 }
 
-// DeleteFile deletes a file from the filesystem
-func (s *FileService) DeleteFile(filePath string) error {
-	// Check if file exists
-	if _, err := os.Stat(filePath); os.IsNotExist(err) {
-		return fmt.Errorf("file not found: %s", filePath)
+// GetSignedURLForImage generates a fresh signed URL for an existing profile image
+// This should be called when returning user profile data to ensure URLs are valid
+func (s *FileService) GetSignedURLForImage(imageURL string) (string, error) {
+	// If imageURL is empty, return empty
+	if imageURL == "" {
+		return "", nil
 	}
 
-	// Delete file
-	if err := os.Remove(filePath); err != nil {
-		return fmt.Errorf("failed to delete file: %w", err)
+	// Extract filename from the URL
+	filename := s.extractFilenameFromGCSURL(imageURL)
+	if filename == "" {
+		return imageURL, nil // Return original if can't extract
 	}
 
-	return nil
-}
+	// Construct object name
+	objectName := fmt.Sprintf("%s/%s", ProfileImageFolder, filename)
 
-// DeleteProfileImage deletes a profile image by filename
-func (s *FileService) DeleteProfileImage(filename string) error {
-	filePath := filepath.Join(s.baseUploadPath, ProfileImagePath, filename)
-	return s.DeleteFile(filePath)
-}
-
-// GetFileInfo returns information about a file
-func (s *FileService) GetFileInfo(category, filename string) (*FileInfo, error) {
-	var subPath string
-	switch category {
-	case "profile-images":
-		subPath = ProfileImagePath
-	default:
-		return nil, fmt.Errorf("invalid file category: %s", category)
-	}
-
-	filePath := filepath.Join(s.baseUploadPath, subPath, filename)
-
-	// Check if file exists
-	fileInfo, err := os.Stat(filePath)
-	if os.IsNotExist(err) {
-		return nil, fmt.Errorf("file not found: %s", filename)
-	}
+	// Generate signed URL (valid for 60 minutes)
+	signedURL, err := utils.GenerateSignedURL(objectName, s.gcsCredentialsPath, s.gcsBucketName, 60)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get file info: %w", err)
+		// Log error but return original URL as fallback
+		fmt.Printf("[WARNING] Failed to generate signed URL for %s: %v\n", filename, err)
+		return imageURL, nil
 	}
 
-	fileURL := fmt.Sprintf("/api/uploads/%s/%s", category, filename)
-
-	return &FileInfo{
-		Filename:    filename,
-		Size:        fileInfo.Size(),
-		ContentType: s.getContentType(filename),
-		URL:         fileURL,
-		Path:        filePath,
-	}, nil
+	return signedURL, nil
 }
+
+
+
+
+
+func (s *FileService) DeleteProfileImage(filename string) error {
+	// Construct GCS URL from filename and delete from GCS
+	imageURL := fmt.Sprintf("https://storage.googleapis.com/%s/%s/%s", s.gcsBucketName, ProfileImageFolder, filename)
+	return utils.DeleteImageFromGCS(imageURL, s.gcsCredentialsPath, s.gcsBucketName)
+}
+
+
 
 // IsValidImageType checks if the file has a valid image extension
 func (s *FileService) IsValidImageType(filename string) bool {
@@ -166,28 +180,7 @@ func (s *FileService) generateUniqueFilename(originalFilename string) string {
 	return fmt.Sprintf("%d_%s%s", timestamp, uniqueID, ext)
 }
 
-// saveFile saves the uploaded file to the specified path
-func (s *FileService) saveFile(file multipart.File, filePath string) error {
-	// Create the destination file
-	dst, err := os.Create(filePath)
-	if err != nil {
-		return fmt.Errorf("failed to create file: %w", err)
-	}
-	defer dst.Close()
 
-	// Reset file pointer to beginning
-	if _, err := file.Seek(0, 0); err != nil {
-		return fmt.Errorf("failed to reset file pointer: %w", err)
-	}
-
-	// Copy file contents
-	_, err = io.Copy(dst, file)
-	if err != nil {
-		return fmt.Errorf("failed to copy file: %w", err)
-	}
-
-	return nil
-}
 
 // getContentType returns the appropriate content type for a file
 func (s *FileService) getContentType(filename string) string {
@@ -215,7 +208,19 @@ func (s *FileService) GetProfileImagePath(filename string) string {
 
 // ExtractFilenameFromURL extracts filename from a file URL
 func (s *FileService) ExtractFilenameFromURL(url string) string {
-	// Extract filename from URL like "/api/uploads/profile-images/filename.jpg"
+	// Extract filename from URL
+	// GCS URL: https://storage.googleapis.com/bucket/folder/filename.jpg
+	// Local URL: /api/uploads/profile-images/filename.jpg
+	parts := strings.Split(url, "/")
+	if len(parts) > 0 {
+		return parts[len(parts)-1]
+	}
+	return ""
+}
+
+// extractFilenameFromGCSURL extracts just the filename from a GCS URL
+func (s *FileService) extractFilenameFromGCSURL(url string) string {
+	// URL format: https://storage.googleapis.com/bucket/folder/filename.jpg
 	parts := strings.Split(url, "/")
 	if len(parts) > 0 {
 		return parts[len(parts)-1]

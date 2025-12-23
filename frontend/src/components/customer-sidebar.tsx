@@ -162,7 +162,7 @@ export function CustomerSidebar({ ...props }: React.ComponentProps<typeof Sideba
   const userData = {
     name: user?.name || "Guest User",
     email: user?.email || "guest@example.com",
-    avatar: "/avatars/customer.jpg",
+    avatar: user?.profile_image || "/avatars/customer.jpg",
   };
 
   return (

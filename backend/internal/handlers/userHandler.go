@@ -306,7 +306,17 @@ func (h *UserHandlers) GetUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sendJSONResponse(w, http.StatusOK, toUserResponse(user))
+	// Generate fresh signed URL for profile image if it exists
+	userResponse := toUserResponse(user)
+	if userResponse.ProfileImage != nil && *userResponse.ProfileImage != "" {
+		signedURL, err := h.fileService.GetSignedURLForImage(*userResponse.ProfileImage)
+		if err == nil && signedURL != "" {
+			userResponse.ProfileImage = &signedURL
+		}
+		// If error, keep original URL as fallback
+	}
+
+	sendJSONResponse(w, http.StatusOK, userResponse)
 }
 
 // GetAllUsers handles getting all users

@@ -9,6 +9,7 @@ interface UserData {
   role: string;
   created_at: string;
   updated_at: string;
+  profile_image?: string;
 }
 
 interface AuthContextType {
@@ -20,6 +21,7 @@ interface AuthContextType {
   logout: () => Promise<void>;
   refreshSession: () => void;
   getUserId: () => string | null;
+  updateUserData: (updates: Partial<UserData>) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -104,6 +106,17 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     return user?.id || null;
   };
 
+  const updateUserData = (updates: Partial<UserData>) => {
+    if (user) {
+      const updatedUser = { ...user, ...updates };
+      setUser(updatedUser);
+      // Update stored session
+      if (token) {
+        authService.storeUserSession(updatedUser, token);
+      }
+    }
+  };
+
   const value: AuthContextType = {
     user,
     token,
@@ -113,6 +126,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     logout,
     refreshSession,
     getUserId,
+    updateUserData,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

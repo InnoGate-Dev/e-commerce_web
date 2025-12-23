@@ -11,7 +11,6 @@ import CustomerCartSection from "@/pages/customerdash/CustomerCartSection";
 import CustomerReviewsSection from "@/pages/customerdash/CustomerReviewsSection";
 import AddressBookSection from "@/pages/customerdash/AddressBookSection";
 import PaymentMethodsSection from "@/pages/customerdash/PaymentMethodsSection";
-import VouchersSection from "@/pages/customerdash/VouchersSection";
 import ReturnsSection from "@/pages/customerdash/ReturnsSection";
 import CustomerProfileSection from "@/pages/customerdash/CustomerProfileSection";
 import AccountSecuritySection from "@/pages/customerdash/AccountSecuritySection";

@@ -20,7 +20,7 @@ export default function CustomerProfileSection() {
   const [showSellerDialog, setShowSellerDialog] = useState(false)
   const [pendingSellerMode, setPendingSellerMode] = useState(false)
   const { isSellerMode, setSellerMode } = useSellerMode()
-  const { getUserId } = useAuth()
+  const { getUserId, updateUserData } = useAuth()
 
   useEffect(() => {
     fetchProfile()
@@ -101,9 +101,19 @@ export default function CustomerProfileSection() {
 
     try {
       setSaving(true)
-      await profileApi.uploadProfileImage(userId, file)
+      const response = await profileApi.uploadProfileImage(userId, file)
       toast.success("Profile image updated successfully")
-      await fetchProfile()
+      
+      // Fetch updated profile to get the new image URL
+      const updatedProfile = await profileApi.getUserProfile(userId)
+      console.log("Updated profile after image upload:", updatedProfile)
+      console.log("Profile image URL:", updatedProfile.profile_image)
+      setProfile(updatedProfile)
+      
+      // Update auth context so the image appears in sidebar immediately
+      if (updatedProfile.profile_image) {
+        updateUserData({ profile_image: updatedProfile.profile_image })
+      }
     } catch (error: any) {
       console.error("Failed to upload image:", error)
       toast.error(error.message || "Failed to upload image")
@@ -191,7 +201,15 @@ export default function CustomerProfileSection() {
         </CardHeader>
         <CardContent className="flex items-center space-x-6">
           <Avatar className="h-24 w-24">
-            <AvatarImage src={profile.profile_image} alt={profile.name} />
+            <AvatarImage 
+              src={profile.profile_image}
+              alt={profile.name}
+              onLoad={() => console.log("✅ Profile image loaded successfully:", profile.profile_image)}
+              onError={(e) => {
+                console.error("❌ Failed to load profile image:", profile.profile_image)
+                console.error("Error details:", e)
+              }}
+            />
             <AvatarFallback className="text-2xl">
               {getInitials(profile.name)}
             </AvatarFallback>
