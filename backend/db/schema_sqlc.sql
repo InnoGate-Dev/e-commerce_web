@@ -16,13 +16,25 @@ CREATE TABLE users (
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
 
--- Category table
+-- Category table (updated in migration 010 for hierarchy support)
 CREATE TABLE category (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name TEXT NOT NULL,
     image TEXT,
+    parent_id UUID REFERENCES category(id) ON DELETE CASCADE,
+    is_default BOOLEAN NOT NULL DEFAULT false,
+    created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+    category_level VARCHAR(10) NOT NULL DEFAULT 'main' CHECK (category_level IN ('main', 'sub')),
     created_at TIMESTAMP WITH TIME ZONE NOT NULL,
-    updated_at TIMESTAMP WITH TIME ZONE NOT NULL
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    CONSTRAINT check_sub_category_has_parent CHECK (
+        (category_level = 'main' AND parent_id IS NULL) OR 
+        (category_level = 'sub' AND parent_id IS NOT NULL)
+    ),
+    CONSTRAINT check_default_category_no_creator CHECK (
+        (is_default = true AND created_by IS NULL) OR
+        (is_default = false AND created_by IS NOT NULL)
+    )
 );
 
 -- Shops table (added in migration 004)
@@ -176,3 +188,11 @@ CREATE INDEX idx_orders_seller_id ON orders(seller_id);
 CREATE INDEX idx_orders_shop_id ON orders(shop_id);
 CREATE INDEX idx_user_cart_user_id ON user_cart(user_id);
 CREATE INDEX idx_user_cart_product_id ON user_cart(product_id);
+
+-- Category indexes (added in migration 010)
+CREATE INDEX idx_category_parent_id ON category(parent_id);
+CREATE INDEX idx_category_is_default ON category(is_default);
+CREATE INDEX idx_category_created_by ON category(created_by);
+CREATE INDEX idx_category_level ON category(category_level);
+CREATE INDEX idx_category_default_level ON category(is_default, category_level);
+CREATE INDEX idx_category_creator_level ON category(created_by, category_level) WHERE created_by IS NOT NULL;

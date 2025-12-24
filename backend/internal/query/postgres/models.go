@@ -12,11 +12,15 @@ import (
 )
 
 type Category struct {
-	ID        uuid.UUID      `json:"id"`
-	Name      string         `json:"name"`
-	Image     sql.NullString `json:"image"`
-	CreatedAt time.Time      `json:"created_at"`
-	UpdatedAt time.Time      `json:"updated_at"`
+	ID            uuid.UUID      `json:"id"`
+	Name          string         `json:"name"`
+	Image         sql.NullString `json:"image"`
+	ParentID      uuid.NullUUID  `json:"parent_id"`
+	IsDefault     bool           `json:"is_default"`
+	CreatedBy     uuid.NullUUID  `json:"created_by"`
+	CategoryLevel string         `json:"category_level"`
+	CreatedAt     time.Time      `json:"created_at"`
+	UpdatedAt     time.Time      `json:"updated_at"`
 }
 
 type Order struct {

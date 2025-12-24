@@ -12,19 +12,24 @@ const getAuthToken = () => {
 export interface Category {
   id: number;
   name: string;
-  images: string[];
+  parent_id?: string;
+  is_default: boolean;
+  created_by?: string;
+  category_level: 'main' | 'sub';
+  sub_categories?: Category[];
   created_at: string;
   updated_at: string;
 }
 
 export interface CreateCategoryRequest {
   name: string;
-  images?: string[];
+  parent_id?: string;
+  category_level: 'main' | 'sub';
+  is_default?: boolean;
 }
 
 export interface UpdateCategoryRequest {
   name?: string;
-  images?: string[];
 }
 
 export interface ListCategoriesResponse {
@@ -36,11 +41,45 @@ export interface ListCategoriesResponse {
 
 // Category API functions
 export const categoryApi = {
-  // Get all categories with pagination
-  getCategories: async (page: number = 1, pageSize: number = 10): Promise<ListCategoriesResponse> => {
+  // Get all categories with optional filtering
+  getCategories: async (params?: {
+    category_level?: 'main' | 'sub';
+    is_default?: boolean;
+    parent_id?: string;
+    page?: number;
+    page_size?: number;
+  }): Promise<ListCategoriesResponse> => {
     const token = getAuthToken();
     const response = await axios.get(`${API_BASE_URL}/categories`, {
-      params: { page, page_size: pageSize },
+      params: params || {},
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    return response.data;
+  },
+
+  // Get main categories only
+  getMainCategories: async (isDefault?: boolean): Promise<ListCategoriesResponse> => {
+    const token = getAuthToken();
+    const params: any = { category_level: 'main' };
+    if (isDefault !== undefined) {
+      params.is_default = isDefault;
+    }
+    const response = await axios.get(`${API_BASE_URL}/categories`, {
+      params,
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    return response.data;
+  },
+
+  // Get sub-categories for a parent
+  getSubCategories: async (parentId: string): Promise<ListCategoriesResponse> => {
+    const token = getAuthToken();
+    const response = await axios.get(`${API_BASE_URL}/categories`, {
+      params: { parent_id: parentId },
       headers: {
         Authorization: `Bearer ${token}`,
       },
@@ -59,7 +98,7 @@ export const categoryApi = {
     return response.data;
   },
 
-  // Create a new category
+  // Create a new category (main or sub)
   createCategory: async (categoryData: CreateCategoryRequest): Promise<Category> => {
     const token = getAuthToken();
     const response = await axios.post(`${API_BASE_URL}/categories`, categoryData, {

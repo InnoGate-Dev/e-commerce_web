@@ -171,6 +171,7 @@ func (a *App) setupRouter() {
 
 func (a *App) setupRoutes() {
 	//rateLimiter := middleware.NewRateLimiter(a.RedisClient.Client)
+	corsConfig := middleware.DefaultCORSConfig()
 
 	// Health check route (public)
 	a.Router.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
@@ -218,7 +219,10 @@ func (a *App) setupRoutes() {
 	}).Methods("GET")
 
 	publicRouter := a.Router.PathPrefix("/api").Subrouter()
+	publicRouter.Use(middleware.CORS(corsConfig)) // Ensure CORS is applied to public routes
+	
 	protectedRouter := a.Router.PathPrefix("/api").Subrouter()
+	protectedRouter.Use(middleware.CORS(corsConfig)) // Apply CORS BEFORE auth middleware
 	protectedRouter.Use(middleware.AuthMiddleware(a.Config.JWT.Secret))
 	protectedRouter.Use(middleware.BlacklistMiddleware(a.TokenBlacklist))
 
