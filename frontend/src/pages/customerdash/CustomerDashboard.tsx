@@ -21,6 +21,7 @@ import RequirementsSection from "@/pages/userdash/RequirementsSection";
 import NotificationsSection from "@/pages/userdash/NotificationsSection";
 import SellerOverview from "@/pages/userdash/Seller-overview";
 import ProductsManagement from "@/pages/userdash/seller/ProductsManagement";
+import CategoryManagement from "@/pages/userdash/CategoryManage";
 import ShopOrdersSection from "@/pages/userdash/seller/ShopOrdersSection";
 import AnalyticsSection from "@/pages/userdash/seller/AnalyticsSection";
 import InventorySection from "@/pages/userdash/seller/InventorySection";
@@ -98,6 +99,8 @@ export default function CustomerDashboard() {
         return "Seller Overview";
       case "seller-products":
         return "Products Management";
+      case "seller-categories":
+        return "Category Management";
       case "seller-orders":
         return "Shop Orders";
       case "seller-analytics":
@@ -143,6 +146,8 @@ export default function CustomerDashboard() {
         return <SellerOverview />;
       case "seller-products":
         return <ProductsManagement />;
+      case "seller-categories":
+        return <CategoryManagement />;
       case "seller-orders":
         return <ShopOrdersSection />;
       case "seller-analytics":

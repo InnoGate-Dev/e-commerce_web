@@ -21,7 +21,7 @@ import {
   IconFileAi,
   IconReport,
 } from "@tabler/icons-react";
-import { Package, BarChart3, Archive, ShoppingBag } from "lucide-react";
+import { Package, BarChart3, Archive, ShoppingBag, FolderTree } from "lucide-react";
 import { useSellerMode } from "@/contexts/SellerModeContext";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -118,6 +118,11 @@ const data = {
       title: "Products",
       url: "/user/dashboard?section=seller-products",
       icon: Package,
+    },
+    {
+      title: "Categories",
+      url: "/user/dashboard?section=seller-categories",
+      icon: FolderTree,
     },
     {
       title: "Shop Orders",
