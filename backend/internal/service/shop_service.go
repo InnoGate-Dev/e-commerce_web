@@ -12,15 +12,17 @@ import (
 
 // ShopService handles business logic for shop operations
 type ShopService struct {
-	shopRepo repository.ShopRepository
-	userRepo repository.UserRepository
+	shopRepo    repository.ShopRepository
+	userRepo    repository.UserRepository
+	fileService *FileService
 }
 
 // NewShopService creates a new ShopService instance
-func NewShopService(shopRepo repository.ShopRepository, userRepo repository.UserRepository) *ShopService {
+func NewShopService(shopRepo repository.ShopRepository, userRepo repository.UserRepository, fileService *FileService) *ShopService {
 	return &ShopService{
-		shopRepo: shopRepo,
-		userRepo: userRepo,
+		shopRepo:    shopRepo,
+		userRepo:    userRepo,
+		fileService: fileService,
 	}
 }
 
@@ -61,6 +63,18 @@ func (s *ShopService) GetShop(ctx context.Context, shopID uuid.UUID) (*domain.Sh
 		return nil, fmt.Errorf("failed to get shop: %w", err)
 	}
 
+	// Generate fresh signed URLs for logo and banner
+	if shop.Logo != nil && *shop.Logo != "" {
+		if freshURL, err := s.fileService.GetSignedURLForImage(*shop.Logo); err == nil && freshURL != "" {
+			shop.Logo = &freshURL
+		}
+	}
+	if shop.Banner != nil && *shop.Banner != "" {
+		if freshURL, err := s.fileService.GetSignedURLForImage(*shop.Banner); err == nil && freshURL != "" {
+			shop.Banner = &freshURL
+		}
+	}
+
 	return shop, nil
 }
 
@@ -78,6 +92,20 @@ func (s *ShopService) GetUserShops(ctx context.Context, sellerID uuid.UUID, page
 		return nil, 0, fmt.Errorf("failed to get user shops: %w", err)
 	}
 
+	// Generate fresh signed URLs for logos and banners
+	for _, shop := range shops {
+		if shop.Logo != nil && *shop.Logo != "" {
+			if freshURL, err := s.fileService.GetSignedURLForImage(*shop.Logo); err == nil && freshURL != "" {
+				shop.Logo = &freshURL
+			}
+		}
+		if shop.Banner != nil && *shop.Banner != "" {
+			if freshURL, err := s.fileService.GetSignedURLForImage(*shop.Banner); err == nil && freshURL != "" {
+				shop.Banner = &freshURL
+			}
+		}
+	}
+
 	return shops, total, nil
 }
 
@@ -93,6 +121,20 @@ func (s *ShopService) GetAllShops(ctx context.Context, filter domain.ShopFilter)
 	shops, total, err := s.shopRepo.GetAll(ctx, filter)
 	if err != nil {
 		return nil, 0, fmt.Errorf("failed to get shops: %w", err)
+	}
+
+	// Generate fresh signed URLs for logos and banners
+	for _, shop := range shops {
+		if shop.Logo != nil && *shop.Logo != "" {
+			if freshURL, err := s.fileService.GetSignedURLForImage(*shop.Logo); err == nil && freshURL != "" {
+				shop.Logo = &freshURL
+			}
+		}
+		if shop.Banner != nil && *shop.Banner != "" {
+			if freshURL, err := s.fileService.GetSignedURLForImage(*shop.Banner); err == nil && freshURL != "" {
+				shop.Banner = &freshURL
+			}
+		}
 	}
 
 	return shops, total, nil

@@ -116,6 +116,18 @@ export const shopApi = {
     return response.data;
   },
 
+  // Update shop with images (multipart/form-data)
+  updateShopWithImages: async (shopId: string, formData: FormData): Promise<{ message: string; shop: Shop }> => {
+    const token = getAuthToken();
+    const response = await axios.put(`${API_BASE_URL}/shops/${shopId}`, formData, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        // Let axios set Content-Type automatically for FormData
+      },
+    });
+    return response.data;
+  },
+
   // Delete shop
   deleteShop: async (shopId: string): Promise<{ message: string }> => {
     const token = getAuthToken();

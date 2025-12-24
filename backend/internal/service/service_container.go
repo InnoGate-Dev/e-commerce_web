@@ -31,16 +31,19 @@ func NewServiceContainer(
 	requirementRepo repository.RequirementRepository,
 	cartRepo repository.CartRepository,
 ) *ServiceContainer {
+	// Initialize FileService first as it's needed by other services
+	fileService := NewFileService(config.GetGCSConfig().CredentialsPath, config.GetGCSConfig().BucketName)
+
 	return &ServiceContainer{
 		UserService:        NewUserService(userRepo),
 		CategoryService:    NewCategoryService(categoryRepo),
 		ProductService:     NewProductService(productRepo, categoryRepo, userRepo),
-		ShopService:        NewShopService(shopRepo, userRepo),
+		ShopService:        NewShopService(shopRepo, userRepo, fileService),
 		QuotationService:   NewQuotationService(quotationRepo, productRepo, userRepo),
 		OrderService:       NewOrderService(orderRepo, productRepo, userRepo),
 		ReviewService:      NewReviewService(reviewRepo, productRepo, userRepo),
 		RequirementService: NewRequirementService(requirementRepo, userRepo),
-		FileService:        NewFileService(config.GetGCSConfig().CredentialsPath, config.GetGCSConfig().BucketName),
+		FileService:        fileService,
 		CartService:        NewCartService(cartRepo),
 	}
 }

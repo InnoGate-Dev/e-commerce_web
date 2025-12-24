@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"ecommce-backend/internal/domain"
 	"ecommce-backend/internal/middleware"
@@ -54,7 +55,7 @@ func (h *ShopHandler) CreateShop(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Handle logo image upload
-	var logoURL string
+	var logoPath string
 	logoFile, logoHeader, err := r.FormFile("logo")
 	if err == nil {
 		defer logoFile.Close()
@@ -63,12 +64,13 @@ func (h *ShopHandler) CreateShop(w http.ResponseWriter, r *http.Request) {
 			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to save logo image")
 			return
 		}
-		logoURL = logoImageInfo.URL
-		req.Logo = &logoURL
+		// Store the object path (e.g., "business_logo/filename.jpg") instead of signed URL
+		logoPath = logoImageInfo.Path
+		req.Logo = &logoPath
 	}
 
 	// Handle banner image upload
-	var bannerURL string
+	var bannerPath string
 	bannerFile, bannerHeader, err := r.FormFile("banner")
 	if err == nil {
 		defer bannerFile.Close()
@@ -77,8 +79,9 @@ func (h *ShopHandler) CreateShop(w http.ResponseWriter, r *http.Request) {
 			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to save banner image")
 			return
 		}
-		bannerURL = bannerImageInfo.URL
-		req.Banner = &bannerURL
+		// Store the object path (e.g., "business_banner/filename.jpg") instead of signed URL
+		bannerPath = bannerImageInfo.Path
+		req.Banner = &bannerPath
 	}
 
 	shop, err := h.shopService.CreateShop(r.Context(), userID, req)
@@ -220,7 +223,7 @@ func (h *ShopHandler) UpdateShop(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	idStr, ok := vars["id"]
 	if !ok {
-		sendErrorResponse(w, http.StatusBadRequest, nil, "Shop ID is required")
+			sendErrorResponse(w, http.StatusBadRequest, nil, "Shop ID is required")
 		return
 	}
 
@@ -231,9 +234,65 @@ func (h *ShopHandler) UpdateShop(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req domain.UpdateShopRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
-		return
+	
+	// Check Content-Type to determine how to parse the request
+	contentType := r.Header.Get("Content-Type")
+	
+	if strings.HasPrefix(contentType, "multipart/form-data") {
+		// Handle multipart form data (with file uploads)
+		if err := r.ParseMultipartForm(10 << 20); err != nil { // 10MB max
+			sendErrorResponse(w, http.StatusBadRequest, err, "Failed to parse form data")
+			return
+		}
+
+		// Parse form values
+		name := r.FormValue("name")
+		description := r.FormValue("description")
+		status := r.FormValue("status")
+
+		if name != "" {
+			req.Name = &name
+		}
+		if description != "" {
+			req.Description = &description
+		}
+		if status != "" {
+			req.Status = &status
+		}
+
+		// Handle logo upload
+		logoFile, logoHeader, err := r.FormFile("logo")
+		if err == nil {
+			defer logoFile.Close()
+			logoImageInfo, err := h.fileService.SaveLogoImage(logoFile, logoHeader)
+			if err != nil {
+				sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to save logo image")
+				return
+			}
+			// Store the object path
+			logoPath := logoImageInfo.Path
+			req.Logo = &logoPath
+		}
+
+		// Handle banner upload
+		bannerFile, bannerHeader, err := r.FormFile("banner")
+		if err == nil {
+			defer bannerFile.Close()
+			bannerImageInfo, err := h.fileService.SaveBannerImage(bannerFile, bannerHeader)
+			if err != nil {
+				sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to save banner image")
+				return
+			}
+			// Store the object path
+			bannerPath := bannerImageInfo.Path
+			req.Banner = &bannerPath
+		}
+	} else {
+		// Handle JSON request (text-only updates)
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
+			return
+		}
 	}
 
 	if err := h.shopService.UpdateShop(r.Context(), id, userID, req); err != nil {

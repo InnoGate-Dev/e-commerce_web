@@ -114,9 +114,10 @@ func (s *FileService) saveToGCS(file multipart.File, header *multipart.FileHeade
 		return nil, fmt.Errorf("GCS upload failed: %s", result.Error)
 	}
 
-	// Extract object name from the public URL
+	// Extract filename from the public URL
 	filename := s.extractFilenameFromGCSURL(result.ImageURL)
-	objectName := fmt.Sprintf("%s/%s", ProfileImageFolder, filename)
+	// Construct object name using the passed ImageFolder parameter
+	objectName := fmt.Sprintf("%s/%s", ImageFolder, filename)
 
 	// Generate signed URL (valid for 60 minutes)
 	signedURL, err := utils.GenerateSignedURL(objectName, s.gcsCredentialsPath, s.gcsBucketName, 60)
@@ -131,34 +132,40 @@ func (s *FileService) saveToGCS(file multipart.File, header *multipart.FileHeade
 		OriginalName: header.Filename,
 		Size:         header.Size,
 		ContentType:  s.getContentType(header.Filename),
-		URL:          signedURL, // Return signed URL instead of public URL
-		Path:         "",        // GCS doesn't have local path
+		URL:          signedURL,  // Signed URL for immediate use
+		Path:         objectName, // Store the object path (folder/filename) for later regeneration
 	}, nil
 }
 
-// GetSignedURLForImage generates a fresh signed URL for an existing profile image
-// This should be called when returning user profile data to ensure URLs are valid
-func (s *FileService) GetSignedURLForImage(imageURL string) (string, error) {
-	// If imageURL is empty, return empty
-	if imageURL == "" {
+// GetSignedURLForImage generates a fresh signed URL for an existing image
+// This should be called when returning image data to ensure URLs are valid
+// Handles both object paths (e.g., "business_logo/file.jpg") and full GCS URLs
+func (s *FileService) GetSignedURLForImage(imageRef string) (string, error) {
+	// If imageRef is empty, return empty
+	if imageRef == "" {
 		return "", nil
 	}
 
-	// Extract filename from the URL
-	filename := s.extractFilenameFromGCSURL(imageURL)
-	if filename == "" {
-		return imageURL, nil // Return original if can't extract
+	var objectName string
+	
+	// Check if it's already an object path (doesn't start with http)
+	if !strings.HasPrefix(imageRef, "http") {
+		// It's already an object path like "business_logo/filename.jpg"
+		objectName = imageRef
+	} else {
+		// It's a full URL, extract the object path
+		objectName = s.extractObjectNameFromGCSURL(imageRef)
+		if objectName == "" {
+			return imageRef, nil // Return original if can't extract
+		}
 	}
-
-	// Construct object name
-	objectName := fmt.Sprintf("%s/%s", ProfileImageFolder, filename)
 
 	// Generate signed URL (valid for 60 minutes)
 	signedURL, err := utils.GenerateSignedURL(objectName, s.gcsCredentialsPath, s.gcsBucketName, 60)
 	if err != nil {
-		// Log error but return original URL as fallback
-		fmt.Printf("[WARNING] Failed to generate signed URL for %s: %v\n", filename, err)
-		return imageURL, nil
+		// Log error but return original as fallback
+		fmt.Printf("[WARNING] Failed to generate signed URL for %s: %v\n", objectName, err)
+		return imageRef, nil
 	}
 
 	return signedURL, nil
@@ -245,6 +252,34 @@ func (s *FileService) extractFilenameFromGCSURL(url string) string {
 	}
 	return ""
 }
+
+// extractObjectNameFromGCSURL extracts the object path (folder/filename) from a GCS URL
+func (s *FileService) extractObjectNameFromGCSURL(url string) string {
+	// URL format: https://storage.googleapis.com/bucket/folder/filename.jpg?X-Goog-...
+	// We need to extract: folder/filename.jpg
+	
+	// Remove query parameters first
+	if idx := strings.Index(url, "?"); idx != -1 {
+		url = url[:idx]
+	}
+	
+	// Find the bucket name and extract everything after it
+	bucketPrefix := fmt.Sprintf("https://storage.googleapis.com/%s/", s.gcsBucketName)
+	if strings.HasPrefix(url, bucketPrefix) {
+		return url[len(bucketPrefix):]
+	}
+	
+	// Fallback: try to extract from standard GCS URL structure
+	parts := strings.Split(url, "/")
+	if len(parts) >= 5 {
+		// Format: https://storage.googleapis.com/bucket/folder/filename
+		// We want: folder/filename
+		return strings.Join(parts[4:], "/")
+	}
+	
+	return ""
+}
+
 
 // CleanupOldFiles removes files older than specified days
 func (s *FileService) CleanupOldFiles(days int) error {
