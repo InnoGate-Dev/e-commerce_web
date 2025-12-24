@@ -1,10 +1,11 @@
 import axios from 'axios';
+import { authService } from './auth/auth';
 
-const API_BASE_URL = 'http://localhost:8080/api';
+const API_BASE_URL = 'http://localhost:18081/api';
 
-// Get auth token from localStorage
+// Get auth token from localStorage using authService
 const getAuthToken = () => {
-  return localStorage.getItem('token');
+  return authService.getToken();
 };
 
 // Shop API interfaces
@@ -48,11 +49,17 @@ export interface ShopsResponse {
 // Shop API functions
 export const shopApi = {
   // Create a new shop
-  createShop: async (shopData: CreateShopRequest): Promise<{ message: string; shop: Shop }> => {
+  createShop: async (shopData: CreateShopRequest | FormData): Promise<{ message: string; shop: Shop }> => {
     const token = getAuthToken();
+    
+    // Check if shopData is FormData
+    const isFormData = shopData instanceof FormData;
+    
     const response = await axios.post(`${API_BASE_URL}/shops`, shopData, {
       headers: {
         Authorization: `Bearer ${token}`,
+        // Let axios set Content-Type automatically for FormData
+        ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
       },
     });
     return response.data;

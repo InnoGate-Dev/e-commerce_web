@@ -26,7 +26,7 @@ func NewHandlerContainer(services *service.ServiceContainer) *HandlerContainer {
 		UserHandler:        NewUserHandlers(services.UserService, services.FileService),
 		CategoryHandler:    NewCategoryHandler(services.CategoryService),
 		ProductHandler:     NewProductHandler(services.ProductService),
-		ShopHandler:        NewShopHandler(services.ShopService),
+		ShopHandler:        NewShopHandler(services.ShopService, services.FileService),
 		QuotationHandler:   NewQuotationHandler(services.QuotationService),
 		OrderHandler:       NewOrderHandler(services.OrderService),
 		ReviewHandler:      NewReviewHandler(services.ReviewService),

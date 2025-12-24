@@ -6,18 +6,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Switch } from "@/components/ui/switch"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
 import { toast } from "sonner"
-import { User, Mail, Phone, Upload, Store, MapPin, Pencil, Trash2 } from "lucide-react"
+import { User, Mail, Phone, Upload, Store, MapPin, Pencil} from "lucide-react"
 import { useSellerMode } from "@/contexts/SellerModeContext"
 import { SellerModeDialog } from "@/components/SellerModeDialog"
 import { useAuth } from "@/contexts/AuthContext"

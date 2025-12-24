@@ -16,12 +16,14 @@ import (
 // ShopHandler handles HTTP requests for shop operations
 type ShopHandler struct {
 	shopService *service.ShopService
+	fileService *service.FileService
 }
 
 // NewShopHandler creates a new ShopHandler instance
-func NewShopHandler(shopService *service.ShopService) *ShopHandler {
+func NewShopHandler(shopService *service.ShopService, fileService *service.FileService) *ShopHandler {
 	return &ShopHandler{
 		shopService: shopService,
+		fileService: fileService,
 	}
 }
 
@@ -34,10 +36,49 @@ func (h *ShopHandler) CreateShop(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req domain.CreateShopRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
+	// Parse multipart form data (max 10MB)
+	if err := r.ParseMultipartForm(10 << 20); err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Failed to parse form data")
 		return
+	}
+
+	// Create request from form data
+	name := r.FormValue("name")
+	description := r.FormValue("description")
+
+	req := domain.CreateShopRequest{
+		Name: name,
+	}
+	if description != "" {
+		req.Description = &description
+	}
+
+	// Handle logo image upload
+	var logoURL string
+	logoFile, logoHeader, err := r.FormFile("logo")
+	if err == nil {
+		defer logoFile.Close()
+		logoImageInfo, err := h.fileService.SaveLogoImage(logoFile, logoHeader)
+		if err != nil {
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to save logo image")
+			return
+		}
+		logoURL = logoImageInfo.URL
+		req.Logo = &logoURL
+	}
+
+	// Handle banner image upload
+	var bannerURL string
+	bannerFile, bannerHeader, err := r.FormFile("banner")
+	if err == nil {
+		defer bannerFile.Close()
+		bannerImageInfo, err := h.fileService.SaveBannerImage(bannerFile, bannerHeader)
+		if err != nil {
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to save banner image")
+			return
+		}
+		bannerURL = bannerImageInfo.URL
+		req.Banner = &bannerURL
 	}
 
 	shop, err := h.shopService.CreateShop(r.Context(), userID, req)
@@ -247,10 +288,10 @@ func (h *ShopHandler) DeleteShop(w http.ResponseWriter, r *http.Request) {
 
 // RegisterShopRoutes registers shop-related routes
 func (h *ShopHandler) RegisterShopRoutes(router *mux.Router) {
-	router.HandleFunc("/shops", h.CreateShop).Methods("POST")
-	router.HandleFunc("/shops", h.GetAllShops).Methods("GET")
-	router.HandleFunc("/shops/my-shops", h.GetUserShops).Methods("GET")
-	router.HandleFunc("/shops/{id}", h.GetShop).Methods("GET")
-	router.HandleFunc("/shops/{id}", h.UpdateShop).Methods("PUT")
-	router.HandleFunc("/shops/{id}", h.DeleteShop).Methods("DELETE")
+	router.HandleFunc("/shops", h.CreateShop).Methods("POST", "OPTIONS")
+	router.HandleFunc("/shops", h.GetAllShops).Methods("GET", "OPTIONS")
+	router.HandleFunc("/shops/my-shops", h.GetUserShops).Methods("GET", "OPTIONS")
+	router.HandleFunc("/shops/{id}", h.GetShop).Methods("GET", "OPTIONS")
+	router.HandleFunc("/shops/{id}", h.UpdateShop).Methods("PUT", "OPTIONS")
+	router.HandleFunc("/shops/{id}", h.DeleteShop).Methods("DELETE", "OPTIONS")
 }

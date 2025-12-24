@@ -29,9 +29,9 @@ const (
 
 // FileService handles file operations
 type FileService struct {
-	baseUploadPath      string
-	gcsCredentialsPath  string
-	gcsBucketName       string
+	baseUploadPath     string
+	gcsCredentialsPath string
+	gcsBucketName      string
 }
 
 // NewFileService creates a new file service
@@ -42,12 +42,10 @@ func NewFileService(gcsCredentialsPath, gcsBucketName string) *FileService {
 		panic(fmt.Sprintf("Failed to create upload directories: %v", err))
 	}
 
-
 	return &FileService{
 		baseUploadPath:     UploadPath,
 		gcsCredentialsPath: gcsCredentialsPath,
 		gcsBucketName:      gcsBucketName,
-
 	}
 }
 
@@ -73,13 +71,41 @@ func (s *FileService) SaveProfileImage(file multipart.File, header *multipart.Fi
 		return nil, fmt.Errorf("file too large: size must be less than %d MB", MaxFileSize/(1<<20))
 	}
 
-	return s.saveToGCS(file, header)
+	return s.saveToGCS(file, header, ProfileImageFolder)
+}
+
+func (s *FileService) SaveLogoImage(file multipart.File, header *multipart.FileHeader) (*FileInfo, error) {
+	// Validate file type
+	if !s.IsValidImageType(header.Filename) {
+		return nil, fmt.Errorf("invalid file type: only JPEG, PNG, GIF, and WebP images are allowed")
+	}
+
+	// Validate file size
+	if header.Size > MaxFileSize {
+		return nil, fmt.Errorf("file too large: size must be less than %d MB", MaxFileSize/(1<<20))
+	}
+
+	return s.saveToGCS(file, header, busineeLogoImageFolder)
+}
+
+func (s *FileService) SaveBannerImage(file multipart.File, header *multipart.FileHeader) (*FileInfo, error) {
+	// Validate file type
+	if !s.IsValidImageType(header.Filename) {
+		return nil, fmt.Errorf("invalid file type: only JPEG, PNG, GIF, and WebP images are allowed")
+	}
+
+	// Validate file size
+	if header.Size > MaxFileSize {
+		return nil, fmt.Errorf("file too large: size must be less than %d MB", MaxFileSize/(1<<20))
+	}
+
+	return s.saveToGCS(file, header, busineeBannerImageFolder)
 }
 
 // saveToGCS uploads file to Google Cloud Storage and returns a signed URL
-func (s *FileService) saveToGCS(file multipart.File, header *multipart.FileHeader) (*FileInfo, error) {
+func (s *FileService) saveToGCS(file multipart.File, header *multipart.FileHeader, ImageFolder string) (*FileInfo, error) {
 	// Import the utils package for GCS upload
-	result, err := utils.UploadImageToGCS(file, header, ProfileImageFolder, s.gcsCredentialsPath, s.gcsBucketName)
+	result, err := utils.UploadImageToGCS(file, header, ImageFolder, s.gcsCredentialsPath, s.gcsBucketName)
 	if err != nil {
 		return nil, fmt.Errorf("failed to upload to GCS: %w", err)
 	}
@@ -106,7 +132,7 @@ func (s *FileService) saveToGCS(file multipart.File, header *multipart.FileHeade
 		Size:         header.Size,
 		ContentType:  s.getContentType(header.Filename),
 		URL:          signedURL, // Return signed URL instead of public URL
-		Path:         "", // GCS doesn't have local path
+		Path:         "",        // GCS doesn't have local path
 	}, nil
 }
 
@@ -138,17 +164,11 @@ func (s *FileService) GetSignedURLForImage(imageURL string) (string, error) {
 	return signedURL, nil
 }
 
-
-
-
-
 func (s *FileService) DeleteProfileImage(filename string) error {
 	// Construct GCS URL from filename and delete from GCS
 	imageURL := fmt.Sprintf("https://storage.googleapis.com/%s/%s/%s", s.gcsBucketName, ProfileImageFolder, filename)
 	return utils.DeleteImageFromGCS(imageURL, s.gcsCredentialsPath, s.gcsBucketName)
 }
-
-
 
 // IsValidImageType checks if the file has a valid image extension
 func (s *FileService) IsValidImageType(filename string) bool {
@@ -179,8 +199,6 @@ func (s *FileService) generateUniqueFilename(originalFilename string) string {
 
 	return fmt.Sprintf("%d_%s%s", timestamp, uniqueID, ext)
 }
-
-
 
 // getContentType returns the appropriate content type for a file
 func (s *FileService) getContentType(filename string) string {
