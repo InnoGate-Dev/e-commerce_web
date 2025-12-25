@@ -69,11 +69,11 @@ func (q *Queries) DeleteCategory(ctx context.Context, id uuid.UUID) error {
 }
 
 const getAllCategories = `-- name: GetAllCategories :many
-SELECT id, name, image, parent_id, is_default, created_by, category_level, created_at, updated_at FROM category ORDER BY category_level, name
+SELECT id, name, image, parent_id, is_default, created_by, category_level, created_at, updated_at FROM category WHERE created_by = $1 OR is_default = TRUE
 `
 
-func (q *Queries) GetAllCategories(ctx context.Context) ([]Category, error) {
-	rows, err := q.db.QueryContext(ctx, getAllCategories)
+func (q *Queries) GetAllCategories(ctx context.Context, createdBy uuid.NullUUID) ([]Category, error) {
+	rows, err := q.db.QueryContext(ctx, getAllCategories, createdBy)
 	if err != nil {
 		return nil, err
 	}
@@ -190,7 +190,7 @@ func (q *Queries) GetCategoryWithCreator(ctx context.Context, arg GetCategoryWit
 }
 
 const getMainCategories = `-- name: GetMainCategories :many
-SELECT id, name, image, parent_id, is_default, created_by, category_level, created_at, updated_at FROM category 
+SELECT id, name, image, parent_id, is_default, created_by, category_level, created_at, updated_at FROM category
 WHERE category_level = 'main'
 AND ($1::boolean IS NULL OR is_default = $1)
 AND ($2::uuid IS NULL OR created_by = $2)
@@ -236,7 +236,7 @@ func (q *Queries) GetMainCategories(ctx context.Context, arg GetMainCategoriesPa
 }
 
 const getSubCategories = `-- name: GetSubCategories :many
-SELECT id, name, image, parent_id, is_default, created_by, category_level, created_at, updated_at FROM category 
+SELECT id, name, image, parent_id, is_default, created_by, category_level, created_at, updated_at FROM category
 WHERE category_level = 'sub'
 AND parent_id = $1
 ORDER BY name

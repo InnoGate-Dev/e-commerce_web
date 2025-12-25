@@ -44,7 +44,7 @@ type Querier interface {
 	DeleteRequirement(ctx context.Context, id uuid.UUID) error
 	DeleteSession(ctx context.Context, dollar_1 uuid.UUID) error
 	DeleteUserByID(ctx context.Context, id uuid.UUID) error
-	GetAllCategories(ctx context.Context) ([]Category, error)
+	GetAllCategories(ctx context.Context, createdBy uuid.NullUUID) ([]Category, error)
 	GetAllProducts(ctx context.Context, arg GetAllProductsParams) ([]GetAllProductsRow, error)
 	GetAllRequirements(ctx context.Context, arg GetAllRequirementsParams) ([]GetAllRequirementsRow, error)
 	GetAllUsers(ctx context.Context) ([]User, error)

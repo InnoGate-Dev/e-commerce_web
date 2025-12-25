@@ -170,24 +170,7 @@ func (h *ShopHandler) GetUserShops(w http.ResponseWriter, r *http.Request) {
 // GetAllShops handles getting all shops with filtering
 func (h *ShopHandler) GetAllShops(w http.ResponseWriter, r *http.Request) {
 	// Parse pagination parameters
-	vars := mux.Vars(r)
-	idStr, ok := vars["userid"]
-	if !ok {
-		sendErrorResponse(w, http.StatusBadRequest, nil, "user ID is required")
-		return
-	}
 
-	id, err := uuid.Parse(idStr)
-	if err != nil {
-		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid user ID format")
-		return
-	}
-
-	shop, err := h.shopService.GetShop(r.Context(), id)
-	if err != nil {
-		sendErrorResponse(w, http.StatusNotFound, err, "Shop not found")
-		return
-	}
 	page := 1
 	limit := 10
 	if pageStr := r.URL.Query().Get("page"); pageStr != "" {

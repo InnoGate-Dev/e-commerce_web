@@ -73,8 +73,8 @@ func (s *CategoryService) Create(ctx context.Context, category *domain.Category,
 }
 
 // GetAll gets all categories
-func (s *CategoryService) GetAll(ctx context.Context) ([]*domain.Category, error) {
-	return s.categoryRepo.GetAll(ctx)
+func (s *CategoryService) GetAll(ctx context.Context, userID uuid.UUID) ([]*domain.Category, error) {
+	return s.categoryRepo.GetAll(ctx, userID)
 }
 
 // GetMainCategories gets main categories with optional filtering
@@ -89,25 +89,8 @@ func (s *CategoryService) GetSubCategories(ctx context.Context, parentID uuid.UU
 
 // GetCategoriesForUser gets categories accessible to a user
 func (s *CategoryService) GetCategoriesForUser(ctx context.Context, userID uuid.UUID, isAdmin bool) ([]*domain.Category, error) {
-	if isAdmin {
-		// Admins see all categories
-		return s.categoryRepo.GetAll(ctx)
-	}
-
-	// Regular users see default categories + their own custom categories
-	defaultCategories, err := s.categoryRepo.GetMainCategories(ctx, ptrBool(true), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	customCategories, err := s.categoryRepo.GetMainCategories(ctx, ptrBool(false), &userID)
-	if err != nil {
-		return nil, err
-	}
-
-	// Combine and return
-	allCategories := append(defaultCategories, customCategories...)
-	return allCategories, nil
+	// Use the GetAll method which now handles both defaults and user-created categories
+	return s.categoryRepo.GetAll(ctx, userID)
 }
 
 // Update updates a category with permission checks

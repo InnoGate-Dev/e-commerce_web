@@ -7,7 +7,7 @@ import (
 )
 
 type Category struct {
-	ID            int        `json:"id" db:"id"`
+	ID            uuid.UUID  `json:"id" db:"id"`
 	Name          string     `json:"name" db:"name" validate:"required"`
 	ParentID      *uuid.UUID `json:"parent_id,omitempty" db:"parent_id"`
 	IsDefault     bool       `json:"is_default" db:"is_default"`
@@ -50,7 +50,7 @@ type DeleteCategoryRequest struct {
 // ---------- Responses ----------
 
 type CategoryResponse struct {
-	ID            int                `json:"id"`
+	ID            uuid.UUID          `json:"id"`
 	Name          string             `json:"name"`
 	ParentID      *uuid.UUID         `json:"parent_id,omitempty"`
 	IsDefault     bool               `json:"is_default"`

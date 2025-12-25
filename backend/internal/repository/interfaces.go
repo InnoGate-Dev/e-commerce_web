@@ -26,7 +26,7 @@ type UserRepository interface {
 
 type CategoryRepository interface {
 	Create(ctx context.Context, category *domain.Category) error
-	GetAll(ctx context.Context) ([]*domain.Category, error)
+	GetAll(ctx context.Context, userID uuid.UUID) ([]*domain.Category, error)
 	GetMainCategories(ctx context.Context, isDefault *bool, createdBy *uuid.UUID) ([]*domain.Category, error)
 	GetSubCategories(ctx context.Context, parentID uuid.UUID) ([]*domain.Category, error)
 	Update(ctx context.Context, id uuid.UUID, updates map[string]any) error

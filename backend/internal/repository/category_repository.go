@@ -50,7 +50,7 @@ func (r *categoryRepository) Create(ctx context.Context, category *domain.Catego
 	}
 
 	// Update the category with generated data
-	category.ID = int(created.ID.ClockSequence()) // Convert UUID to int for compatibility
+	category.ID = created.ID // Use the actual UUID ID
 	category.CreatedAt = created.CreatedAt
 	category.UpdatedAt = created.UpdatedAt
 	if created.ParentID.Valid {
@@ -63,9 +63,9 @@ func (r *categoryRepository) Create(ctx context.Context, category *domain.Catego
 	return nil
 }
 
-// GetAll gets all categories
-func (r *categoryRepository) GetAll(ctx context.Context) ([]*domain.Category, error) {
-	dbCategories, err := r.queries.GetAllCategories(ctx)
+// GetAll gets all categories accessible to the user (defaults + user's custom)
+func (r *categoryRepository) GetAll(ctx context.Context, userID uuid.UUID) ([]*domain.Category, error) {
+	dbCategories, err := r.queries.GetAllCategories(ctx, uuid.NullUUID{UUID: userID, Valid: true})
 	if err != nil {
 		return nil, fmt.Errorf("failed to get all categories: %w", err)
 	}
@@ -190,7 +190,7 @@ func (r *categoryRepository) GetByIDAndCreator(ctx context.Context, id uuid.UUID
 
 func (r *categoryRepository) convertToCategory(c query.Category) *domain.Category {
 	category := &domain.Category{
-		ID:            int(c.ID.ClockSequence()),
+		ID:            c.ID, // Use the actual UUID ID
 		Name:          c.Name,
 		IsDefault:     c.IsDefault,
 		CategoryLevel: c.CategoryLevel,
