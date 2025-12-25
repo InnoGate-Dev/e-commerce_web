@@ -4,12 +4,45 @@ import { useAuth } from "../../contexts/AuthContext";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../components/ui/card";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "../../components/ui/alert-dialog";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "../../components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "../../components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "../../components/ui/alert-dialog";
 import { Badge } from "../../components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../components/ui/tabs";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/ui/select";
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "../../components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../../components/ui/select";
 import { Plus, Edit, Trash2, FolderTree, Folder, Search } from "lucide-react";
 import { toast } from "sonner";
 
@@ -28,7 +61,9 @@ export function CategoryManagement() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
   // Form states
-  const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<Category | null>(
+    null,
+  );
   const [formData, setFormData] = useState({
     name: "",
     category_level: "main" as "main" | "sub",
@@ -45,8 +80,11 @@ export function CategoryManagement() {
       setLoading(true);
       // Fetch categories based on active tab
       const isDefault = activeTab === "default" ? true : false;
-      const response = await categoryApi.getMainCategories(isDefault);
-      setCategories(response.categories || []);
+      const response = await categoryApi.getCategories();
+      response.data.is_default = isDefault;
+      //console.log(response);
+      //Backend returns {success: true, data: {categories: [...], ...}}
+      setCategories(response.data?.categories || response.categories || []);
     } catch (error) {
       console.error("Failed to fetch categories:", error);
       toast.error("Failed to load categories");
@@ -136,7 +174,7 @@ export function CategoryManagement() {
   };
 
   const filteredCategories = categories.filter((category) =>
-    category.name.toLowerCase().includes(searchQuery.toLowerCase())
+    category.name.toLowerCase().includes(searchQuery.toLowerCase()),
   );
 
   const canModify = (category: Category) => {
@@ -150,18 +188,27 @@ export function CategoryManagement() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight">Category Management</h2>
+          <h2 className="text-3xl font-bold tracking-tight">
+            Category Management
+          </h2>
           <p className="text-muted-foreground">
-            Manage your product categories {isAdmin && "and system default categories"}
+            Manage your product categories{" "}
+            {isAdmin && "and system default categories"}
           </p>
         </div>
-        <Button onClick={openCreateDialog}>
+        <Button
+          onClick={openCreateDialog}
+          disabled={activeTab === "default" && !isAdmin}
+        >
           <Plus className="mr-2 h-4 w-4" />
           Add Category
         </Button>
       </div>
 
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "default" | "custom")}>
+      <Tabs
+        value={activeTab}
+        onValueChange={(v) => setActiveTab(v as "default" | "custom")}
+      >
         <TabsList>
           <TabsTrigger value="default">
             <FolderTree className="mr-2 h-4 w-4" />
@@ -194,9 +241,13 @@ export function CategoryManagement() {
             <Card>
               <CardContent className="flex flex-col items-center justify-center py-12">
                 <FolderTree className="h-12 w-12 text-muted-foreground mb-4" />
-                <p className="text-lg font-medium">No default categories found</p>
+                <p className="text-lg font-medium">
+                  No default categories found
+                </p>
                 <p className="text-sm text-muted-foreground">
-                  {isAdmin ? "Create your first default category" : "No system categories available yet"}
+                  {isAdmin
+                    ? "Create your first default category"
+                    : "No system categories available yet"}
                 </p>
               </CardContent>
             </Card>
@@ -207,20 +258,40 @@ export function CategoryManagement() {
                   <CardHeader>
                     <div className="flex items-start justify-between">
                       <div className="space-y-1">
-                        <CardTitle className="text-lg">{category.name}</CardTitle>
+                        <CardTitle className="text-lg">
+                          {category.name}
+                        </CardTitle>
                         <CardDescription>
-                          <Badge variant={category.category_level === "main" ? "default" : "secondary"}>
-                            {category.category_level === "main" ? "Main Category" : "Sub-Category"}
+                          <Badge
+                            variant={
+                              category.category_level === "main"
+                                ? "default"
+                                : "secondary"
+                            }
+                          >
+                            {category.category_level === "main"
+                              ? "Main Category"
+                              : "Sub-Category"}
                           </Badge>
-                          <Badge variant="outline" className="ml-2">Default</Badge>
+                          <Badge variant="outline" className="ml-2">
+                            Default
+                          </Badge>
                         </CardDescription>
                       </div>
                       {canModify(category) && (
                         <div className="flex gap-1">
-                          <Button variant="ghost" size="icon" onClick={() => openEditDialog(category)}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openEditDialog(category)}
+                          >
                             <Edit className="h-4 w-4" />
                           </Button>
-                          <Button variant="ghost" size="icon" onClick={() => openDeleteDialog(category)}>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => openDeleteDialog(category)}
+                          >
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>
@@ -229,7 +300,8 @@ export function CategoryManagement() {
                   </CardHeader>
                   <CardContent>
                     <div className="text-xs text-muted-foreground">
-                      Created: {new Date(category.created_at).toLocaleDateString()}
+                      Created:{" "}
+                      {new Date(category.created_at).toLocaleDateString()}
                     </div>
                   </CardContent>
                 </Card>
@@ -276,19 +348,39 @@ export function CategoryManagement() {
                   <CardHeader>
                     <div className="flex items-start justify-between">
                       <div className="space-y-1">
-                        <CardTitle className="text-lg">{category.name}</CardTitle>
+                        <CardTitle className="text-lg">
+                          {category.name}
+                        </CardTitle>
                         <CardDescription>
-                          <Badge variant={category.category_level === "main" ? "default" : "secondary"}>
-                            {category.category_level === "main" ? "Main Category" : "Sub-Category"}
+                          <Badge
+                            variant={
+                              category.category_level === "main"
+                                ? "default"
+                                : "secondary"
+                            }
+                          >
+                            {category.category_level === "main"
+                              ? "Main Category"
+                              : "Sub-Category"}
                           </Badge>
-                          <Badge variant="outline" className="ml-2">Custom</Badge>
+                          <Badge variant="outline" className="ml-2">
+                            Custom
+                          </Badge>
                         </CardDescription>
                       </div>
                       <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" onClick={() => openEditDialog(category)}>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => openEditDialog(category)}
+                        >
                           <Edit className="h-4 w-4" />
                         </Button>
-                        <Button variant="ghost" size="icon" onClick={() => openDeleteDialog(category)}>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => openDeleteDialog(category)}
+                        >
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
@@ -296,7 +388,8 @@ export function CategoryManagement() {
                   </CardHeader>
                   <CardContent>
                     <div className="text-xs text-muted-foreground">
-                      Created: {new Date(category.created_at).toLocaleDateString()}
+                      Created:{" "}
+                      {new Date(category.created_at).toLocaleDateString()}
                     </div>
                   </CardContent>
                 </Card>
@@ -312,7 +405,8 @@ export function CategoryManagement() {
           <DialogHeader>
             <DialogTitle>Create New Category</DialogTitle>
             <DialogDescription>
-              Add a new {activeTab === "default" ? "default" : "custom"} category to organize your products
+              Add a new {activeTab === "default" ? "default" : "custom"}{" "}
+              category to organize your products
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
@@ -321,7 +415,9 @@ export function CategoryManagement() {
               <Input
                 id="name"
                 value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                onChange={(e) =>
+                  setFormData({ ...formData, name: e.target.value })
+                }
                 placeholder="e.g., Electronics, Fashion, Home & Garden"
               />
             </div>
@@ -329,7 +425,9 @@ export function CategoryManagement() {
               <Label htmlFor="category_level">Category Level</Label>
               <Select
                 value={formData.category_level}
-                onValueChange={(value: "main" | "sub") => setFormData({ ...formData, category_level: value })}
+                onValueChange={(value: "main" | "sub") =>
+                  setFormData({ ...formData, category_level: value })
+                }
               >
                 <SelectTrigger>
                   <SelectValue />
@@ -345,7 +443,9 @@ export function CategoryManagement() {
                 <Label htmlFor="parent_id">Parent Category</Label>
                 <Select
                   value={formData.parent_id}
-                  onValueChange={(value) => setFormData({ ...formData, parent_id: value })}
+                  onValueChange={(value) =>
+                    setFormData({ ...formData, parent_id: value })
+                  }
                 >
                   <SelectTrigger>
                     <SelectValue placeholder="Select parent category" />
@@ -368,7 +468,9 @@ export function CategoryManagement() {
                   type="checkbox"
                   id="is_default"
                   checked={formData.is_default}
-                  onChange={(e) => setFormData({ ...formData, is_default: e.target.checked })}
+                  onChange={(e) =>
+                    setFormData({ ...formData, is_default: e.target.checked })
+                  }
                   className="h-4 w-4 rounded border-gray-300"
                 />
                 <Label htmlFor="is_default" className="font-normal">
@@ -378,7 +480,10 @@ export function CategoryManagement() {
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
+            <Button
+              variant="outline"
+              onClick={() => setIsCreateDialogOpen(false)}
+            >
               Cancel
             </Button>
             <Button onClick={handleCreate} disabled={!formData.name}>
@@ -401,13 +506,18 @@ export function CategoryManagement() {
               <Input
                 id="edit-name"
                 value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                onChange={(e) =>
+                  setFormData({ ...formData, name: e.target.value })
+                }
                 placeholder="Category name"
               />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setIsEditDialogOpen(false)}>
+            <Button
+              variant="outline"
+              onClick={() => setIsEditDialogOpen(false)}
+            >
               Cancel
             </Button>
             <Button onClick={handleUpdate} disabled={!formData.name}>
@@ -418,19 +528,27 @@ export function CategoryManagement() {
       </Dialog>
 
       {/* Delete Confirmation Dialog */}
-      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+      <AlertDialog
+        open={isDeleteDialogOpen}
+        onOpenChange={setIsDeleteDialogOpen}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete the category "{selectedCategory?.name}".
-              {selectedCategory?.category_level === "main" && " All sub-categories will also be deleted."}
+              This will permanently delete the category "
+              {selectedCategory?.name}".
+              {selectedCategory?.category_level === "main" &&
+                " All sub-categories will also be deleted."}
               This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+            <AlertDialogAction
+              onClick={handleDelete}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>

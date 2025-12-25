@@ -122,8 +122,13 @@ func (h *CategoryHandler) GetCategories(w http.ResponseWriter, r *http.Request) 
 		}
 		
 		var createdBy *uuid.UUID
-		if !isAdmin && (isDefault == nil || !*isDefault) {
-			// Non-admin users only see default + their own custom categories
+		if isDefault != nil && !*isDefault {
+			// When explicitly fetching custom categories (is_default=false),
+			// everyone (including admins) should only see their own
+			createdBy = &userID
+		} else if !isAdmin && (isDefault == nil) {
+			// Non-admins fetching all categories should see defaults + their custom
+			// This case is handled by GetCategoriesForUser instead
 			createdBy = &userID
 		}
 		
@@ -287,11 +292,11 @@ func (h *CategoryHandler) DeleteCategory(w http.ResponseWriter, r *http.Request)
 
 // RegisterRoutes registers category routes
 func (h *CategoryHandler) RegisterCategoryRoutes(router *mux.Router) {
-	router.HandleFunc("/categories", h.GetCategories).Methods("GET")
-	router.HandleFunc("/categories", h.CreateCategory).Methods("POST")
-	router.HandleFunc("/categories/{id}", h.GetCategoryByID).Methods("GET")
-	router.HandleFunc("/categories/{id}", h.UpdateCategory).Methods("PUT")
-	router.HandleFunc("/categories/{id}", h.DeleteCategory).Methods("DELETE")
+	router.HandleFunc("/categories", h.GetCategories).Methods("GET", "OPTIONS")
+	router.HandleFunc("/categories", h.CreateCategory).Methods("POST", "OPTIONS")
+	router.HandleFunc("/categories/{id}", h.GetCategoryByID).Methods("GET", "OPTIONS")
+	router.HandleFunc("/categories/{id}", h.UpdateCategory).Methods("PUT", "OPTIONS")
+	router.HandleFunc("/categories/{id}", h.DeleteCategory).Methods("DELETE", "OPTIONS")
 }
 
 // Helper functions

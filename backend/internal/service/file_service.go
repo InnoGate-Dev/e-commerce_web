@@ -177,6 +177,29 @@ func (s *FileService) DeleteProfileImage(filename string) error {
 	return utils.DeleteImageFromGCS(imageURL, s.gcsCredentialsPath, s.gcsBucketName)
 }
 
+// DeleteImageFromGCS deletes an image from GCS given its object path or URL
+// objectRef can be either an object path (e.g., "business_logo/file.jpg") or a full GCS URL
+func (s *FileService) DeleteImageFromGCS(objectRef string) error {
+	if objectRef == "" {
+		return nil // Nothing to delete
+	}
+
+	var objectName string
+	
+	// Check if it's already an object path (doesn't start with http)
+	if !strings.HasPrefix(objectRef, "http") {
+		objectName = objectRef
+	} else {
+		// Extract object path from URL
+		objectName = s.extractObjectNameFromGCSURL(objectRef)
+		if objectName == "" {
+			return fmt.Errorf("failed to extract object name from URL: %s", objectRef)
+		}
+	}
+
+	return utils.DeleteImageFromGCS(objectName, s.gcsCredentialsPath, s.gcsBucketName)
+}
+
 // IsValidImageType checks if the file has a valid image extension
 func (s *FileService) IsValidImageType(filename string) bool {
 	ext := strings.ToLower(filepath.Ext(filename))

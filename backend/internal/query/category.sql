@@ -12,17 +12,17 @@ INSERT INTO category (
 RETURNING *;
 
 -- name: GetAllCategories :many
-SELECT * FROM category ORDER BY category_level, name;
+SELECT * FROM category WHERE created_by = $1 OR is_default = TRUE;
 
 -- name: GetMainCategories :many
-SELECT * FROM category 
+SELECT * FROM category
 WHERE category_level = 'main'
 AND ($1::boolean IS NULL OR is_default = $1)
 AND ($2::uuid IS NULL OR created_by = $2)
 ORDER BY is_default DESC, name;
 
 -- name: GetSubCategories :many
-SELECT * FROM category 
+SELECT * FROM category
 WHERE category_level = 'sub'
 AND parent_id = $1
 ORDER BY name;

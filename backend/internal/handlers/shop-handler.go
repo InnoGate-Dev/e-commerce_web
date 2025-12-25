@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -169,6 +170,24 @@ func (h *ShopHandler) GetUserShops(w http.ResponseWriter, r *http.Request) {
 // GetAllShops handles getting all shops with filtering
 func (h *ShopHandler) GetAllShops(w http.ResponseWriter, r *http.Request) {
 	// Parse pagination parameters
+	vars := mux.Vars(r)
+	idStr, ok := vars["userid"]
+	if !ok {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "user ID is required")
+		return
+	}
+
+	id, err := uuid.Parse(idStr)
+	if err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid user ID format")
+		return
+	}
+
+	shop, err := h.shopService.GetShop(r.Context(), id)
+	if err != nil {
+		sendErrorResponse(w, http.StatusNotFound, err, "Shop not found")
+		return
+	}
 	page := 1
 	limit := 10
 	if pageStr := r.URL.Query().Get("page"); pageStr != "" {
@@ -223,7 +242,7 @@ func (h *ShopHandler) UpdateShop(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 	idStr, ok := vars["id"]
 	if !ok {
-			sendErrorResponse(w, http.StatusBadRequest, nil, "Shop ID is required")
+		sendErrorResponse(w, http.StatusBadRequest, nil, "Shop ID is required")
 		return
 	}
 
@@ -233,11 +252,24 @@ func (h *ShopHandler) UpdateShop(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Get current shop to check for existing images
+	currentShop, err := h.shopService.GetShop(r.Context(), id)
+	if err != nil {
+		sendErrorResponse(w, http.StatusNotFound, err, "Shop not found")
+		return
+	}
+
+	// Verify shop belongs to seller
+	if currentShop.SellerID != userID {
+		sendErrorResponse(w, http.StatusForbidden, nil, "You do not have permission to update this shop")
+		return
+	}
+
 	var req domain.UpdateShopRequest
-	
+
 	// Check Content-Type to determine how to parse the request
 	contentType := r.Header.Get("Content-Type")
-	
+
 	if strings.HasPrefix(contentType, "multipart/form-data") {
 		// Handle multipart form data (with file uploads)
 		if err := r.ParseMultipartForm(10 << 20); err != nil { // 10MB max
@@ -264,6 +296,14 @@ func (h *ShopHandler) UpdateShop(w http.ResponseWriter, r *http.Request) {
 		logoFile, logoHeader, err := r.FormFile("logo")
 		if err == nil {
 			defer logoFile.Close()
+
+			// Delete old logo before uploading new one
+			if currentShop.Logo != nil && *currentShop.Logo != "" {
+				if err := h.fileService.DeleteImageFromGCS(*currentShop.Logo); err != nil {
+					log.Printf("[WARNING] Failed to delete old logo: %v\n", err)
+				}
+			}
+
 			logoImageInfo, err := h.fileService.SaveLogoImage(logoFile, logoHeader)
 			if err != nil {
 				sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to save logo image")
@@ -278,6 +318,14 @@ func (h *ShopHandler) UpdateShop(w http.ResponseWriter, r *http.Request) {
 		bannerFile, bannerHeader, err := r.FormFile("banner")
 		if err == nil {
 			defer bannerFile.Close()
+
+			// Delete old banner before uploading new one
+			if currentShop.Banner != nil && *currentShop.Banner != "" {
+				if err := h.fileService.DeleteImageFromGCS(*currentShop.Banner); err != nil {
+					log.Printf("[WARNING] Failed to delete old banner: %v\n", err)
+				}
+			}
+
 			bannerImageInfo, err := h.fileService.SaveBannerImage(bannerFile, bannerHeader)
 			if err != nil {
 				sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to save banner image")
@@ -348,7 +396,7 @@ func (h *ShopHandler) DeleteShop(w http.ResponseWriter, r *http.Request) {
 // RegisterShopRoutes registers shop-related routes
 func (h *ShopHandler) RegisterShopRoutes(router *mux.Router) {
 	router.HandleFunc("/shops", h.CreateShop).Methods("POST", "OPTIONS")
-	router.HandleFunc("/shops", h.GetAllShops).Methods("GET", "OPTIONS")
+	router.HandleFunc("/shops/{userid}", h.GetAllShops).Methods("GET", "OPTIONS")
 	router.HandleFunc("/shops/my-shops", h.GetUserShops).Methods("GET", "OPTIONS")
 	router.HandleFunc("/shops/{id}", h.GetShop).Methods("GET", "OPTIONS")
 	router.HandleFunc("/shops/{id}", h.UpdateShop).Methods("PUT", "OPTIONS")

@@ -1,7 +1,7 @@
 import { authService } from './auth/auth';
 
 // Get backend URL from environment variables or use a default
-const API_BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:18080';
+const API_BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:18081';
 
 // Profile API interfaces
 export interface UserProfile {

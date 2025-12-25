@@ -193,6 +193,18 @@ func (s *ShopService) DeleteShop(ctx context.Context, shopID uuid.UUID, sellerID
 		return fmt.Errorf("unauthorized: shop does not belong to seller")
 	}
 
+	// Delete associated images from GCS
+	if shop.Logo != nil && *shop.Logo != "" {
+		if err := s.fileService.DeleteImageFromGCS(*shop.Logo); err != nil {
+			fmt.Printf("[WARNING] Failed to delete shop logo: %v\n", err)
+		}
+	}
+	if shop.Banner != nil && *shop.Banner != "" {
+		if err := s.fileService.DeleteImageFromGCS(*shop.Banner); err != nil {
+			fmt.Printf("[WARNING] Failed to delete shop banner: %v\n", err)
+		}
+	}
+
 	if err := s.shopRepo.Delete(ctx, shopID); err != nil {
 		return fmt.Errorf("failed to delete shop: %w", err)
 	}

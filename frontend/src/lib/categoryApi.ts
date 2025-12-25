@@ -1,12 +1,7 @@
-import axios from 'axios';
-import { authService } from './auth/auth';
+import axios from "axios";
+import { authService } from "./auth/auth";
 
-const API_BASE_URL = 'http://localhost:18081/api';
-
-// Get auth token from localStorage using authService
-const getAuthToken = () => {
-  return authService.getToken();
-};
+const API_BASE_URL = "http://localhost:18081/api";
 
 // Category API interfaces
 export interface Category {
@@ -15,7 +10,7 @@ export interface Category {
   parent_id?: string;
   is_default: boolean;
   created_by?: string;
-  category_level: 'main' | 'sub';
+  category_level: "main" | "sub";
   sub_categories?: Category[];
   created_at: string;
   updated_at: string;
@@ -24,7 +19,7 @@ export interface Category {
 export interface CreateCategoryRequest {
   name: string;
   parent_id?: string;
-  category_level: 'main' | 'sub';
+  category_level: "main" | "sub";
   is_default?: boolean;
 }
 
@@ -39,96 +34,64 @@ export interface ListCategoriesResponse {
   page_size: number;
 }
 
-// Category API functions
+// Single endpoint for all category operations
+const CATEGORIES_ENDPOINT = `${API_BASE_URL}/categories`;
+
+// Helper to get auth headers
+const getAuthHeaders = () => {
+  const token = authService.getToken();
+  return {
+    Authorization: `Bearer ${token}`,
+    "Content-Type": "application/json",
+  };
+};
+
+// Category API functions - all using the single /categories endpoint
 export const categoryApi = {
-  // Get all categories with optional filtering
-  getCategories: async (params?: {
-    category_level?: 'main' | 'sub';
-    is_default?: boolean;
-    parent_id?: string;
-    page?: number;
-    page_size?: number;
-  }): Promise<ListCategoriesResponse> => {
-    const token = getAuthToken();
-    const response = await axios.get(`${API_BASE_URL}/categories`, {
-      params: params || {},
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
+  // Get categories with optional filtering (single endpoint with query params)
+  getCategories: async (): Promise<ListCategoriesResponse> => {
+    //console.log('🔑 Auth token:', authService.getToken() ? 'Present' : 'Missing');
+
+    const response = await axios.get(CATEGORIES_ENDPOINT, {
+      headers: getAuthHeaders(),
     });
+
     return response.data;
   },
 
-  // Get main categories only
-  getMainCategories: async (isDefault?: boolean): Promise<ListCategoriesResponse> => {
-    const token = getAuthToken();
-    const params: any = { category_level: 'main' };
-    if (isDefault !== undefined) {
-      params.is_default = isDefault;
-    }
-    const response = await axios.get(`${API_BASE_URL}/categories`, {
-      params,
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-    return response.data;
-  },
-
-  // Get sub-categories for a parent
-  getSubCategories: async (parentId: string): Promise<ListCategoriesResponse> => {
-    const token = getAuthToken();
-    const response = await axios.get(`${API_BASE_URL}/categories`, {
-      params: { parent_id: parentId },
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-    return response.data;
-  },
-
-  // Get a single category by ID
+  // Get a single category by ID (different endpoint)
   getCategoryById: async (id: string): Promise<Category> => {
-    const token = getAuthToken();
-    const response = await axios.get(`${API_BASE_URL}/categories/${id}`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
+    const response = await axios.get(`${CATEGORIES_ENDPOINT}/${id}`, {
+      headers: getAuthHeaders(),
     });
     return response.data;
   },
 
-  // Create a new category (main or sub)
-  createCategory: async (categoryData: CreateCategoryRequest): Promise<Category> => {
-    const token = getAuthToken();
-    const response = await axios.post(`${API_BASE_URL}/categories`, categoryData, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
+  // Create a new category
+  createCategory: async (
+    categoryData: CreateCategoryRequest,
+  ): Promise<Category> => {
+    const response = await axios.post(CATEGORIES_ENDPOINT, categoryData, {
+      headers: getAuthHeaders(),
     });
     return response.data;
   },
 
   // Update a category
-  updateCategory: async (id: string, updates: UpdateCategoryRequest): Promise<{ message: string }> => {
-    const token = getAuthToken();
-    const response = await axios.put(`${API_BASE_URL}/categories/${id}`, updates, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-        'Content-Type': 'application/json',
-      },
+  updateCategory: async (
+    id: string,
+    updates: UpdateCategoryRequest,
+  ): Promise<{ message: string }> => {
+    const response = await axios.put(`${CATEGORIES_ENDPOINT}/${id}`, updates, {
+      headers: getAuthHeaders(),
     });
     return response.data;
   },
 
   // Delete a category
   deleteCategory: async (id: string): Promise<{ message: string }> => {
-    const token = getAuthToken();
-    const response = await axios.delete(`${API_BASE_URL}/categories/${id}`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
+    const response = await axios.delete(`${CATEGORIES_ENDPOINT}/${id}`, {
+      headers: getAuthHeaders(),
     });
     return response.data;
   },

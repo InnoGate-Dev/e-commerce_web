@@ -130,10 +130,16 @@ func CORS(config *CORSConfig) func(http.Handler) http.Handler {
 				if config.MaxAge > 0 {
 					w.Header().Set("Access-Control-Max-Age", strconv.Itoa(config.MaxAge))
 				}
-			}
-
-			// Handle preflight request - must be after setting headers
-			if r.Method == http.MethodOptions {
+				
+				// Handle preflight request - must be after setting headers
+				// Return immediately for OPTIONS to prevent auth middleware from running
+				if r.Method == http.MethodOptions {
+					w.WriteHeader(http.StatusNoContent)
+					return
+				}
+			} else if r.Method == http.MethodOptions {
+				// Even if origin not explicitly allowed, still respond to OPTIONS
+				// This helps with debugging CORS issues
 				w.WriteHeader(http.StatusNoContent)
 				return
 			}
