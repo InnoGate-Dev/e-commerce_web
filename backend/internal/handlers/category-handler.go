@@ -2,8 +2,10 @@ package handlers
 
 import (
 	"ecommce-backend/internal/domain"
+	"ecommce-backend/internal/middleware"
 	"ecommce-backend/internal/service"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -303,30 +305,11 @@ func (h *CategoryHandler) RegisterCategoryRoutes(router *mux.Router) {
 
 func getUserInfoFromContext(r *http.Request) (uuid.UUID, bool) {
 	// Extract user info from context (set by auth middleware)
-	// This is a placeholder - adjust based on your actual auth implementation
-	userIDVal := r.Context().Value("user_id")
-	isAdminVal := r.Context().Value("is_admin")
-	
-	var userID uuid.UUID
-	var isAdmin bool
-	
-	if userIDVal != nil {
-		if id, ok := userIDVal.(uuid.UUID); ok {
-			userID = id
-		} else if id, ok := userIDVal.(string); ok {
-			parsed, err := uuid.Parse(id)
-			if err == nil {
-				userID = parsed
-			}
-		}
-	}
-	
-	if isAdminVal != nil {
-		if admin, ok := isAdminVal.(bool); ok {
-			isAdmin = admin
-		}
-	}
-	
+	userID, _ := middleware.GetUserIDFromContext(r.Context())
+	isAdmin, _ := middleware.GetIsAdminFromContext(r.Context())
+	fmt.Println("123232321321")
+	fmt.Println(userID)
+	fmt.Println(isAdmin)
 	return userID, isAdmin
 }
 
