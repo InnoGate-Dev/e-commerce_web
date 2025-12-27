@@ -37,7 +37,7 @@ func NewServiceContainer(
 	return &ServiceContainer{
 		UserService:        NewUserService(userRepo),
 		CategoryService:    NewCategoryService(categoryRepo),
-		ProductService:     NewProductService(productRepo, categoryRepo, userRepo),
+		ProductService:     NewProductService(productRepo, categoryRepo, userRepo, fileService),
 		ShopService:        NewShopService(shopRepo, userRepo, fileService),
 		QuotationService:   NewQuotationService(quotationRepo, productRepo, userRepo),
 		OrderService:       NewOrderService(orderRepo, productRepo, userRepo),

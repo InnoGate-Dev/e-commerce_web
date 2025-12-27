@@ -180,6 +180,7 @@ func (s *FileService) DeleteProfileImage(filename string) error {
 // DeleteImageFromGCS deletes an image from GCS given its object path or URL
 // objectRef can be either an object path (e.g., "business_logo/file.jpg") or a full GCS URL
 func (s *FileService) DeleteImageFromGCS(objectRef string) error {
+	fmt.Println("Deleting image from GCS: ", objectRef)
 	if objectRef == "" {
 		return nil // Nothing to delete
 	}

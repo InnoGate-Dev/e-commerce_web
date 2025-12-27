@@ -28,11 +28,13 @@ type CategoryRepository interface {
 	Create(ctx context.Context, category *domain.Category) error
 	GetAll(ctx context.Context, userID uuid.UUID) ([]*domain.Category, error)
 	GetMainCategories(ctx context.Context, isDefault *bool, createdBy *uuid.UUID) ([]*domain.Category, error)
-	GetSubCategories(ctx context.Context, parentID uuid.UUID) ([]*domain.Category, error)
+	GetSubCategories(ctx context.Context, parentID uuid.UUID, userID uuid.UUID) ([]*domain.Category, error)
 	Update(ctx context.Context, id uuid.UUID, updates map[string]any) error
 	Delete(ctx context.Context, id uuid.UUID) error
 	GetByID(ctx context.Context, id uuid.UUID) (*domain.Category, error)
 	GetByIDAndCreator(ctx context.Context, id uuid.UUID, createdBy uuid.UUID) (*domain.Category, error)
+	GetDefaultCategories(ctx context.Context) ([]*domain.Category, error)
+	GetUserCustomCategories(ctx context.Context, userID uuid.UUID) ([]*domain.Category, error)
 }
 
 type ProductRepository interface {

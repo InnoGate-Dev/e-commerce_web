@@ -43,7 +43,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../../components/ui/select";
-import { Plus, Edit, Trash2, FolderTree, Folder, Search } from "lucide-react";
+import { Plus, Edit, Trash2, FolderTree, Folder, Search, ChevronDown, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 
 export function CategoryManagement() {
@@ -54,6 +54,7 @@ export function CategoryManagement() {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeTab, setActiveTab] = useState<"default" | "custom">("default");
+  const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({});
 
   // Dialog states
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
@@ -78,13 +79,13 @@ export function CategoryManagement() {
   const fetchCategories = async () => {
     try {
       setLoading(true);
-      // Fetch categories based on active tab
-      const isDefault = activeTab === "default" ? true : false;
-      const response = await categoryApi.getCategories();
-      response.data.is_default = isDefault;
-      //console.log(response);
-      //Backend returns {success: true, data: {categories: [...], ...}}
-      setCategories(response.data?.categories || response.categories || []);
+      // Pass is_default parameter based on active tab
+      const isDefault = activeTab === "default";
+      console.log(`🔍 Fetching categories with is_default=${isDefault}`);
+      const response = await categoryApi.getCategories(isDefault);
+      console.log(`📦 API Response:`, response);
+      console.log(`📋 Categories:`, response.data?.categories);
+      setCategories(response.data?.categories || []);
     } catch (error) {
       console.error("Failed to fetch categories:", error);
       toast.error("Failed to load categories");
@@ -252,60 +253,136 @@ export function CategoryManagement() {
               </CardContent>
             </Card>
           ) : (
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {filteredCategories.map((category) => (
-                <Card key={category.id}>
-                  <CardHeader>
-                    <div className="flex items-start justify-between">
-                      <div className="space-y-1">
-                        <CardTitle className="text-lg">
-                          {category.name}
-                        </CardTitle>
-                        <CardDescription>
-                          <Badge
-                            variant={
-                              category.category_level === "main"
-                                ? "default"
-                                : "secondary"
-                            }
-                          >
-                            {category.category_level === "main"
-                              ? "Main Category"
-                              : "Sub-Category"}
-                          </Badge>
-                          <Badge variant="outline" className="ml-2">
-                            Default
-                          </Badge>
-                        </CardDescription>
-                      </div>
-                      {canModify(category) && (
-                        <div className="flex gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openEditDialog(category)}
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => openDeleteDialog(category)}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+            <div className="space-y-2">
+              {filteredCategories
+                .filter((c) => c.category_level === "main")
+                .map((category) => {
+                  const subCategories = filteredCategories.filter(
+                    (c) => c.parent_id === category.id.toString()
+                  );
+                  const isExpanded = expandedCategories[category.id.toString()] || false;
+                  const toggleExpand = () => {
+                    setExpandedCategories(prev => ({
+                      ...prev,
+                      [category.id.toString()]: !isExpanded
+                    }));
+                  };
+
+                  return (
+                    <div key={category.id}>
+                      {/* Main Category */}
+                      <Card>
+                        <CardHeader className="py-3">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3 flex-1">
+                              {subCategories.length > 0 && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-6 w-6"
+                                  onClick={toggleExpand}
+                                >
+                                  {isExpanded ? (
+                                    <ChevronDown className="h-4 w-4" />
+                                  ) : (
+                                    <ChevronRight className="h-4 w-4" />
+                                  )}
+                                </Button>
+                              )}
+                              <div className="flex-1">
+                                <div className="flex items-center gap-2">
+                                  <CardTitle className="text-base">
+                                    {category.name}
+                                  </CardTitle>
+                                  <Badge variant="default">Main</Badge>
+                                  <Badge variant="outline">Default</Badge>
+                                  {subCategories.length > 0 && (
+                                    <Badge variant="secondary">
+                                      {subCategories.length} sub
+                                    </Badge>
+                                  )}
+                                </div>
+                                <p className="text-xs text-muted-foreground mt-1">
+                                  Created:{" "}
+                                  {new Date(category.created_at).toLocaleDateString()}
+                                </p>
+                              </div>
+                            </div>
+                            {canModify(category) && (
+                              <div className="flex gap-1">
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => openEditDialog(category)}
+                                >
+                                  <Edit className="h-4 w-4" />
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => openDeleteDialog(category)}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        </CardHeader>
+                      </Card>
+
+                      {/* Sub-categories */}
+                      {isExpanded && subCategories.length > 0 && (
+                        <div className="ml-12 mt-2 space-y-2">
+                          {subCategories.map((subCat) => (
+                            <Card key={subCat.id} className="bg-muted/30">
+                              <CardHeader className="py-2">
+                                <div className="flex items-center justify-between">
+                                  <div className="flex-1">
+                                    <div className="flex items-center gap-2">
+                                      <CardTitle className="text-sm">
+                                        {subCat.name}
+                                      </CardTitle>
+                                      <Badge variant="secondary" className="text-xs">
+                                        Sub
+                                      </Badge>
+                                      <Badge variant="outline" className="text-xs">
+                                        Default
+                                      </Badge>
+                                    </div>
+                                    <p className="text-xs text-muted-foreground mt-1">
+                                      Created:{" "}
+                                      {new Date(subCat.created_at).toLocaleDateString()}
+                                    </p>
+                                  </div>
+                                  {canModify(subCat) && (
+                                    <div className="flex gap-1">
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-7 w-7"
+                                        onClick={() => openEditDialog(subCat)}
+                                      >
+                                        <Edit className="h-3 w-3" />
+                                      </Button>
+                                      <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-7 w-7"
+                                        onClick={() => openDeleteDialog(subCat)}
+                                      >
+                                        <Trash2 className="h-3 w-3" />
+                                      </Button>
+                                    </div>
+                                  )}
+                                </div>
+                              </CardHeader>
+                            </Card>
+                          ))}
                         </div>
                       )}
                     </div>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-xs text-muted-foreground">
-                      Created:{" "}
-                      {new Date(category.created_at).toLocaleDateString()}
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+                  );
+                })}
             </div>
           )}
         </TabsContent>
@@ -342,58 +419,132 @@ export function CategoryManagement() {
               </CardContent>
             </Card>
           ) : (
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {filteredCategories.map((category) => (
-                <Card key={category.id}>
-                  <CardHeader>
-                    <div className="flex items-start justify-between">
-                      <div className="space-y-1">
-                        <CardTitle className="text-lg">
-                          {category.name}
-                        </CardTitle>
-                        <CardDescription>
-                          <Badge
-                            variant={
-                              category.category_level === "main"
-                                ? "default"
-                                : "secondary"
-                            }
-                          >
-                            {category.category_level === "main"
-                              ? "Main Category"
-                              : "Sub-Category"}
-                          </Badge>
-                          <Badge variant="outline" className="ml-2">
-                            Custom
-                          </Badge>
-                        </CardDescription>
-                      </div>
-                      <div className="flex gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openEditDialog(category)}
-                        >
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => openDeleteDialog(category)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
+            <div className="space-y-2">
+              {filteredCategories
+                .filter((c) => c.category_level === "main")
+                .map((category) => {
+                  const subCategories = filteredCategories.filter(
+                    (c) => c.parent_id === category.id.toString()
+                  );
+                  const isExpanded = expandedCategories[category.id.toString()] || false;
+                  const toggleExpand = () => {
+                    setExpandedCategories(prev => ({
+                      ...prev,
+                      [category.id.toString()]: !isExpanded
+                    }));
+                  };
+
+                  return (
+                    <div key={category.id}>
+                      {/* Main Category */}
+                      <Card>
+                        <CardHeader className="py-3">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3 flex-1">
+                              {subCategories.length > 0 && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-6 w-6"
+                                  onClick={toggleExpand}
+                                >
+                                  {isExpanded ? (
+                                    <ChevronDown className="h-4 w-4" />
+                                  ) : (
+                                    <ChevronRight className="h-4 w-4" />
+                                  )}
+                                </Button>
+                              )}
+                              <div className="flex-1">
+                                <div className="flex items-center gap-2">
+                                  <CardTitle className="text-base">
+                                    {category.name}
+                                  </CardTitle>
+                                  <Badge variant="default">Main</Badge>
+                                  <Badge variant="outline">Custom</Badge>
+                                  {subCategories.length > 0 && (
+                                    <Badge variant="secondary">
+                                      {subCategories.length} sub
+                                    </Badge>
+                                  )}
+                                </div>
+                                <p className="text-xs text-muted-foreground mt-1">
+                                  Created:{" "}
+                                  {new Date(category.created_at).toLocaleDateString()}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex gap-1">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => openEditDialog(category)}
+                              >
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => openDeleteDialog(category)}
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        </CardHeader>
+                      </Card>
+
+                      {/* Sub-categories */}
+                      {isExpanded && subCategories.length > 0 && (
+                        <div className="ml-12 mt-2 space-y-2">
+                          {subCategories.map((subCat) => (
+                            <Card key={subCat.id} className="bg-muted/30">
+                              <CardHeader className="py-2">
+                                <div className="flex items-center justify-between">
+                                  <div className="flex-1">
+                                    <div className="flex items-center gap-2">
+                                      <CardTitle className="text-sm">
+                                        {subCat.name}
+                                      </CardTitle>
+                                      <Badge variant="secondary" className="text-xs">
+                                        Sub
+                                      </Badge>
+                                      <Badge variant="outline" className="text-xs">
+                                        Custom
+                                      </Badge>
+                                    </div>
+                                    <p className="text-xs text-muted-foreground mt-1">
+                                      Created:{" "}
+                                      {new Date(subCat.created_at).toLocaleDateString()}
+                                    </p>
+                                  </div>
+                                  <div className="flex gap-1">
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-7 w-7"
+                                      onClick={() => openEditDialog(subCat)}
+                                    >
+                                      <Edit className="h-3 w-3" />
+                                    </Button>
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-7 w-7"
+                                      onClick={() => openDeleteDialog(subCat)}
+                                    >
+                                      <Trash2 className="h-3 w-3" />
+                                    </Button>
+                                  </div>
+                                </div>
+                              </CardHeader>
+                            </Card>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="text-xs text-muted-foreground">
-                      Created:{" "}
-                      {new Date(category.created_at).toLocaleDateString()}
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
+                  );
+                })}
             </div>
           )}
         </TabsContent>

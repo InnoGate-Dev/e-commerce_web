@@ -108,15 +108,17 @@ func (h *CategoryHandler) GetCategories(w http.ResponseWriter, r *http.Request) 
 
 	// Handle different query types
 	if parentIDStr != "" {
-		// Get sub-categories for a parent
+		// Get sub-categories for a parent (filtered by user)
+		fmt.Printf("📁 Handler: Fetching sub-categories for parent_id=%s\n", parentIDStr)
 		parentID, parseErr := uuid.Parse(parentIDStr)
 		if parseErr != nil {
 			sendErrorResponse(w, http.StatusBadRequest, parseErr, "Invalid parent_id format")
 			return
 		}
-		categories, err = h.categoryService.GetSubCategories(r.Context(), parentID)
+		categories, err = h.categoryService.GetSubCategories(r.Context(), parentID, userID)
 	} else if categoryLevel == "main" {
 		// Get main categories
+		fmt.Printf("📂 Handler: Fetching main categories with is_default=%s\n", isDefaultStr)
 		var isDefault *bool
 		if isDefaultStr != "" {
 			val := isDefaultStr == "true"
@@ -135,8 +137,22 @@ func (h *CategoryHandler) GetCategories(w http.ResponseWriter, r *http.Request) 
 		}
 		
 		categories, err = h.categoryService.GetMainCategories(r.Context(), isDefault, createdBy)
+	} else if isDefaultStr != "" {
+		// Filter by is_default when no category_level specified
+		fmt.Printf("🔍 Handler: Filtering by is_default=%s (no category_level)\n", isDefaultStr)
+		isDefaultBool := isDefaultStr == "true"
+		if isDefaultBool {
+			// Get only default categories
+			fmt.Println("✅ Calling GetDefaultCategories")
+			categories, err = h.categoryService.GetDefaultCategories(r.Context())
+		} else {
+			// Get only user's custom categories
+			fmt.Printf("👤 Calling GetUserCustomCategories for user=%s\n", userID)
+			categories, err = h.categoryService.GetUserCustomCategories(r.Context(), userID)
+		}
 	} else {
 		// Get all categories accessible to user
+		fmt.Printf("📋 Handler: Getting all categories for user=%s (isAdmin=%v)\n", userID, isAdmin)
 		categories, err = h.categoryService.GetCategoriesForUser(r.Context(), userID, isAdmin)
 	}
 

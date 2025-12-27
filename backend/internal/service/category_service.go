@@ -82,9 +82,9 @@ func (s *CategoryService) GetMainCategories(ctx context.Context, isDefault *bool
 	return s.categoryRepo.GetMainCategories(ctx, isDefault, createdBy)
 }
 
-// GetSubCategories gets sub-categories for a parent
-func (s *CategoryService) GetSubCategories(ctx context.Context, parentID uuid.UUID) ([]*domain.Category, error) {
-	return s.categoryRepo.GetSubCategories(ctx, parentID)
+// GetSubCategories gets sub-categories for a parent (filtered by user)
+func (s *CategoryService) GetSubCategories(ctx context.Context, parentID uuid.UUID, userID uuid.UUID) ([]*domain.Category, error) {
+	return s.categoryRepo.GetSubCategories(ctx, parentID, userID)
 }
 
 // GetCategoriesForUser gets categories accessible to a user
@@ -156,4 +156,14 @@ func (s *CategoryService) GetByID(ctx context.Context, id uuid.UUID) (*domain.Ca
 // Helper function
 func ptrBool(b bool) *bool {
 	return &b
+}
+
+// GetDefaultCategories gets only default categories
+func (s *CategoryService) GetDefaultCategories(ctx context.Context) ([]*domain.Category, error) {
+	return s.categoryRepo.GetDefaultCategories(ctx)
+}
+
+// GetUserCustomCategories gets only user's custom categories
+func (s *CategoryService) GetUserCustomCategories(ctx context.Context, userID uuid.UUID) ([]*domain.Category, error) {
+	return s.categoryRepo.GetUserCustomCategories(ctx, userID)
 }

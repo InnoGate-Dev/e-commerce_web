@@ -96,9 +96,12 @@ func (r *categoryRepository) GetMainCategories(ctx context.Context, isDefault *b
 	return r.convertToCategories(dbCategories), nil
 }
 
-// GetSubCategories gets sub-categories for a parent category
-func (r *categoryRepository) GetSubCategories(ctx context.Context, parentID uuid.UUID) ([]*domain.Category, error) {
-	dbCategories, err := r.queries.GetSubCategories(ctx, uuid.NullUUID{UUID: parentID, Valid: true})
+// GetSubCategories gets sub-categories for a parent category (filtered by user)
+func (r *categoryRepository) GetSubCategories(ctx context.Context, parentID uuid.UUID, userID uuid.UUID) ([]*domain.Category, error) {
+	dbCategories, err := r.queries.GetSubCategories(ctx, query.GetSubCategoriesParams{
+		ParentID:  uuid.NullUUID{UUID: parentID, Valid: true},
+		CreatedBy: uuid.NullUUID{UUID: userID, Valid: true},
+	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to get sub-categories: %w", err)
 	}
@@ -214,4 +217,22 @@ func (r *categoryRepository) convertToCategories(dbCategories []query.Category) 
 		categories[i] = r.convertToCategory(c)
 	}
 	return categories
+}
+
+// GetDefaultCategories gets only default categories (visible to all users)
+func (r *categoryRepository) GetDefaultCategories(ctx context.Context) ([]*domain.Category, error) {
+	dbCategories, err := r.queries.GetDefaultCategories(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get default categories: %w", err)
+	}
+	return r.convertToCategories(dbCategories), nil
+}
+
+// GetUserCustomCategories gets only user's custom categories
+func (r *categoryRepository) GetUserCustomCategories(ctx context.Context, userID uuid.UUID) ([]*domain.Category, error) {
+	dbCategories, err := r.queries.GetUserCustomCategories(ctx, uuid.NullUUID{UUID: userID, Valid: true})
+	if err != nil {
+		return nil, fmt.Errorf("failed to get user custom categories: %w", err)
+	}
+	return r.convertToCategories(dbCategories), nil
 }

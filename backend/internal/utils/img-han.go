@@ -209,16 +209,31 @@ func GenerateSignedURL(objectName string, credentialsPath string, bucketName str
 	return url, nil
 }
 
-// DeleteImageFromGCS deletes an image from Google Cloud Storage
-func DeleteImageFromGCS(imageURL string, credentialsPath string, bucketName string) error {
-	// Extract object name from URL
-	// Example: https://storage.googleapis.com/bucket-name/folder/filename.jpg
-	parts := strings.Split(imageURL, "/")
-	if len(parts) < 5 {
-		return fmt.Errorf("invalid image URL format")
+func DeleteImageFromGCS(imageReference string, credentialsPath string, bucketName string) error {
+	var objectName string
+
+	// Check if the input is a URL or an object path
+	if strings.HasPrefix(imageReference, "http") {
+		// Extract object name from URL
+		// Example: https://storage.googleapis.com/bucket-name/folder/filename.jpg
+		// Remove query parameters if present
+		if idx := strings.Index(imageReference, "?"); idx != -1 {
+			imageReference = imageReference[:idx]
+		}
+
+		parts := strings.Split(imageReference, "/")
+		if len(parts) < 5 {
+			return fmt.Errorf("invalid image URL format: %s", imageReference)
+		}
+		objectName = strings.Join(parts[4:], "/")
+	} else {
+		// Treat as object path
+		objectName = imageReference
 	}
 
-	objectName := strings.Join(parts[4:], "/")
+	if objectName == "" {
+		return fmt.Errorf("object name is empty")
+	}
 
 	ctx := context.Background()
 	client, err := storage.NewClient(ctx, option.WithCredentialsFile(credentialsPath))
@@ -227,10 +242,18 @@ func DeleteImageFromGCS(imageURL string, credentialsPath string, bucketName stri
 	}
 	defer client.Close()
 
+//	fmt.Printf("[GCS] Deleting object: %s from bucket: %s\n", objectName, bucketName)
+
 	obj := client.Bucket(bucketName).Object(objectName)
 	if err := obj.Delete(ctx); err != nil {
+		if err == storage.ErrObjectNotExist {
+			//fmt.Printf("[GCS] Warning: Object %s not found, skipping delete\n", objectName)
+			return nil
+		}
 		return fmt.Errorf("failed to delete object: %v", err)
 	}
+	
+//	fmt.Printf("[GCS] Successfully deleted object: %s\n", objectName)
 
 	return nil
 }

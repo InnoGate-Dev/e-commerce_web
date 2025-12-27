@@ -34,6 +34,17 @@ export interface ListCategoriesResponse {
   page_size: number;
 }
 
+// API response wrapper (backend wraps responses in { success, data })
+export interface ApiResponse<T> {
+  success: boolean;
+  data: T;
+  error?: {
+    message: string;
+    code: number;
+    details?: string;
+  };
+}
+
 // Single endpoint for all category operations
 const CATEGORIES_ENDPOINT = `${API_BASE_URL}/categories`;
 
@@ -49,10 +60,19 @@ const getAuthHeaders = () => {
 // Category API functions - all using the single /categories endpoint
 export const categoryApi = {
   // Get categories with optional filtering (single endpoint with query params)
-  getCategories: async (): Promise<ListCategoriesResponse> => {
+  getCategories: async (isDefault?: boolean): Promise<ApiResponse<ListCategoriesResponse>> => {
     //console.log('🔑 Auth token:', authService.getToken() ? 'Present' : 'Missing');
 
-    const response = await axios.get(CATEGORIES_ENDPOINT, {
+    const params = new URLSearchParams();
+    if (isDefault !== undefined) {
+      params.append('is_default', isDefault.toString());
+    }
+
+    const url = params.toString() 
+      ? `${CATEGORIES_ENDPOINT}?${params}` 
+      : CATEGORIES_ENDPOINT;
+
+    const response = await axios.get<ApiResponse<ListCategoriesResponse>>(url, {
       headers: getAuthHeaders(),
     });
 

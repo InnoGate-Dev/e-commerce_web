@@ -189,6 +189,43 @@ func (q *Queries) GetCategoryWithCreator(ctx context.Context, arg GetCategoryWit
 	return i, err
 }
 
+const getDefaultCategories = `-- name: GetDefaultCategories :many
+SELECT id, name, image, parent_id, is_default, created_by, category_level, created_at, updated_at FROM category WHERE is_default = TRUE ORDER BY name
+`
+
+func (q *Queries) GetDefaultCategories(ctx context.Context) ([]Category, error) {
+	rows, err := q.db.QueryContext(ctx, getDefaultCategories)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Category
+	for rows.Next() {
+		var i Category
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Image,
+			&i.ParentID,
+			&i.IsDefault,
+			&i.CreatedBy,
+			&i.CategoryLevel,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getMainCategories = `-- name: GetMainCategories :many
 SELECT id, name, image, parent_id, is_default, created_by, category_level, created_at, updated_at FROM category
 WHERE category_level = 'main'
@@ -239,11 +276,54 @@ const getSubCategories = `-- name: GetSubCategories :many
 SELECT id, name, image, parent_id, is_default, created_by, category_level, created_at, updated_at FROM category
 WHERE category_level = 'sub'
 AND parent_id = $1
+AND (created_by = $2 OR is_default = TRUE)
 ORDER BY name
 `
 
-func (q *Queries) GetSubCategories(ctx context.Context, parentID uuid.NullUUID) ([]Category, error) {
-	rows, err := q.db.QueryContext(ctx, getSubCategories, parentID)
+type GetSubCategoriesParams struct {
+	ParentID  uuid.NullUUID `json:"parent_id"`
+	CreatedBy uuid.NullUUID `json:"created_by"`
+}
+
+func (q *Queries) GetSubCategories(ctx context.Context, arg GetSubCategoriesParams) ([]Category, error) {
+	rows, err := q.db.QueryContext(ctx, getSubCategories, arg.ParentID, arg.CreatedBy)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Category
+	for rows.Next() {
+		var i Category
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Image,
+			&i.ParentID,
+			&i.IsDefault,
+			&i.CreatedBy,
+			&i.CategoryLevel,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getUserCustomCategories = `-- name: GetUserCustomCategories :many
+SELECT id, name, image, parent_id, is_default, created_by, category_level, created_at, updated_at FROM category WHERE is_default = FALSE AND created_by = $1 ORDER BY name
+`
+
+func (q *Queries) GetUserCustomCategories(ctx context.Context, createdBy uuid.NullUUID) ([]Category, error) {
+	rows, err := q.db.QueryContext(ctx, getUserCustomCategories, createdBy)
 	if err != nil {
 		return nil, err
 	}

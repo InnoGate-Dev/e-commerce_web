@@ -25,6 +25,7 @@ ORDER BY is_default DESC, name;
 SELECT * FROM category
 WHERE category_level = 'sub'
 AND parent_id = $1
+AND (created_by = $2 OR is_default = TRUE)
 ORDER BY name;
 
 -- name: GetCategoryByID :one
@@ -45,3 +46,9 @@ DELETE FROM category WHERE id = $1;
 
 -- name: GetCategoriesByParent :many
 SELECT * FROM category WHERE parent_id = $1 ORDER BY name;
+
+-- name: GetDefaultCategories :many
+SELECT * FROM category WHERE is_default = TRUE ORDER BY name;
+
+-- name: GetUserCustomCategories :many
+SELECT * FROM category WHERE is_default = FALSE AND created_by = $1 ORDER BY name;

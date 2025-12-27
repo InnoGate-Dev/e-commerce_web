@@ -380,6 +380,18 @@ func (h *UserHandlers) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.ProfileImage != "" {
 		updates["profile_image"] = req.ProfileImage
+		
+		// If profile image is being updated, we should clean up the old one
+		currentUser, err := h.userService.GetUser(r.Context(), id)
+		if err == nil && currentUser.ProfileImage != nil && *currentUser.ProfileImage != "" {
+			if *currentUser.ProfileImage != req.ProfileImage {
+				if err := h.fileService.DeleteImageFromGCS(*currentUser.ProfileImage); err != nil {
+					log.Printf("Warning: Failed to delete old profile image %s: %v", *currentUser.ProfileImage, err)
+				} else {
+					log.Printf("Successfully deleted old profile image: %s", *currentUser.ProfileImage)
+				}
+			}
+		}
 	}
 
 	if err := h.userService.UpdateUser(r.Context(), id, updates); err != nil {
@@ -599,11 +611,13 @@ func (h *UserHandlers) UploadAndUpdateProfileImage(w http.ResponseWriter, r *htt
 
 	// Clean up old profile image if it exists (after successful update)
 	if currentUser.ProfileImage != nil && *currentUser.ProfileImage != "" {
-		oldFilename := h.fileService.ExtractFilenameFromURL(*currentUser.ProfileImage)
-		if oldFilename != "" && oldFilename != fileInfo.Filename {
+		if *currentUser.ProfileImage != fileInfo.URL {
 			// Don't fail the request if cleanup fails, just log it
-			if err := h.fileService.DeleteProfileImage(oldFilename); err != nil {
-				log.Printf("Warning: Failed to delete old profile image %s: %v", oldFilename, err)
+			// Use DeleteImageFromGCS which handles both full URLs and paths
+			if err := h.fileService.DeleteImageFromGCS(*currentUser.ProfileImage); err != nil {
+				log.Printf("Warning: Failed to delete old profile image %s: %v", *currentUser.ProfileImage, err)
+			} else {
+				log.Printf("Successfully deleted old profile image: %s", *currentUser.ProfileImage)
 			}
 		}
 	}
@@ -672,12 +686,10 @@ func (h *UserHandlers) UpdateUserProfileImage(w http.ResponseWriter, r *http.Req
 
 	// Clean up old profile image if it exists
 	if currentUser.ProfileImage != nil && *currentUser.ProfileImage != "" {
-		oldFilename := h.fileService.ExtractFilenameFromURL(*currentUser.ProfileImage)
-		if oldFilename != "" {
-			// Don't fail the update if cleanup fails, just log it
-			if err := h.fileService.DeleteProfileImage(oldFilename); err != nil {
-				log.Printf("Warning: Failed to delete old profile image %s: %v", oldFilename, err)
-			}
+		// Use DeleteImageFromGCS which properly handles signed URLs and object paths
+		// Don't fail the update if cleanup fails, just log it
+		if err := h.fileService.DeleteImageFromGCS(*currentUser.ProfileImage); err != nil {
+			log.Printf("Warning: Failed to delete old profile image: %v", err)
 		}
 	}
 

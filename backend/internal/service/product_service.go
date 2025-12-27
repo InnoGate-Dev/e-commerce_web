@@ -4,6 +4,7 @@ import (
 	"context"
 	"ecommce-backend/internal/domain"
 	"ecommce-backend/internal/repository"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -14,13 +15,15 @@ type ProductService struct {
 	productRepo  repository.ProductRepository
 	categoryRepo repository.CategoryRepository
 	userRepo     repository.UserRepository
+	fileService  *FileService
 }
 
-func NewProductService(productRepo repository.ProductRepository, categoryRepo repository.CategoryRepository, userRepo repository.UserRepository) *ProductService {
+func NewProductService(productRepo repository.ProductRepository, categoryRepo repository.CategoryRepository, userRepo repository.UserRepository, fileService *FileService) *ProductService {
 	return &ProductService{
 		productRepo:  productRepo,
 		categoryRepo: categoryRepo,
 		userRepo:     userRepo,
+		fileService:  fileService,
 	}
 }
 
@@ -84,8 +87,8 @@ func (s *ProductService) GetBySeller(ctx context.Context, sellerID uuid.UUID, pa
 }
 
 func (s *ProductService) Update(ctx context.Context, id uuid.UUID, updates map[string]any) error {
-	// Check if product exists
-	_, err := s.productRepo.GetByID(ctx, id)
+	// Check if product exists and get current data
+	product, err := s.productRepo.GetByID(ctx, id)
 	if err != nil {
 		return ErrProductNotFound
 	}
@@ -98,16 +101,71 @@ func (s *ProductService) Update(ctx context.Context, id uuid.UUID, updates map[s
 		}
 	}
 
+	// Clean up old images if images are being updated
+	// Only delete images that are present in the old list but MISSING from the new list
+	if newImagesInterface, ok := updates["images"]; ok {
+		// handle both []string and []interface{} which might come from JSON unmarshal
+		var newImages []string
+		
+		switch v := newImagesInterface.(type) {
+		case []string:
+			newImages = v
+		case []interface{}:
+			for _, item := range v {
+				if str, ok := item.(string); ok {
+					newImages = append(newImages, str)
+				}
+			}
+		}
+
+		// Create a map for fast lookup of new images
+		newImagesMap := make(map[string]bool)
+		for _, img := range newImages {
+			newImagesMap[img] = true
+		}
+
+		if product.Images != nil {
+			for _, oldImageURL := range product.Images {
+				if oldImageURL != "" {
+					// If the old image is NOT in the new list, it has been removed and should be deleted
+					if !newImagesMap[oldImageURL] {
+						if err := s.fileService.DeleteImageFromGCS(oldImageURL); err != nil {
+							// Log warning but don't fail the update
+							fmt.Printf("[WARNING] Failed to delete old product image %s: %v\n", oldImageURL, err)
+						} else {
+							fmt.Printf("[INFO] Successfully deleted removed product image: %s\n", oldImageURL)
+						}
+					}
+				}
+			}
+		}
+		
+		// Ensure we store the properly typed slice
+		updates["images"] = newImages
+	}
+
 	updates["updated_at"] = time.Now()
 
 	return s.productRepo.Update(ctx, id, updates)
 }
 
 func (s *ProductService) Delete(ctx context.Context, id uuid.UUID) error {
-	// Check if product exists
-	_, err := s.productRepo.GetByID(ctx, id)
+	// Check if product exists and get current data
+	product, err := s.productRepo.GetByID(ctx, id)
 	if err != nil {
 		return ErrProductNotFound
+	}
+
+	// Delete all associated images from GCS before deleting product
+	if product.Images != nil && len(product.Images) > 0 {
+		for _, imageURL := range product.Images {
+			if imageURL != "" {
+				if err := s.fileService.DeleteImageFromGCS(imageURL); err != nil {
+					// Log warning but don't fail the deletion
+					fmt.Printf("[WARNING] Failed to delete product image %s: %v\n", imageURL, err)
+				}
+			}
+		}
 	}
 
 	return s.productRepo.Delete(ctx, id)

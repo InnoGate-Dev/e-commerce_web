@@ -160,12 +160,35 @@ func (s *ShopService) UpdateShop(ctx context.Context, shopID uuid.UUID, sellerID
 	if req.Description != nil {
 		updates["description"] = *req.Description
 	}
+	
+	// Handle Logo update with cleanup
 	if req.Logo != nil {
 		updates["logo"] = *req.Logo
+		
+		// If there's an existing logo and it's different from the new one, delete the old one
+		if shop.Logo != nil && *shop.Logo != "" && *shop.Logo != *req.Logo {
+			if err := s.fileService.DeleteImageFromGCS(*shop.Logo); err != nil {
+				fmt.Printf("[WARNING] Failed to delete old shop logo %s: %v\n", *shop.Logo, err)
+			} else {
+				fmt.Printf("[INFO] Successfully deleted old shop logo: %s\n", *shop.Logo)
+			}
+		}
 	}
+	
+	// Handle Banner update with cleanup
 	if req.Banner != nil {
 		updates["banner"] = *req.Banner
+		
+		// If there's an existing banner and it's different from the new one, delete the old one
+		if shop.Banner != nil && *shop.Banner != "" && *shop.Banner != *req.Banner {
+			if err := s.fileService.DeleteImageFromGCS(*shop.Banner); err != nil {
+				fmt.Printf("[WARNING] Failed to delete old shop banner %s: %v\n", *shop.Banner, err)
+			} else {
+				fmt.Printf("[INFO] Successfully deleted old shop banner: %s\n", *shop.Banner)
+			}
+		}
 	}
+	
 	if req.Status != nil {
 		updates["status"] = *req.Status
 	}
