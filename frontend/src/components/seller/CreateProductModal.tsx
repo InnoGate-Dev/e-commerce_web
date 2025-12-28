@@ -102,11 +102,16 @@ export default function CreateProductModal({ open, onOpenChange, onSuccess, shop
   const uploadImages = async (): Promise<string[]> => {
     const uploadedUrls: string[] = [];
     
+    console.log("=== STARTING IMAGE UPLOADS ===");
+    console.log("Number of images to upload:", images.length);
+    
     for (const image of images) {
       const formData = new FormData();
       formData.append("image", image);
       // Determine type based on where we are displaying (product images)
       formData.append("type", "product"); 
+
+      console.log(`Uploading image: ${image.name}, size: ${image.size}`);
 
       try {
         const response = await fetch(`${import.meta.env.VITE_API_URL}/upload`, {
@@ -117,10 +122,29 @@ export default function CreateProductModal({ open, onOpenChange, onSuccess, shop
           body: formData,
         });
 
+        console.log(`Upload response status: ${response.status}`);
+        
         if (response.ok) {
-          const data = await response.json();
-          uploadedUrls.push(data.url);
+          const responseData = await response.json();
+          console.log("Upload response data:", responseData);
+          
+          // Handle wrapped response: {success: true, data: {url: ..., filename: ..., ...}}
+          const uploadData = responseData.data || responseData;
+          console.log("Unwrapped upload data:", uploadData);
+          console.log("Extracted URL:", uploadData.url);
+          
+          // The URL should be the object path like "product_images/filename.jpg"
+          if (!uploadData.url || uploadData.url.trim() === "") {
+            console.error("ERROR: Upload returned empty URL!");
+            console.error("Full response:", responseData);
+            toast.error(`Upload returned empty URL for ${image.name}`);
+            throw new Error("Upload returned empty URL");
+          }
+          
+          uploadedUrls.push(uploadData.url);
         } else {
+          const errorText = await response.text();
+          console.error("Upload failed:", errorText);
           toast.error(`Failed to upload image: ${image.name}`);
           throw new Error("Image upload failed");
         }
@@ -129,6 +153,9 @@ export default function CreateProductModal({ open, onOpenChange, onSuccess, shop
         throw error;
       }
     }
+    
+    console.log("=== UPLOAD COMPLETE ===");
+    console.log("Total uploaded URLs:", uploadedUrls);
     return uploadedUrls;
   };
 

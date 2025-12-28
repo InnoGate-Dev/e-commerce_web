@@ -60,6 +60,8 @@ func (h *ProductHandler) CreateProduct(w http.ResponseWriter, r *http.Request) {
 	}
 	fmt.Printf("[CreateProduct] Product object created: ID=%s, ShopID=%s, SellerID=%s\n", 
 		product.ID, product.ShopID, product.SellerID)
+	fmt.Printf("[CreateProduct] Images array length: %d\n", len(product.Images))
+	fmt.Printf("[CreateProduct] Images content: %+v\n", product.Images)
 
 	if err := h.productService.Create(r.Context(), product); err != nil {
 		fmt.Printf("[CreateProduct] ERROR: Service Create failed: %v\n", err)

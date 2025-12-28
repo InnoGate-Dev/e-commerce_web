@@ -71,9 +71,16 @@ func (h *UploadHandler) UploadImage(w http.ResponseWriter, r *http.Request) {
 	}
 	
 	if err != nil {
+		fmt.Printf("[UploadImage] ERROR: Failed to save %s image: %v\n", imageType, err)
 		sendErrorResponse(w, http.StatusBadRequest, err, fmt.Sprintf("Failed to save %s image", imageType))
 		return
 	}
+
+	fmt.Printf("[UploadImage] SUCCESS: Image saved\n")
+	fmt.Printf("[UploadImage] FileInfo.Filename: %s\n", fileInfo.Filename)
+	fmt.Printf("[UploadImage] FileInfo.Path: %s\n", fileInfo.Path)
+	fmt.Printf("[UploadImage] FileInfo.URL: %s\n", fileInfo.URL)
+	fmt.Printf("[UploadImage] FileInfo.Size: %d\n", fileInfo.Size)
 
 	response := UploadResponse{
 		Message:     fmt.Sprintf("%s image uploaded successfully", imageType),
@@ -82,6 +89,9 @@ func (h *UploadHandler) UploadImage(w http.ResponseWriter, r *http.Request) {
 		Size:        fileInfo.Size,
 		ContentType: fileInfo.ContentType,
 	}
+
+	fmt.Printf("[UploadImage] Response.URL: %s\n", response.URL)
+	fmt.Printf("[UploadImage] Full response: %+v\n", response)
 
 	sendJSONResponse(w, http.StatusCreated, response)
 }

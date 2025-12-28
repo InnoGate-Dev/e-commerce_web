@@ -47,6 +47,11 @@ func (s *ProductService) Create(ctx context.Context, product *domain.Product) er
 	product.CreatedAt = now
 	product.UpdatedAt = now
 
+	fmt.Printf("[ProductService.Create] About to save product to DB\n")
+	fmt.Printf("[ProductService.Create] Product ID: %s\n", product.ID)
+	fmt.Printf("[ProductService.Create] Images array length: %d\n", len(product.Images))
+	fmt.Printf("[ProductService.Create] Images content: %+v\n", product.Images)
+
 	return s.productRepo.Create(ctx, product)
 }
 
