@@ -17,6 +17,11 @@ interface Category {
   category_level: "main" | "sub";
 }
 
+interface Shop {
+  id: string;
+  shop_name: string;
+}
+
 interface ProductModel {
   description: string;
   retailPrice: string;
@@ -29,15 +34,16 @@ interface CreateProductModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSuccess: () => void;
-  shopId: string;
+  shops: Shop[];
 }
 
-export default function CreateProductModal({ open, onOpenChange, onSuccess, shopId }: CreateProductModalProps) {
+export default function CreateProductModal({ open, onOpenChange, onSuccess, shops }: CreateProductModalProps) {
   const { token } = useAuth();
   const [loading, setLoading] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
   
   // Form states
+  const [shopId, setShopId] = useState("");
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [retailPrice, setRetailPrice] = useState("");
@@ -214,7 +220,7 @@ export default function CreateProductModal({ open, onOpenChange, onSuccess, shop
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name || !categoryId || !minOrderQty) {
+    if (!shopId || !name || !categoryId || !minOrderQty) {
       toast.error("Please fill in all required fields");
       return;
     }
@@ -320,6 +326,30 @@ export default function CreateProductModal({ open, onOpenChange, onSuccess, shop
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Shop Selection */}
+          <div className="space-y-2">
+            <Label htmlFor="shop">Shop *</Label>
+            <Select value={shopId} onValueChange={setShopId} required>
+              <SelectTrigger id="shop">
+                <SelectValue placeholder="Select a shop for this product..." />
+              </SelectTrigger>
+              <SelectContent>
+                {shops && shops.length > 0 ? (
+                  shops.map((shop) => (
+                    <SelectItem key={shop.id} value={shop.id}>
+                      {shop.shop_name}
+                    </SelectItem>
+                  ))
+                ) : (
+                  <SelectItem value="" disabled>No shops available</SelectItem>
+                )}
+              </SelectContent>
+            </Select>
+            {(!shops || shops.length === 0) && (
+              <p className="text-xs text-destructive">No shops available. Please create a shop first.</p>
+            )}
+          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Basic Info */}
             <div className="space-y-4">

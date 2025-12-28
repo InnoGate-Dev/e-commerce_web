@@ -272,7 +272,7 @@ export default function ShopProducts({ shop, onBack }: ShopProductsProps) {
         open={isAddModalOpen}
         onOpenChange={setIsAddModalOpen}
         onSuccess={handleProductAdded}
-        shopId={shop.id}
+        shops={[shop]}
       />
       
       <EditProductModal

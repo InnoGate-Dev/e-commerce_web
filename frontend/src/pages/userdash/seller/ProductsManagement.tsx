@@ -331,7 +331,7 @@ export default function ProductsManagement() {
         open={createModalOpen} 
         onOpenChange={setCreateModalOpen} 
         onSuccess={fetchProducts}
-        shopId={shops.length > 0 ? shops[0].id : ""}
+        shops={shops}
       />
       
       {productToEdit && (
