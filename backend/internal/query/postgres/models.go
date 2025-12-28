@@ -55,7 +55,7 @@ type Product struct {
 
 type ProductModel struct {
 	ModelID          uuid.UUID      `json:"model_id"`
-	ProductID        uuid.NullUUID  `json:"product_id"`
+	ProductID        uuid.UUID      `json:"product_id"`
 	ModelDescription sql.NullString `json:"model_description"`
 	ModelRetailPrice sql.NullString `json:"model_retail_price"`
 	ModelWholeSale   sql.NullString `json:"model_whole_sale"`

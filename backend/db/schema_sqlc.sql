@@ -67,16 +67,19 @@ CREATE TABLE products (
 );
 
 
--- product models (store the various product models details)
-CREATE TABLE product_model(
+
+-- Product models table (added in migration 011)
+CREATE TABLE product_models (
   model_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  product_id UUID REFERENCES Products(id) ON DELETE CASCADE,
+  product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
   model_description TEXT,
   model_retail_price DECIMAL(10,2),
   model_whole_sale DECIMAL(10,2),
   images TEXT[],
-  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT model_retail_price_positive CHECK (model_retail_price IS NULL OR model_retail_price >= 0),
+  CONSTRAINT model_wholesale_price_positive CHECK (model_whole_sale IS NULL OR model_whole_sale >= 0)
 ); 
 
 -- Product reviews
@@ -196,3 +199,7 @@ CREATE INDEX idx_category_created_by ON category(created_by);
 CREATE INDEX idx_category_level ON category(category_level);
 CREATE INDEX idx_category_default_level ON category(is_default, category_level);
 CREATE INDEX idx_category_creator_level ON category(created_by, category_level) WHERE created_by IS NOT NULL;
+
+-- Product models indexes (added in migration 011)
+CREATE INDEX idx_product_models_product_id ON product_models(product_id);
+CREATE INDEX idx_product_models_created_at ON product_models(created_at);

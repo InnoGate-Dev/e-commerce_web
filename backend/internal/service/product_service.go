@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"database/sql"
 	"ecommce-backend/internal/domain"
 	"ecommce-backend/internal/repository"
 	"fmt"
@@ -15,15 +16,19 @@ type ProductService struct {
 	productRepo  repository.ProductRepository
 	categoryRepo repository.CategoryRepository
 	userRepo     repository.UserRepository
+	modelRepo    repository.ProductModelRepository
 	fileService  *FileService
+	db           *sql.DB
 }
 
-func NewProductService(productRepo repository.ProductRepository, categoryRepo repository.CategoryRepository, userRepo repository.UserRepository, fileService *FileService) *ProductService {
+func NewProductService(productRepo repository.ProductRepository, categoryRepo repository.CategoryRepository, userRepo repository.UserRepository, modelRepo repository.ProductModelRepository, fileService *FileService, db *sql.DB) *ProductService {
 	return &ProductService{
 		productRepo:  productRepo,
 		categoryRepo: categoryRepo,
 		userRepo:     userRepo,
+		modelRepo:    modelRepo,
 		fileService:  fileService,
+		db:           db,
 	}
 }
 

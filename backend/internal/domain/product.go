@@ -39,6 +39,7 @@ type CreateProductRequest struct {
 	MinOrderQty    int        `json:"min_order_qty" validate:"min=1"`
 	Description    *string    `json:"description,omitempty"`
 	Images         []string   `json:"images,omitempty"`
+	Models         []CreateProductModelRequest `json:"models,omitempty"` // Product models/variants
 }
 
 type UpdateProductRequest struct {

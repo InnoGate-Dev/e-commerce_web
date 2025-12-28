@@ -1,6 +1,7 @@
 package service
 
 import (
+	"database/sql"
 	"ecommce-backend/internal/config"
 	"ecommce-backend/internal/repository"
 )
@@ -32,6 +33,7 @@ func NewServiceContainer(
 	requirementRepo repository.RequirementRepository,
 	cartRepo repository.CartRepository,
 	productModelRepo repository.ProductModelRepository,
+	db *sql.DB,
 ) *ServiceContainer {
 	// Initialize FileService first as it's needed by other services
 	fileService := NewFileService(config.GetGCSConfig().CredentialsPath, config.GetGCSConfig().BucketName)
@@ -39,7 +41,7 @@ func NewServiceContainer(
 	return &ServiceContainer{
 		UserService:        NewUserService(userRepo),
 		CategoryService:    NewCategoryService(categoryRepo),
-		ProductService:     NewProductService(productRepo, categoryRepo, userRepo, fileService),
+		ProductService:     NewProductService(productRepo, categoryRepo, userRepo, productModelRepo, fileService, db),
 		ShopService:        NewShopService(shopRepo, userRepo, fileService),
 		QuotationService:   NewQuotationService(quotationRepo, productRepo, userRepo),
 		OrderService:       NewOrderService(orderRepo, productRepo, userRepo),

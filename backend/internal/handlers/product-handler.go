@@ -16,12 +16,14 @@ import (
 // ProductHandler handles HTTP requests for product operations
 type ProductHandler struct {
 	productService *service.ProductService
+	shopService    *service.ShopService
 }
 
 // NewProductHandler creates a new ProductHandler instance
-func NewProductHandler(productService *service.ProductService) *ProductHandler {
+func NewProductHandler(productService *service.ProductService, shopService *service.ShopService) *ProductHandler {
 	return &ProductHandler{
 		productService: productService,
+		shopService:    shopService,
 	}
 }
 
@@ -63,8 +65,27 @@ func (h *ProductHandler) CreateProduct(w http.ResponseWriter, r *http.Request) {
 	fmt.Printf("[CreateProduct] Images array length: %d\n", len(product.Images))
 	fmt.Printf("[CreateProduct] Images content: %+v\n", product.Images)
 
-	if err := h.productService.Create(r.Context(), product); err != nil {
-		fmt.Printf("[CreateProduct] ERROR: Service Create failed: %v\n", err)
+	// Convert model requests to domain models
+	var models []*domain.ProductModel
+	if len(req.Models) > 0 {
+		fmt.Printf("[CreateProduct] Processing %d product models\n", len(req.Models))
+		models = make([]*domain.ProductModel, len(req.Models))
+		for i, modelReq := range req.Models {
+			models[i] = &domain.ProductModel{
+				ModelID:             uuid.New(),
+				ProductID:           product.ID,
+				ModelDescription:    modelReq.ModelDescription,
+				ModelRetailPrice:    modelReq.ModelRetailPrice,
+				ModelWholesalePrice: modelReq.ModelWholesalePrice,
+				Images:              modelReq.Images,
+			}
+			fmt.Printf("[CreateProduct] Model %d: ID=%s, Description=%v\n", i, models[i].ModelID, modelReq.ModelDescription)
+		}
+	}
+
+	// Create product with models using transaction
+	if err := h.productService.CreateWithModels(r.Context(), product, models); err != nil {
+		fmt.Printf("[CreateProduct] ERROR: Service CreateWithModels failed: %v\n", err)
 		switch err {
 		case service.ErrInvalidInput:
 			sendErrorResponse(w, http.StatusBadRequest, err, "Invalid product details")
@@ -462,5 +483,6 @@ func (h *ProductHandler) RegisterProductRoutes(router *mux.Router) {
 	router.HandleFunc("/products/{id}", h.UpdateProduct).Methods("PUT", "OPTIONS")
 	router.HandleFunc("/products/{id}", h.DeleteProduct).Methods("DELETE", "OPTIONS")
 	router.HandleFunc("/sellers/{seller_id}/products", h.GetSellerProducts).Methods("GET", "OPTIONS")
+	router.HandleFunc("/sellers/me/shop-products", h.GetSellerShopProducts).Methods("GET", "OPTIONS")
 	router.HandleFunc("/shops/{shop_id}/products", h.GetShopProducts).Methods("GET", "OPTIONS")
 }

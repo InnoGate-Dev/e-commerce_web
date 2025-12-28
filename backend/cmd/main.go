@@ -141,6 +141,7 @@ func (a *App) initializeServices() error {
 		repos.Requirement,
 		repos.Cart,
 		repos.ProductModel,
+		a.DBConn.DB, // Pass DB connection for transactions
 	)
 
 	return nil
