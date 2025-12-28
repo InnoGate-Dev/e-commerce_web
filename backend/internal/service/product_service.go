@@ -154,16 +154,24 @@ func (s *ProductService) Update(ctx context.Context, id uuid.UUID, updates map[s
 		}
 
 		if product.Images != nil {
+			fmt.Printf("[ProductService.Update] Checking for images to cleanup\n")
+			fmt.Printf("[ProductService.Update] Old images count: %d\n", len(product.Images))
+			fmt.Printf("[ProductService.Update] New images count: %d\n", len(newImages))
+			
 			for _, oldImageURL := range product.Images {
 				if oldImageURL != "" {
 					// If the old image is NOT in the new list, it has been removed and should be deleted
 					if !newImagesMap[oldImageURL] {
+						fmt.Printf("[ProductService.Update] Deleting removed image: %s\n", oldImageURL)
 						if err := s.fileService.DeleteImageFromGCS(oldImageURL); err != nil {
 							// Log warning but don't fail the update
-							fmt.Printf("[WARNING] Failed to delete old product image %s: %v\n", oldImageURL, err)
+							// Image may already be deleted or may not exist (e.g., if it was a signed URL in DB)
+							fmt.Printf("[WARNING] Failed to delete old product image %s: %v (continuing with update)\n", oldImageURL, err)
 						} else {
-							fmt.Printf("[INFO] Successfully deleted removed product image: %s\n", oldImageURL)
+							fmt.Printf("[SUCCESS] Deleted removed product image: %s\n", oldImageURL)
 						}
+					} else {
+						fmt.Printf("[ProductService.Update] Keeping existing image: %s\n", oldImageURL)
 					}
 				}
 			}
@@ -187,14 +195,20 @@ func (s *ProductService) Delete(ctx context.Context, id uuid.UUID) error {
 
 	// Delete all associated images from GCS before deleting product
 	if len(product.Images) > 0 {
+		fmt.Printf("[ProductService.Delete] Deleting %d images for product %s\n", len(product.Images), id)
 		for _, imageURL := range product.Images {
 			if imageURL != "" {
+				fmt.Printf("[ProductService.Delete] Deleting image: %s\n", imageURL)
 				if err := s.fileService.DeleteImageFromGCS(imageURL); err != nil {
 					// Log warning but don't fail the deletion
 					fmt.Printf("[WARNING] Failed to delete product image %s: %v\n", imageURL, err)
+				} else {
+					fmt.Printf("[SUCCESS] Deleted product image: %s\n", imageURL)
 				}
 			}
 		}
+	} else {
+		fmt.Printf("[ProductService.Delete] No images to delete for product %s\n", id)
 	}
 
 	return s.productRepo.Delete(ctx, id)

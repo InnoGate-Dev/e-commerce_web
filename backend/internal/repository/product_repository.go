@@ -8,6 +8,7 @@ import (
 	"ecommce-backend/internal/domain"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 )
 
 type productRepository struct {
@@ -41,7 +42,7 @@ func (r *productRepository) Create(ctx context.Context, product *domain.Product)
 		product.WholesalePrice,
 		product.MinOrderQty,
 		product.Description,
-		product.Images,
+		pq.Array(product.Images),
 	).Scan(&product.ID, &product.CreatedAt, &product.UpdatedAt)
 
 	if err != nil {
@@ -291,12 +292,20 @@ func (r *productRepository) Update(ctx context.Context, id uuid.UUID, updates ma
 	args := []interface{}{}
 	argCount := 1
 
+	fmt.Printf("[ProductRepo.Update] Updating product %s with %d fields\n", id, len(updates))
 	for key, value := range updates {
+		fmt.Printf("[ProductRepo.Update] Field: %s, Value type: %T\n", key, value)
 		if argCount > 1 {
 			setClause += ", "
 		}
 		setClause += fmt.Sprintf("%s = $%d", key, argCount)
-		args = append(args, value)
+		
+		// Handle []string type for PostgreSQL arrays
+		if strSlice, ok := value.([]string); ok {
+			args = append(args, pq.Array(strSlice))
+		} else {
+			args = append(args, value)
+		}
 		argCount++
 	}
 
@@ -304,13 +313,15 @@ func (r *productRepository) Update(ctx context.Context, id uuid.UUID, updates ma
 		return fmt.Errorf("no fields to update")
 	}
 
-	setClause += fmt.Sprintf(", updated_at = NOW()")
-
 	query := fmt.Sprintf("UPDATE products SET %s WHERE id = $%d", setClause, argCount)
 	args = append(args, id)
 
+	fmt.Printf("[ProductRepo.Update] SQL Query: %s\n", query)
+	fmt.Printf("[ProductRepo.Update] Args count: %d\n", len(args))
+
 	result, err := r.db.ExecContext(ctx, query, args...)
 	if err != nil {
+		fmt.Printf("[ProductRepo.Update] ERROR: Failed to execute query: %v\n", err)
 		return fmt.Errorf("failed to update product: %w", err)
 	}
 
@@ -323,6 +334,7 @@ func (r *productRepository) Update(ctx context.Context, id uuid.UUID, updates ma
 		return fmt.Errorf("product not found")
 	}
 
+	fmt.Printf("[ProductRepo.Update] Successfully updated %d rows\n", rowsAffected)
 	return nil
 }
 

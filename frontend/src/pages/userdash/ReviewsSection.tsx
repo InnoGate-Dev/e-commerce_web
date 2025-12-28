@@ -4,6 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Star, MessageSquare, ThumbsUp } from "lucide-react";
 import { toast } from "sonner";
+import { LoadingSpinner } from "@/components/ui/loading-spinner";
 
 const API_BASE_URL = 'http://localhost:8080/api';
 
@@ -123,10 +124,7 @@ export default function ReviewsSection() {
   if (loading) {
     return (
       <div className="flex items-center justify-center p-8">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
-          <p className="mt-4 text-muted-foreground">Loading reviews...</p>
-        </div>
+        <LoadingSpinner message="Loading reviews..." />
       </div>
     );
   }

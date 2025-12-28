@@ -7,6 +7,8 @@ import { useAuth } from "@/contexts/AuthContext";
 import CreateProductModal from "@/components/seller/CreateProductModal";
 import ProductModelsModal from "@/components/seller/ProductModelsModal";
 import { toast } from "sonner";
+import { formatCurrency } from "@/lib/utils";
+import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { useNavigate } from "react-router-dom";
 import {
   Table,
@@ -234,8 +236,8 @@ export default function ProductsManagement() {
                             <TableCell><Badge variant="outline">{product.category_name}</Badge></TableCell>
                             <TableCell>
                                 <div className="flex flex-col text-sm">
-                                    <span>R: ${product.retail_price?.toFixed(2) || '-'}</span>
-                                    <span>W: ${product.wholesale_price?.toFixed(2) || '-'}</span>
+                                    <span>R: {formatCurrency(product.retail_price, 2)}</span>
+                                    <span>W: {formatCurrency(product.wholesale_price, 2)}</span>
                                 </div>
                             </TableCell>
                             <TableCell>{product.min_order_qty}</TableCell>

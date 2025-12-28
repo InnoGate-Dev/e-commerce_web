@@ -4,6 +4,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Package, Truck, CheckCircle2, XCircle, DollarSign } from "lucide-react";
 import { toast } from "sonner";
+import { formatCurrency } from "@/lib/utils";
+import { LoadingSpinner } from "@/components/ui/loading-spinner";
 
 export default function OrdersSection() {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -63,7 +65,7 @@ export default function OrdersSection() {
     }
   };
 
-  const formatPrice = (price: number) => `$${price.toFixed(2)}`;
+
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-US', {
@@ -76,10 +78,7 @@ export default function OrdersSection() {
   if (loading) {
     return (
       <div className="flex items-center justify-center p-8">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
-          <p className="mt-4 text-muted-foreground">Loading orders...</p>
-        </div>
+        <LoadingSpinner message="Loading orders..." />
       </div>
     );
   }
@@ -183,7 +182,7 @@ export default function OrdersSection() {
                   <div className="text-right">
                     <p className="font-semibold flex items-center gap-1">
                       <DollarSign className="h-4 w-4" />
-                      {formatPrice(order.total_price)}
+                      {formatCurrency(order.total_price)}
                     </p>
                     <p className="text-xs text-muted-foreground">{formatDate(order.created_at)}</p>
                   </div>

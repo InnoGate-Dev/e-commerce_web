@@ -3,11 +3,24 @@ import axios from "axios";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { ArrowLeft, Plus, Edit, Trash2, Package } from "lucide-react";
 import { toast } from "sonner";
 import { Shop } from "@/lib/shopApi";
 import CreateProductModal from "@/components/seller/CreateProductModal";
+import EditProductModal from "@/components/seller/EditProductModal";
 import { useAuth } from "@/contexts/AuthContext";
+import { formatCurrency } from "@/lib/utils";
+import { LoadingSpinner } from "@/components/ui/loading-spinner";
 
 
 
@@ -37,6 +50,10 @@ export default function ShopProducts({ shop, onBack }: ShopProductsProps) {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [productToDelete, setProductToDelete] = useState<Product | null>(null);
+  const [productToEdit, setProductToEdit] = useState<Product | null>(null);
 
   const fetchProducts = async () => {
     try {
@@ -82,18 +99,23 @@ export default function ShopProducts({ shop, onBack }: ShopProductsProps) {
     fetchProducts();
   }, [shop.id]);
 
-  const handleDeleteProduct = async (productId: string) => {
-    if (!confirm("Are you sure you want to delete this product?")) {
-      return;
-    }
+  const handleDeleteClick = (product: Product) => {
+    setProductToDelete(product);
+    setIsDeleteDialogOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!productToDelete) return;
 
     try {
-      await axios.delete(`${import.meta.env.VITE_API_URL}/products/${productId}`, {
+      await axios.delete(`${import.meta.env.VITE_API_URL}/products/${productToDelete.id}`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
       });
       toast.success("Product deleted successfully");
+      setIsDeleteDialogOpen(false);
+      setProductToDelete(null);
       fetchProducts();
     } catch (error) {
       console.error("Failed to delete product:", error);
@@ -106,18 +128,22 @@ export default function ShopProducts({ shop, onBack }: ShopProductsProps) {
     fetchProducts();
   };
 
-  const formatPrice = (price?: number) => {
-    if (!price) return "N/A";
-    return `$${price.toFixed(2)}`;
+  const handleEditClick = (product: Product) => {
+    setProductToEdit(product);
+    setIsEditModalOpen(true);
   };
+
+  const handleProductUpdated = () => {
+    setIsEditModalOpen(false);
+    fetchProducts();
+  };
+
+
 
   if (loading) {
     return (
       <div className="flex items-center justify-center p-8">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
-          <p className="mt-4 text-muted-foreground">Loading products...</p>
-        </div>
+        <LoadingSpinner message="Loading products..." />
       </div>
     );
   }
@@ -183,11 +209,11 @@ export default function ShopProducts({ shop, onBack }: ShopProductsProps) {
                 <div className="space-y-2">
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-muted-foreground">Retail:</span>
-                    <span className="font-semibold">{formatPrice(product.retail_price)}</span>
+                    <span className="font-semibold">{formatCurrency(product.retail_price)}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-muted-foreground">Wholesale:</span>
-                    <span className="font-semibold">{formatPrice(product.wholesale_price)}</span>
+                    <span className="font-semibold">{formatCurrency(product.wholesale_price)}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-muted-foreground">Min Order:</span>
@@ -202,14 +228,14 @@ export default function ShopProducts({ shop, onBack }: ShopProductsProps) {
                 </div>
               </CardContent>
               <CardFooter className="flex justify-between">
-                <Button variant="outline" size="sm">
+                <Button variant="outline" size="sm" onClick={() => handleEditClick(product)}>
                   <Edit className="mr-2 h-4 w-4" />
                   Edit
                 </Button>
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => handleDeleteProduct(product.id)}
+                  onClick={() => handleDeleteClick(product)}
                 >
                   <Trash2 className="h-4 w-4 text-destructive" />
                 </Button>
@@ -219,11 +245,41 @@ export default function ShopProducts({ shop, onBack }: ShopProductsProps) {
         </div>
       )}
 
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Product</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete <strong>{productToDelete?.name}</strong>? This action cannot be undone and will permanently delete the product and all its associated images from storage.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setProductToDelete(null)}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteConfirm}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete Product
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <CreateProductModal
         open={isAddModalOpen}
         onOpenChange={setIsAddModalOpen}
         onSuccess={handleProductAdded}
         shopId={shop.id}
+      />
+      
+      <EditProductModal
+        open={isEditModalOpen}
+        onOpenChange={setIsEditModalOpen}
+        onSuccess={handleProductUpdated}
+        product={productToEdit}
       />
     </div>
   );

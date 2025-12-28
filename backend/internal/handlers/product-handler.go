@@ -290,9 +290,15 @@ func (h *ProductHandler) UpdateProduct(w http.ResponseWriter, r *http.Request) {
 
 	var req domain.UpdateProductRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		fmt.Printf("[UpdateProduct] ERROR: Failed to decode request body: %v\n", err)
 		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
 		return
 	}
+	
+	fmt.Printf("[UpdateProduct] Request decoded successfully\n")
+	fmt.Printf("[UpdateProduct] Name: %v\n", req.Name)
+	fmt.Printf("[UpdateProduct] CategoryID: %v\n", req.CategoryID)
+	fmt.Printf("[UpdateProduct] Images: %v\n", req.Images)
 
 	// Create updates map
 	updates := make(map[string]any)

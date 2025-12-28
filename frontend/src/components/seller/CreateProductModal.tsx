@@ -285,12 +285,12 @@ export default function CreateProductModal({ open, onOpenChange, onSuccess, shop
                 <div className="space-y-2">
                   <Label htmlFor="retailPrice">Retail Price</Label>
                   <div className="relative">
-                    <span className="absolute left-3 top-2.5 text-muted-foreground">$</span>
+                    <span className="absolute left-3 top-2.5 text-muted-foreground">Rs</span>
                     <Input 
                       id="retailPrice" 
                       type="number" 
                       step="0.01"
-                      className="pl-7"
+                      className="pl-10"
                       value={retailPrice} 
                       onChange={(e) => setRetailPrice(e.target.value)} 
                       placeholder="0.00"
@@ -300,12 +300,12 @@ export default function CreateProductModal({ open, onOpenChange, onSuccess, shop
                 <div className="space-y-2">
                   <Label htmlFor="wholesalePrice">Wholesale Price</Label>
                   <div className="relative">
-                     <span className="absolute left-3 top-2.5 text-muted-foreground">$</span>
+                     <span className="absolute left-3 top-2.5 text-muted-foreground">Rs</span>
                     <Input 
                       id="wholesalePrice" 
                       type="number" 
                       step="0.01"
-                      className="pl-7"
+                      className="pl-10"
                       value={wholesalePrice} 
                       onChange={(e) => setWholesalePrice(e.target.value)} 
                       placeholder="0.00"
