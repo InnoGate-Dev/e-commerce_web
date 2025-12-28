@@ -140,6 +140,7 @@ func (a *App) initializeServices() error {
 		repos.Review,
 		repos.Requirement,
 		repos.Cart,
+		repos.ProductModel,
 	)
 
 	return nil
@@ -219,10 +220,10 @@ func (a *App) setupRoutes() {
 	}).Methods("GET")
 
 	publicRouter := a.Router.PathPrefix("/api").Subrouter()
-	publicRouter.Use(middleware.CORS(corsConfig)) // Ensure CORS is applied to public routes
+	publicRouter.Use(middleware.CORS(corsConfig)) 
 	
 	protectedRouter := a.Router.PathPrefix("/api").Subrouter()
-	protectedRouter.Use(middleware.CORS(corsConfig)) // Apply CORS BEFORE auth middleware
+	protectedRouter.Use(middleware.CORS(corsConfig))
 	protectedRouter.Use(middleware.AuthMiddleware(a.Config.JWT.Secret))
 	protectedRouter.Use(middleware.BlacklistMiddleware(a.TokenBlacklist))
 

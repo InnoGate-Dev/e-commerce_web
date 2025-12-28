@@ -6,9 +6,10 @@ import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Plus, Edit, Trash2, Package } from "lucide-react";
 import { toast } from "sonner";
 import { Shop } from "@/lib/shopApi";
-import AddProductModal from "@/components/AddProductModal";
+import CreateProductModal from "@/components/seller/CreateProductModal";
+import { useAuth } from "@/contexts/AuthContext";
 
-const API_BASE_URL = 'http://localhost:8080/api';
+
 
 interface Product {
   id: string;
@@ -32,6 +33,7 @@ interface ShopProductsProps {
 }
 
 export default function ShopProducts({ shop, onBack }: ShopProductsProps) {
+  const { token } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -39,16 +41,37 @@ export default function ShopProducts({ shop, onBack }: ShopProductsProps) {
   const fetchProducts = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('token');
-      const response = await axios.get(`${API_BASE_URL}/products`, {
-        params: { shop_id: shop.id },
+      const apiUrl = `${import.meta.env.VITE_API_URL}/shops/${shop.id}/products`;
+      console.log("=== FETCHING SHOP PRODUCTS ===");
+      console.log("API URL:", apiUrl);
+      console.log("Shop ID:", shop.id);
+      console.log("Token:", token ? "Present" : "Missing");
+      
+      const response = await axios.get(apiUrl, {
+        params: { page: 1, limit: 100 },
         headers: {
           Authorization: `Bearer ${token}`,
         },
       });
-      setProducts(response.data.products || []);
+      
+      console.log("Response status:", response.status);
+      console.log("Response data:", response.data);
+      
+      // Handle wrapped response structure: {success: true, data: {products: [...], total: X}}
+      const responseData = response.data.data || response.data;
+      console.log("Unwrapped data:", responseData);
+      console.log("Products array:", responseData.products);
+      console.log("Products count:", responseData.products?.length || 0);
+      
+      setProducts(responseData.products || []);
     } catch (error) {
-      console.error("Failed to fetch products:", error);
+      console.error("=== PRODUCTS FETCH ERROR ===");
+      console.error("Error object:", error);
+      if (axios.isAxiosError(error)) {
+        console.error("Status:", error.response?.status);
+        console.error("Response data:", error.response?.data);
+        console.error("Request URL:", error.config?.url);
+      }
       toast.error("Failed to load products");
     } finally {
       setLoading(false);
@@ -65,8 +88,7 @@ export default function ShopProducts({ shop, onBack }: ShopProductsProps) {
     }
 
     try {
-      const token = localStorage.getItem('token');
-      await axios.delete(`${API_BASE_URL}/products/${productId}`, {
+      await axios.delete(`${import.meta.env.VITE_API_URL}/products/${productId}`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -197,9 +219,9 @@ export default function ShopProducts({ shop, onBack }: ShopProductsProps) {
         </div>
       )}
 
-      <AddProductModal
+      <CreateProductModal
         open={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
+        onOpenChange={setIsAddModalOpen}
         onSuccess={handleProductAdded}
         shopId={shop.id}
       />

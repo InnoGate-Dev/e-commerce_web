@@ -8,7 +8,6 @@ import (
 	"ecommce-backend/internal/domain"
 
 	"github.com/google/uuid"
-	"github.com/lib/pq"
 )
 
 type productRepository struct {
@@ -42,7 +41,7 @@ func (r *productRepository) Create(ctx context.Context, product *domain.Product)
 		product.WholesalePrice,
 		product.MinOrderQty,
 		product.Description,
-		pq.Array(product.Images),
+		product.Images,
 	).Scan(&product.ID, &product.CreatedAt, &product.UpdatedAt)
 
 	if err != nil {
@@ -57,7 +56,7 @@ func (r *productRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.
 	query := `
 		SELECT p.id, p.shop_id, p.seller_id, p.name, p.category_id, p.retail_price, p.wholesale_price,
 		       p.min_order_qty, p.description, p.images, p.created_at, p.updated_at,
-		       c.name as category_name, s.shop_name, u.name as seller_name, u.business_name as seller_business,
+		       c.name as category_name, s.shop_name, u.name as seller_name,
 		       COALESCE(AVG(pr.rating), 0) as average_rating, COUNT(pr.id) as review_count
 		FROM products p
 		LEFT JOIN category c ON p.category_id = c.id
@@ -65,12 +64,12 @@ func (r *productRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.
 		LEFT JOIN users u ON p.seller_id = u.id
 		LEFT JOIN product_reviews pr ON p.id = pr.product_id
 		WHERE p.id = $1
-		GROUP BY p.id, c.name, s.shop_name, u.name, u.business_name
+		GROUP BY p.id, c.name, s.shop_name, u.name
 	`
 
 	product := &domain.Product{}
 	var categoryID sql.NullString
-	var categoryName, shopName, sellerName, sellerBusiness sql.NullString
+	var categoryName, shopName, sellerName sql.NullString
 	var avgRating sql.NullFloat64
 	var reviewCount int
 
@@ -84,13 +83,12 @@ func (r *productRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.
 		&product.WholesalePrice,
 		&product.MinOrderQty,
 		&product.Description,
-		pq.Array(&product.Images),
+		&product.Images,
 		&product.CreatedAt,
 		&product.UpdatedAt,
 		&categoryName,
 		&shopName,
 		&sellerName,
-		&sellerBusiness,
 		&avgRating,
 		&reviewCount,
 	)
@@ -104,10 +102,9 @@ func (r *productRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.
 
 	// Handle optional fields
 	if categoryID.Valid {
-		// Note: This is a simplification - category_id is UUID in DB but int in domain
-		// You may need to adjust based on your actual category mapping
-		catID := 1 // placeholder
-		product.CategoryID = &catID
+		if parsedID, err := uuid.Parse(categoryID.String); err == nil {
+			product.CategoryID = &parsedID
+		}
 	}
 	if categoryName.Valid {
 		product.CategoryName = &categoryName.String
@@ -117,9 +114,6 @@ func (r *productRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.
 	}
 	if sellerName.Valid {
 		product.SellerName = &sellerName.String
-	}
-	if sellerBusiness.Valid {
-		product.SellerBusiness = &sellerBusiness.String
 	}
 	if avgRating.Valid {
 		product.AverageRating = &avgRating.Float64
@@ -137,7 +131,7 @@ func (r *productRepository) GetAll(ctx context.Context, filter domain.ProductFil
 	query := `
 		SELECT p.id, p.shop_id, p.seller_id, p.name, p.category_id, p.retail_price, p.wholesale_price,
 		       p.min_order_qty, p.description, p.images, p.created_at, p.updated_at,
-		       c.name as category_name, s.shop_name, u.name as seller_name, u.business_name as seller_business,
+		       c.name as category_name, s.shop_name, u.name as seller_name,
 		       COALESCE(AVG(pr.rating), 0) as average_rating, COUNT(DISTINCT pr.id) as review_count
 		FROM products p
 		LEFT JOIN category c ON p.category_id = c.id
@@ -213,7 +207,7 @@ func (r *productRepository) GetAll(ctx context.Context, filter domain.ProductFil
 	}
 
 	// Add GROUP BY and pagination
-	query += ` GROUP BY p.id, c.name, s.shop_name, u.name, u.business_name
+	query += ` GROUP BY p.id, c.name, s.shop_name, u.name
 	           ORDER BY p.created_at DESC LIMIT $` + fmt.Sprintf("%d", argCount) + ` OFFSET $` + fmt.Sprintf("%d", argCount+1)
 	args = append(args, filter.Limit, offset)
 
@@ -227,7 +221,7 @@ func (r *productRepository) GetAll(ctx context.Context, filter domain.ProductFil
 	for rows.Next() {
 		product := &domain.Product{}
 		var categoryID sql.NullString
-		var categoryName, shopName, sellerName, sellerBusiness sql.NullString
+		var categoryName, shopName, sellerName sql.NullString
 		var avgRating sql.NullFloat64
 		var reviewCount int
 
@@ -241,13 +235,12 @@ func (r *productRepository) GetAll(ctx context.Context, filter domain.ProductFil
 			&product.WholesalePrice,
 			&product.MinOrderQty,
 			&product.Description,
-			pq.Array(&product.Images),
+			&product.Images,
 			&product.CreatedAt,
 			&product.UpdatedAt,
 			&categoryName,
 			&shopName,
 			&sellerName,
-			&sellerBusiness,
 			&avgRating,
 			&reviewCount,
 		)
@@ -257,8 +250,9 @@ func (r *productRepository) GetAll(ctx context.Context, filter domain.ProductFil
 
 		// Handle optional fields
 		if categoryID.Valid {
-			catID := 1 //placeholder
-			product.CategoryID = &catID
+			if parsedID, err := uuid.Parse(categoryID.String); err == nil {
+				product.CategoryID = &parsedID
+			}
 		}
 		if categoryName.Valid {
 			product.CategoryName = &categoryName.String
@@ -268,9 +262,6 @@ func (r *productRepository) GetAll(ctx context.Context, filter domain.ProductFil
 		}
 		if sellerName.Valid {
 			product.SellerName = &sellerName.String
-		}
-		if sellerBusiness.Valid {
-			product.SellerBusiness = &sellerBusiness.String
 		}
 		if avgRating.Valid {
 			product.AverageRating = &avgRating.Float64
@@ -355,3 +346,93 @@ func (r *productRepository) Delete(ctx context.Context, id uuid.UUID) error {
 
 	return nil
 }
+
+// GetByShop gets products by shop with pagination
+func (r *productRepository) GetByShop(ctx context.Context, shopID uuid.UUID, page, limit int) ([]*domain.Product, int, error) {
+	offset := (page - 1) * limit
+
+	// Query to get products by shop
+	query := `
+		SELECT p.id, p.shop_id, p.seller_id, p.name, p.category_id, p.retail_price, p.wholesale_price,
+		       p.min_order_qty, p.description, p.images, p.created_at, p.updated_at,
+		       c.name as category_name, s.shop_name,
+		       COALESCE(AVG(pr.rating), 0) as average_rating, COUNT(DISTINCT pr.id) as review_count
+		FROM products p
+		LEFT JOIN category c ON p.category_id = c.id
+		LEFT JOIN shops s ON p.shop_id = s.id
+		LEFT JOIN product_reviews pr ON p.id = pr.product_id
+		WHERE p.shop_id = $1
+		GROUP BY p.id, c.name, s.shop_name
+		ORDER BY p.created_at DESC
+		LIMIT $2 OFFSET $3
+	`
+
+	// Count query
+	countQuery := `SELECT COUNT(*) FROM products WHERE shop_id = $1`
+
+	// Get total count
+	var totalCount int
+	err := r.db.QueryRowContext(ctx, countQuery, shopID).Scan(&totalCount)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to count products: %w", err)
+	}
+
+	rows, err := r.db.QueryContext(ctx, query, shopID, limit, offset)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to get products by shop: %w", err)
+	}
+	defer rows.Close()
+
+	products := []*domain.Product{}
+	for rows.Next() {
+		product := &domain.Product{}
+		var categoryID sql.NullString
+		var categoryName, shopName sql.NullString
+		var avgRating sql.NullFloat64
+		var reviewCount int
+
+		err := rows.Scan(
+			&product.ID,
+			&product.ShopID,
+			&product.SellerID,
+			&product.Name,
+			&categoryID,
+			&product.RetailPrice,
+			&product.WholesalePrice,
+			&product.MinOrderQty,
+			&product.Description,
+			&product.Images,
+			&product.CreatedAt,
+			&product.UpdatedAt,
+			&categoryName,
+			&shopName,
+			&avgRating,
+			&reviewCount,
+		)
+		if err != nil {
+			return nil, 0, fmt.Errorf("failed to scan product: %w", err)
+		}
+
+		// Handle optional fields
+		if categoryID.Valid {
+			if parsedID, err := uuid.Parse(categoryID.String); err == nil {
+				product.CategoryID = &parsedID
+			}
+		}
+		if categoryName.Valid {
+			product.CategoryName = &categoryName.String
+		}
+		if shopName.Valid {
+			product.ShopName = &shopName.String
+		}
+		if avgRating.Valid {
+			product.AverageRating = &avgRating.Float64
+		}
+		product.ReviewCount = &reviewCount
+
+		products = append(products, product)
+	}
+
+	return products, totalCount, nil
+}
+

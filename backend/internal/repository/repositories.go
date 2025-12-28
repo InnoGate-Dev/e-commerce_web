@@ -16,6 +16,7 @@ type Repositories struct {
 	Review        ReviewRepository
 	Requirement   RequirementRepository
 	Cart          CartRepository
+	ProductModel  ProductModelRepository
 }
 
 // NewRepositories creates all repository instances with the given database connection
@@ -31,6 +32,7 @@ func NewRepositories(db *sql.DB) *Repositories {
 		Review:        NewReviewRepository(db),
 		Requirement:   NewRequirementRepository(db),
 		Cart:          NewCartRepository(db),
+		ProductModel:  NewProductModelRepository(db),
 	}
 }
 

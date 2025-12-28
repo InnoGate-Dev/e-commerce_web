@@ -18,6 +18,7 @@ type HandlerContainer struct {
 	RequirementHandler *RequirementHandler
 	UploadHandler      *UploadHandler
 	CartHandler        *CartHandlers
+	ProductModelHandler *ProductModelHandler
 }
 
 // NewHandlerContainer creates a new handler container with all dependencies
@@ -33,6 +34,7 @@ func NewHandlerContainer(services *service.ServiceContainer) *HandlerContainer {
 		RequirementHandler: NewRequirementHandler(services.RequirementService),
 		UploadHandler:      NewUploadHandler(services.FileService),
 		CartHandler:        NewCartHandlers(services.CartService),
+		ProductModelHandler: NewProductModelHandler(services.ProductModelService),
 	}
 }
 
@@ -56,4 +58,5 @@ func (h *HandlerContainer) RegisterProtectedRoutes(router *mux.Router) {
 	h.ReviewHandler.RegisterReviewRoutes(router)
 	h.RequirementHandler.RegisterRequirementRoutes(router)
 	h.CartHandler.RegisterProtectedRoutes(router)
+	h.ProductModelHandler.RegisterRoutes(router)
 }

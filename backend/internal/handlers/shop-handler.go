@@ -379,7 +379,7 @@ func (h *ShopHandler) DeleteShop(w http.ResponseWriter, r *http.Request) {
 // RegisterShopRoutes registers shop-related routes
 func (h *ShopHandler) RegisterShopRoutes(router *mux.Router) {
 	router.HandleFunc("/shops", h.CreateShop).Methods("POST", "OPTIONS")
-	router.HandleFunc("/shops/{userid}", h.GetAllShops).Methods("GET", "OPTIONS")
+	router.HandleFunc("/shops", h.GetAllShops).Methods("GET", "OPTIONS")
 	router.HandleFunc("/shops/my-shops", h.GetUserShops).Methods("GET", "OPTIONS")
 	router.HandleFunc("/shops/{id}", h.GetShop).Methods("GET", "OPTIONS")
 	router.HandleFunc("/shops/{id}", h.UpdateShop).Methods("PUT", "OPTIONS")

@@ -12,7 +12,7 @@ type Product struct {
 	ShopID         uuid.UUID      `json:"shop_id" db:"shop_id"`
 	SellerID       uuid.UUID      `json:"seller_id" db:"seller_id"`
 	Name           string         `json:"name" db:"name" validate:"required"`
-	CategoryID     *int           `json:"category_id,omitempty" db:"category_id"`
+	CategoryID     *uuid.UUID     `json:"category_id,omitempty" db:"category_id"`
 	RetailPrice    *float64       `json:"retail_price,omitempty" db:"retail_price"`
 	WholesalePrice *float64       `json:"wholesale_price,omitempty" db:"wholesale_price"`
 	MinOrderQty    int            `json:"min_order_qty" db:"min_order_qty"`
@@ -31,28 +31,28 @@ type Product struct {
 }
 
 type CreateProductRequest struct {
-	ShopID         uuid.UUID `json:"shop_id" validate:"required"`
-	Name           string    `json:"name" validate:"required"`
-	CategoryID     *int      `json:"category_id,omitempty"`
-	RetailPrice    *float64  `json:"retail_price,omitempty" validate:"omitempty,gt=0"`
-	WholesalePrice *float64  `json:"wholesale_price,omitempty" validate:"omitempty,gt=0"`
-	MinOrderQty    int       `json:"min_order_qty" validate:"min=1"`
-	Description    *string   `json:"description,omitempty"`
-	Images         []string  `json:"images,omitempty"`
+	ShopID         uuid.UUID  `json:"shop_id" validate:"required"`
+	Name           string     `json:"name" validate:"required"`
+	CategoryID     *uuid.UUID `json:"category_id,omitempty"`
+	RetailPrice    *float64   `json:"retail_price,omitempty" validate:"omitempty,gt=0"`
+	WholesalePrice *float64   `json:"wholesale_price,omitempty" validate:"omitempty,gt=0"`
+	MinOrderQty    int        `json:"min_order_qty" validate:"min=1"`
+	Description    *string    `json:"description,omitempty"`
+	Images         []string   `json:"images,omitempty"`
 }
 
 type UpdateProductRequest struct {
-	Name           *string  `json:"name,omitempty"`
-	CategoryID     *int     `json:"category_id,omitempty"`
-	RetailPrice    *float64 `json:"retail_price,omitempty" validate:"omitempty,gt=0"`
-	WholesalePrice *float64 `json:"wholesale_price,omitempty" validate:"omitempty,gt=0"`
-	MinOrderQty    *int     `json:"min_order_qty,omitempty" validate:"omitempty,min=1"`
-	Description    *string  `json:"description,omitempty"`
-	Images         []string `json:"images,omitempty"`
+	Name           *string    `json:"name,omitempty"`
+	CategoryID     *uuid.UUID `json:"category_id,omitempty"`
+	RetailPrice    *float64   `json:"retail_price,omitempty" validate:"omitempty,gt=0"`
+	WholesalePrice *float64   `json:"wholesale_price,omitempty" validate:"omitempty,gt=0"`
+	MinOrderQty    *int       `json:"min_order_qty,omitempty" validate:"omitempty,min=1"`
+	Description    *string    `json:"description,omitempty"`
+	Images         []string   `json:"images,omitempty"`
 }
 
 type ProductFilter struct {
-	CategoryID *int       `json:"category_id,omitempty"`
+	CategoryID *uuid.UUID `json:"category_id,omitempty"`
 	ShopID     *uuid.UUID `json:"shop_id,omitempty"`
 	SellerID   *uuid.UUID `json:"seller_id,omitempty"`
 	MinPrice   *float64   `json:"min_price,omitempty"`

@@ -55,6 +55,10 @@ func (s *ProductService) GetByID(ctx context.Context, id uuid.UUID) (*domain.Pro
 	if err != nil {
 		return nil, ErrProductNotFound
 	}
+	
+	// Convert image object paths to signed URLs
+	s.convertImagePathsToSignedURLs(product)
+	
 	return product, nil
 }
 
@@ -66,7 +70,17 @@ func (s *ProductService) GetAll(ctx context.Context, filter domain.ProductFilter
 		filter.Limit = 10
 	}
 
-	return s.productRepo.GetAll(ctx, filter)
+	products, total, err := s.productRepo.GetAll(ctx, filter)
+	if err != nil {
+		return nil, 0, err
+	}
+	
+	// Convert image object paths to signed URLs for all products
+	for _, product := range products {
+		s.convertImagePathsToSignedURLs(product)
+	}
+	
+	return products, total, nil
 }
 
 func (s *ProductService) GetBySeller(ctx context.Context, sellerID uuid.UUID, page, limit int) ([]*domain.Product, int, error) {
@@ -83,7 +97,17 @@ func (s *ProductService) GetBySeller(ctx context.Context, sellerID uuid.UUID, pa
 		limit = 10
 	}
 
-	return s.productRepo.GetBySeller(ctx, sellerID, page, limit)
+	products, total, err := s.productRepo.GetBySeller(ctx, sellerID, page, limit)
+	if err != nil {
+		return nil, 0, err
+	}
+	
+	// Convert image object paths to signed URLs for all products
+	for _, product := range products {
+		s.convertImagePathsToSignedURLs(product)
+	}
+	
+	return products, total, nil
 }
 
 func (s *ProductService) Update(ctx context.Context, id uuid.UUID, updates map[string]any) error {
@@ -157,7 +181,7 @@ func (s *ProductService) Delete(ctx context.Context, id uuid.UUID) error {
 	}
 
 	// Delete all associated images from GCS before deleting product
-	if product.Images != nil && len(product.Images) > 0 {
+	if len(product.Images) > 0 {
 		for _, imageURL := range product.Images {
 			if imageURL != "" {
 				if err := s.fileService.DeleteImageFromGCS(imageURL); err != nil {
@@ -170,3 +194,53 @@ func (s *ProductService) Delete(ctx context.Context, id uuid.UUID) error {
 
 	return s.productRepo.Delete(ctx, id)
 }
+
+// GetByShop gets products by shop with pagination
+func (s *ProductService) GetByShop(ctx context.Context, shopID uuid.UUID, page, limit int) ([]*domain.Product, int, error) {
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 {
+		limit = 10
+	}
+
+	products, total, err := s.productRepo.GetByShop(ctx, shopID, page, limit)
+	if err != nil {
+		return nil, 0, err
+	}
+	
+	// Convert image object paths to signed URLs for all products
+	for _, product := range products {
+		s.convertImagePathsToSignedURLs(product)
+	}
+	
+	return products, total, nil
+}
+
+// convertImagePathsToSignedURLs converts stored image object paths to fresh signed URLs
+func (s *ProductService) convertImagePathsToSignedURLs(product *domain.Product) {
+	if len(product.Images) == 0 {
+		return
+	}
+	
+	signedURLs := make([]string, len(product.Images))
+	for i, imagePath := range product.Images {
+		if imagePath == "" {
+			signedURLs[i] = ""
+			continue
+		}
+		
+		// Generate signed URL for this image path
+		signedURL, err := s.fileService.GetSignedURLForImage(imagePath)
+		if err != nil {
+			// Log error but use original path as fallback
+			fmt.Printf("[WARNING] Failed to generate signed URL for %s: %v\n", imagePath, err)
+			signedURLs[i] = imagePath
+		} else {
+			signedURLs[i] = signedURL
+		}
+	}
+	
+	product.Images = signedURLs
+}
+

@@ -31,7 +31,62 @@ type UploadResponse struct {
 	ContentType string `json:"content_type"`
 }
 
-// UploadProfileImage handles profile image uploads
+// UploadImage handles generic image uploads (product, profile, etc.)
+func (h *UploadHandler) UploadImage(w http.ResponseWriter, r *http.Request) {
+	// Parse multipart form with size limit
+	if err := r.ParseMultipartForm(10 << 20); err != nil { // 10MB limit
+		sendErrorResponse(w, http.StatusBadRequest, err, "File too large or invalid form data")
+		return
+	}
+
+	// Get image type from form (product, profile, shop, etc.)
+	imageType := r.FormValue("type")
+	if imageType == "" {
+		imageType = "product" // Default to product
+	}
+
+	// Get file from form
+	file, header, err := r.FormFile("image")
+	if err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "No file found in form data")
+		return
+	}
+	defer file.Close()
+
+	var fileInfo *service.FileInfo
+	
+	// Use appropriate service method based on type
+	switch imageType {
+	case "profile":
+		fileInfo, err = h.fileService.SaveProfileImage(file, header)
+	case "product":
+		fileInfo, err = h.fileService.SaveProductImage(file, header)
+	case "logo":
+		fileInfo, err = h.fileService.SaveLogoImage(file, header)
+	case "banner":
+		fileInfo, err = h.fileService.SaveBannerImage(file, header)
+	default:
+		// Default to product image
+		fileInfo, err = h.fileService.SaveProductImage(file, header)
+	}
+	
+	if err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, fmt.Sprintf("Failed to save %s image", imageType))
+		return
+	}
+
+	response := UploadResponse{
+		Message:     fmt.Sprintf("%s image uploaded successfully", imageType),
+		Filename:    fileInfo.Filename,
+		URL:         fileInfo.Path, // Return object path for database storage
+		Size:        fileInfo.Size,
+		ContentType: fileInfo.ContentType,
+	}
+
+	sendJSONResponse(w, http.StatusCreated, response)
+}
+
+// UploadProfileImage handles profile image uploads (legacy support)
 func (h *UploadHandler) UploadProfileImage(w http.ResponseWriter, r *http.Request) {
 	// Parse multipart form with size limit
 	if err := r.ParseMultipartForm(10 << 20); err != nil { // 10MB limit
@@ -60,7 +115,7 @@ func (h *UploadHandler) UploadProfileImage(w http.ResponseWriter, r *http.Reques
 	response := UploadResponse{
 		Message:     "Profile image uploaded successfully",
 		Filename:    fileInfo.Filename,
-		URL:         fileInfo.URL,
+		URL:         fileInfo.Path, // Return object path for database storage
 		Size:        fileInfo.Size,
 		ContentType: fileInfo.ContentType,
 	}
@@ -99,7 +154,10 @@ func (h *UploadHandler) DeleteUploadedFile(w http.ResponseWriter, r *http.Reques
 
 // RegisterUploadRoutes registers upload-related routes
 func (h *UploadHandler) RegisterUploadRoutes(router *mux.Router) {
-	// Upload routes
+	// Generic upload endpoint for all image types
+	router.HandleFunc("/upload", h.UploadImage).Methods("POST", "OPTIONS")
+	
+	// Legacy specific upload routes
 	router.HandleFunc("/upload/profile-image", h.UploadProfileImage).Methods("POST", "OPTIONS")
 
 	// GCS serves files directly - no need for local file serving route

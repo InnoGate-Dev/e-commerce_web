@@ -72,6 +72,22 @@ GROUP BY p.id, c.name
 ORDER BY p.created_at DESC
 LIMIT $2 OFFSET $3;
 
+-- name: GetProducutsByShop :many
+SELECT
+    p.*,
+    c.name as category_name,
+    s.shop_name,
+    COALESCE(AVG(pr.rating), 0) as average_rating,
+    COUNT(pr.id)::int as review_count
+FROM products p
+LEFT JOIN category c ON p.category_id = c.id
+LEFT JOIN shops s ON p.shop_id = s.id
+LEFT JOIN product_reviews pr ON p.id = pr.product_id
+WHERE p.shop_id = $1
+GROUP BY p.id, c.name, s.shop_name
+ORDER BY p.created_at DESC
+LIMIT $2 OFFSET $3;
+
 -- name: CountProductsBySeller :one
 SELECT COUNT(*) FROM products WHERE seller_id = $1;
 

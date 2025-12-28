@@ -17,6 +17,7 @@ type ServiceContainer struct {
 	RequirementService *RequirementService
 	FileService        *FileService
 	CartService        *CartService
+	ProductModelService *ProductModelService
 }
 
 // NewServiceContainer creates a new service container with all dependencies
@@ -30,6 +31,7 @@ func NewServiceContainer(
 	reviewRepo repository.ReviewRepository,
 	requirementRepo repository.RequirementRepository,
 	cartRepo repository.CartRepository,
+	productModelRepo repository.ProductModelRepository,
 ) *ServiceContainer {
 	// Initialize FileService first as it's needed by other services
 	fileService := NewFileService(config.GetGCSConfig().CredentialsPath, config.GetGCSConfig().BucketName)
@@ -45,5 +47,6 @@ func NewServiceContainer(
 		RequirementService: NewRequirementService(requirementRepo, userRepo),
 		FileService:        fileService,
 		CartService:        NewCartService(cartRepo),
+		ProductModelService: NewProductModelService(productModelRepo, productRepo, fileService),
 	}
 }

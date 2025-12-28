@@ -42,6 +42,7 @@ type ProductRepository interface {
 	GetByID(ctx context.Context, id uuid.UUID) (*domain.Product, error)
 	GetAll(ctx context.Context, filter domain.ProductFilter) ([]*domain.Product, int, error)
 	GetBySeller(ctx context.Context, sellerID uuid.UUID, page, limit int) ([]*domain.Product, int, error)
+	GetByShop(ctx context.Context, shopID uuid.UUID, page, limit int) ([]*domain.Product, int, error)
 	Update(ctx context.Context, id uuid.UUID, updates map[string]any) error
 	Delete(ctx context.Context, id uuid.UUID) error
 }

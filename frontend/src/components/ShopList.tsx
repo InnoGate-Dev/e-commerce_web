@@ -135,13 +135,6 @@ export default function ShopList({ onSelectShop }: ShopListProps) {
     );
   }
 
-  // Debug: Log shops state
-  console.log("=== RENDER DEBUG ===");
-  console.log("Shops state:", shops);
-  console.log("Shops length:", shops.length);
-  console.log("Shops is array?:", Array.isArray(shops));
-  console.log("===================");
-
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
