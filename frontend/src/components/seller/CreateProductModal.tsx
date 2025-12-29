@@ -199,13 +199,17 @@ export default function CreateProductModal({ open, onOpenChange, onSuccess, shop
   };
 
   const handleModelImageChange = (modelIndex: number, e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files) {
-      const newFiles = Array.from(e.target.files);
-      const currentImages = models[modelIndex].images || [];
-      const currentPreviews = models[modelIndex].imagePreviews || [];
-      const newPreviews = newFiles.map(file => URL.createObjectURL(file));
-      updateModel(modelIndex, 'images', [...currentImages, ...newFiles]);
-      updateModel(modelIndex, 'imagePreviews', [...currentPreviews, ...newPreviews]);
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      const preview = URL.createObjectURL(file);
+      
+      // Revoke old preview URL if exists
+      const oldPreviews = models[modelIndex].imagePreviews || [];
+      oldPreviews.forEach(url => URL.revokeObjectURL(url));
+      
+      // Set single image
+      updateModel(modelIndex, 'images', [file]);
+      updateModel(modelIndex, 'imagePreviews', [preview]);
     }
   };
 
@@ -550,32 +554,44 @@ export default function CreateProductModal({ open, onOpenChange, onSuccess, shop
                       </div>
 
                       <div>
-                        <Label>Model Images</Label>
-                        <div className="flex flex-wrap gap-2 mt-2">
-                          {model.imagePreviews.map((src, imgIndex) => (
-                            <div key={imgIndex} className="relative w-20 h-20 border rounded-md overflow-hidden group">
-                              <img src={src} alt={`Preview ${imgIndex}`} className="w-full h-full object-cover" />
+                        <Label>Model Image</Label>
+                        <div className="flex gap-2 mt-2">
+                          {model.imagePreviews.length > 0 ? (
+                            <div className="relative w-32 h-32 border rounded-md overflow-hidden group">
+                              <img src={model.imagePreviews[0]} alt="Model preview" className="w-full h-full object-cover" />
                               <button
                                 type="button"
-                                onClick={() => removeModelImage(modelIndex, imgIndex)}
+                                onClick={() => removeModelImage(modelIndex, 0)}
                                 className="absolute top-1 right-1 bg-black/50 text-white rounded-full p-1 opacity-0 group-hover:opacity-100 transition-opacity"
                               >
                                 <X className="h-3 w-3" />
                               </button>
+                              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                <label className="cursor-pointer bg-white/90 px-3 py-1 rounded-md text-sm font-medium">
+                                  Replace
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    onChange={(e) => handleModelImageChange(modelIndex, e)}
+                                    className="hidden"
+                                  />
+                                </label>
+                              </div>
                             </div>
-                          ))}
-                          <div className="w-20 h-20 border-2 border-dashed rounded-md flex items-center justify-center cursor-pointer hover:bg-muted/50 transition-colors relative">
-                            <input
-                              type="file"
-                              accept="image/*"
-                              multiple
-                              onChange={(e) => handleModelImageChange(modelIndex, e)}
-                              className="absolute inset-0 opacity-0 cursor-pointer"
-                            />
-                            <Upload className="h-5 w-5 text-muted-foreground" />
-                          </div>
+                          ) : (
+                            <div className="w-32 h-32 border-2 border-dashed rounded-md flex flex-col items-center justify-center cursor-pointer hover:bg-muted/50 transition-colors relative">
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) => handleModelImageChange(modelIndex, e)}
+                                className="absolute inset-0 opacity-0 cursor-pointer"
+                              />
+                              <Upload className="h-6 w-6 text-muted-foreground mb-1" />
+                              <span className="text-xs text-muted-foreground">Upload</span>
+                            </div>
+                          )}
                         </div>
-                        <p className="text-xs text-muted-foreground mt-1">Add images specific to this model</p>
+                        <p className="text-xs text-muted-foreground mt-1">Single image for this model variant</p>
                       </div>
                     </div>
                   </div>

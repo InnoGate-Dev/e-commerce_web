@@ -63,7 +63,11 @@ interface Product {
   average_rating: number;
 }
 
-export default function ProductsManagement() {
+interface ProductsManagementProps {
+  onNavigate?: (section: string) => void;
+}
+
+export default function ProductsManagement({ onNavigate }: ProductsManagementProps) {
   const { user, token } = useAuth();
   const navigate = useNavigate();
   
@@ -209,7 +213,7 @@ export default function ProductsManagement() {
             <p className="text-muted-foreground mb-6 text-center max-w-sm">
               You need to create a shop before you can list products.
             </p>
-            <Button onClick={() => navigate("/dashboard/seller/shop")}>
+            <Button onClick={() => onNavigate?.('shops')}>
               Create Shop
             </Button>
           </CardContent>

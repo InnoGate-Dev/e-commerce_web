@@ -145,7 +145,7 @@ export default function CustomerDashboard() {
       case "seller-overview":
         return <SellerOverview />;
       case "seller-products":
-        return <ProductsManagement />;
+        return <ProductsManagement onNavigate={setActiveSection} />;
       case "seller-categories":
         return <CategoryManagement />;
       case "seller-orders":

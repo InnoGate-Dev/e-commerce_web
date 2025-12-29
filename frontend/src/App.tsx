@@ -20,6 +20,7 @@ import NotFound from "@/pages/NotFound";
 import CustomerDashboard from "@/pages/customerdash/CustomerDashboard";
 import ProductShowcase from "./pages/ProductShowcase";
 import ProtectedRoute from "@/components/ProtectedRoute";
+import ShopList from "./components/ShopList";
 
 // Layout component for pages with Header and Footer
 function Layout() {
