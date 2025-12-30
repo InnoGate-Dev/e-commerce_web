@@ -58,5 +58,5 @@ func (h *HandlerContainer) RegisterProtectedRoutes(router *mux.Router) {
 	h.ReviewHandler.RegisterReviewRoutes(router)
 	h.RequirementHandler.RegisterRequirementRoutes(router)
 	h.CartHandler.RegisterProtectedRoutes(router)
-	h.ProductModelHandler.RegisterRoutes(router)
+	h.ProductModelHandler.RegisterProductModelRoutes(router)
 }

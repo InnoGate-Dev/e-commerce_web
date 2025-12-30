@@ -13,11 +13,12 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { ArrowLeft, Plus, Edit, Trash2, Package } from "lucide-react";
+import { ArrowLeft, Plus, Edit, Trash2, Package, Grid3x3 } from "lucide-react";
 import { toast } from "sonner";
 import { Shop } from "@/lib/shopApi";
 import CreateProductModal from "@/components/seller/CreateProductModal";
 import EditProductModal from "@/components/seller/EditProductModal";
+import ProductModelsModal from "@/components/seller/ProductModelsModal";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatCurrency } from "@/lib/utils";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
@@ -38,6 +39,14 @@ interface Product {
   created_at: string;
   updated_at: string;
   category_name?: string;
+  models?: Array<{
+    id: string;
+    model_description?: string;
+    model_retail_price?: number;
+    model_wholesale_price?: number;
+    images: string[];
+  }>;
+  model_count?: number;
 }
 
 interface ShopProductsProps {
@@ -54,6 +63,8 @@ export default function ShopProducts({ shop, onBack }: ShopProductsProps) {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [productToDelete, setProductToDelete] = useState<Product | null>(null);
   const [productToEdit, setProductToEdit] = useState<Product | null>(null);
+  const [isModelsModalOpen, setIsModelsModalOpen] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
   const fetchProducts = async () => {
     try {
@@ -136,6 +147,11 @@ export default function ShopProducts({ shop, onBack }: ShopProductsProps) {
   const handleProductUpdated = () => {
     setIsEditModalOpen(false);
     fetchProducts();
+  };
+
+  const handleManageModels = (product: Product) => {
+    setSelectedProduct(product);
+    setIsModelsModalOpen(true);
   };
 
 
@@ -228,10 +244,16 @@ export default function ShopProducts({ shop, onBack }: ShopProductsProps) {
                 </div>
               </CardContent>
               <CardFooter className="flex justify-between">
-                <Button variant="outline" size="sm" onClick={() => handleEditClick(product)}>
-                  <Edit className="mr-2 h-4 w-4" />
-                  Edit
-                </Button>
+                <div className="flex gap-2">
+                  <Button variant="outline" size="sm" onClick={() => handleEditClick(product)}>
+                    <Edit className="mr-2 h-4 w-4" />
+                    Edit
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => handleManageModels(product)}>
+                    <Grid3x3 className="mr-2 h-4 w-4" />
+                    Models {product.model_count ? `(${product.model_count})` : ''}
+                  </Button>
+                </div>
                 <Button
                   variant="ghost"
                   size="sm"
@@ -281,6 +303,15 @@ export default function ShopProducts({ shop, onBack }: ShopProductsProps) {
         onSuccess={handleProductUpdated}
         product={productToEdit}
       />
+
+      {selectedProduct && (
+        <ProductModelsModal
+          open={isModelsModalOpen}
+          onOpenChange={setIsModelsModalOpen}
+          productId={selectedProduct.id}
+          productName={selectedProduct.name}
+        />
+      )}
     </div>
   );
 }

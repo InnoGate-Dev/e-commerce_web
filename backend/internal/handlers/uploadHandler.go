@@ -61,6 +61,9 @@ func (h *UploadHandler) UploadImage(w http.ResponseWriter, r *http.Request) {
 		fileInfo, err = h.fileService.SaveProfileImage(file, header)
 	case "product":
 		fileInfo, err = h.fileService.SaveProductImage(file, header)
+	case "product_model":
+		// Product model images go to product_model folder
+		fileInfo, err = h.fileService.SaveProductModelImage(file, header)
 	case "logo":
 		fileInfo, err = h.fileService.SaveLogoImage(file, header)
 	case "banner":

@@ -5,10 +5,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { X, Upload, Loader2 } from "lucide-react";
+import { X, Upload, Loader2, Grid3x3 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import axios from "axios";
+import ProductModelsModal from "@/components/seller/ProductModelsModal";
 
 interface Category {
   id: string;
@@ -31,6 +32,14 @@ interface Product {
   created_at: string;
   updated_at: string;
   category_name?: string;
+  models?: Array<{
+    id: string;
+    model_description?: string;
+    model_retail_price?: number;
+    model_wholesale_price?: number;
+    images: string[];
+  }>;
+  model_count?: number;
 }
 
 interface EditProductModalProps {
@@ -56,6 +65,7 @@ export default function EditProductModal({ open, onOpenChange, onSuccess, produc
   const [newImagePreviews, setNewImagePreviews] = useState<string[]>([]);
   const [existingImages, setExistingImages] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
+  const [isModelsModalOpen, setIsModelsModalOpen] = useState(false);
 
   // Helper function to extract object path from GCS signed URL
   const extractObjectPath = (url: string): string => {
@@ -316,13 +326,29 @@ export default function EditProductModal({ open, onOpenChange, onSuccess, produc
   };
 
   return (
+    <>
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Edit Product</DialogTitle>
-          <DialogDescription>
-            Update the product details and images.
-          </DialogDescription>
+          <div className="flex items-center justify-between pr-8">
+            <div>
+              <DialogTitle>Edit Product</DialogTitle>
+              <DialogDescription>
+                Update the product details and images.
+              </DialogDescription>
+            </div>
+            {product && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsModelsModalOpen(true)}
+              >
+                <Grid3x3 className="mr-2 h-4 w-4" />
+                Manage Models {product.model_count ? `(${product.model_count})` : ''}
+              </Button>
+            )}
+          </div>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-6">
@@ -519,5 +545,15 @@ export default function EditProductModal({ open, onOpenChange, onSuccess, produc
         </form>
       </DialogContent>
     </Dialog>
+
+    {product && (
+      <ProductModelsModal
+        open={isModelsModalOpen}
+        onOpenChange={setIsModelsModalOpen}
+        productId={product.id}
+        productName={product.name}
+      />
+    )}
+    </>
   );
 }

@@ -117,6 +117,21 @@ func (s *FileService) SaveProductImage(file multipart.File, header *multipart.Fi
 	return s.saveToGCS(file, header, "product_images")
 }
 
+// SaveProductModelImage saves a product model image and returns file information
+func (s *FileService) SaveProductModelImage(file multipart.File, header *multipart.FileHeader) (*FileInfo, error) {
+	// Validate file type
+	if !s.IsValidImageType(header.Filename) {
+		return nil, fmt.Errorf("invalid file type: only JPEG, PNG, GIF, and WebP images are allowed")
+	}
+
+	// Validate file size
+	if header.Size > MaxFileSize {
+		return nil, fmt.Errorf("file too large: size must be less than %d MB", MaxFileSize/(1<<20))
+	}
+
+	return s.saveToGCS(file, header, "product_model")
+}
+
 // saveToGCS uploads file to Google Cloud Storage and returns a signed URL
 func (s *FileService) saveToGCS(file multipart.File, header *multipart.FileHeader, ImageFolder string) (*FileInfo, error) {
 	// Import the utils package for GCS upload

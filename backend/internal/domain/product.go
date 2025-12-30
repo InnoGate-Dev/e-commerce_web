@@ -28,6 +28,7 @@ type Product struct {
 	SellerBusiness *string  `json:"seller_business,omitempty" db:"seller_business"`
 	AverageRating  *float64 `json:"average_rating,omitempty" db:"average_rating"`
 	ReviewCount    *int     `json:"review_count,omitempty" db:"review_count"`
+	ModelCount     *int     `json:"model_count,omitempty" db:"model_count"`
 }
 
 type CreateProductRequest struct {

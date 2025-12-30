@@ -61,6 +61,7 @@ interface Product {
   updated_at: string;
   review_count: number;
   average_rating: number;
+  model_count?: number;
 }
 
 interface ProductsManagementProps {
@@ -280,6 +281,7 @@ export default function ProductsManagement({ onNavigate }: ProductsManagementPro
                         <TableHead>Category</TableHead>
                         <TableHead>Price (Retail/Wholesale)</TableHead>
                         <TableHead>Min Qty</TableHead>
+                        <TableHead>Models</TableHead>
                         <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                 </TableHeader>
@@ -309,6 +311,15 @@ export default function ProductsManagement({ onNavigate }: ProductsManagementPro
                                 </div>
                             </TableCell>
                             <TableCell>{product.min_order_qty}</TableCell>
+                            <TableCell>
+                              {product.model_count && product.model_count > 0 ? (
+                                <Badge variant="secondary" className="font-mono">
+                                  {product.model_count} {product.model_count === 1 ? 'variant' : 'variants'}
+                                </Badge>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">-</span>
+                              )}
+                            </TableCell>
                             <TableCell className="text-right">
                                 <div className="flex justify-end gap-2">
                                      <Button variant="outline" size="sm" onClick={() => openModelsModal(product)} title="Manage Models">

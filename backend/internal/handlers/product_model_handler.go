@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 
 	"ecommce-backend/internal/domain"
@@ -43,6 +44,7 @@ func (h *ProductModelHandler) CreateModel(w http.ResponseWriter, r *http.Request
 
 	model := &domain.ProductModel{
 		ProductID:           productID,
+		ModelName:           req.ModelName,
 		ModelDescription:    req.ModelDescription,
 		ModelRetailPrice:    req.ModelRetailPrice,
 		ModelWholesalePrice: req.ModelWholesalePrice,
@@ -89,6 +91,11 @@ func (h *ProductModelHandler) GetProductModels(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// Return empty array instead of null when no models
+	if models == nil {
+		models = []*domain.ProductModel{}
+	}
+
 	sendJSONResponse(w, http.StatusOK, models)
 }
 
@@ -111,22 +118,36 @@ func (h *ProductModelHandler) UpdateModel(w http.ResponseWriter, r *http.Request
 		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
 		return
 	}
+	
+	fmt.Printf("[ProductModelHandler.UpdateModel] Received request for model_id: %s\n", idStr)
+	fmt.Printf("[ProductModelHandler.UpdateModel] Request body: %+v\n", req)
 
 	updates := make(map[string]any)
+	if req.ModelName != nil {
+		fmt.Printf("[ProductModelHandler.UpdateModel] Setting model_name: %s\n", *req.ModelName)
+		updates["model_name"] = *req.ModelName
+	}
 	if req.ModelDescription != nil {
+		fmt.Printf("[ProductModelHandler.UpdateModel] Setting model_description: %s\n", *req.ModelDescription)
 		updates["model_description"] = *req.ModelDescription
 	}
 	if req.ModelRetailPrice != nil {
+		fmt.Printf("[ProductModelHandler.UpdateModel] Setting model_retail_price: %f\n", *req.ModelRetailPrice)
 		updates["model_retail_price"] = *req.ModelRetailPrice
 	}
 	if req.ModelWholesalePrice != nil {
+		fmt.Printf("[ProductModelHandler.UpdateModel] Setting model_wholesale_price: %f\n", *req.ModelWholesalePrice)
 		updates["model_whole_sale"] = *req.ModelWholesalePrice
 	}
 	if req.Images != nil {
+		fmt.Printf("[ProductModelHandler.UpdateModel] Setting images: %+v (type: %T)\n", req.Images, req.Images)
 		updates["images"] = req.Images
 	}
+	
+	fmt.Printf("[ProductModelHandler.UpdateModel] Final updates map: %+v\n", updates)
 
 	if err := h.modelService.Update(r.Context(), id, updates); err != nil {
+		fmt.Printf("[ProductModelHandler.UpdateModel] ERROR from service: %v\n", err)
 		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to update model")
 		return
 	}
@@ -156,9 +177,10 @@ func (h *ProductModelHandler) DeleteModel(w http.ResponseWriter, r *http.Request
 	sendJSONResponse(w, http.StatusOK, map[string]string{"message": "Model deleted successfully"})
 }
 
-func (h *ProductModelHandler) RegisterRoutes(router *mux.Router) {
-	router.HandleFunc("/products/{product_id}/models", h.CreateModel).Methods("POST")
-	router.HandleFunc("/products/{product_id}/models", h.GetProductModels).Methods("GET")
-	router.HandleFunc("/models/{model_id}", h.UpdateModel).Methods("PUT")
-	router.HandleFunc("/models/{model_id}", h.DeleteModel).Methods("DELETE")
+// RegisterProductModelRoutes registers product model routes
+func (h *ProductModelHandler) RegisterProductModelRoutes(router *mux.Router) {
+	router.HandleFunc("/products/{product_id}/models", h.CreateModel).Methods("POST", "OPTIONS")
+	router.HandleFunc("/products/{product_id}/models", h.GetProductModels).Methods("GET", "OPTIONS")
+	router.HandleFunc("/models/{model_id}", h.UpdateModel).Methods("PUT", "OPTIONS")
+	router.HandleFunc("/models/{model_id}", h.DeleteModel).Methods("DELETE", "OPTIONS")
 }

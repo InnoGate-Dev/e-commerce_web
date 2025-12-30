@@ -58,12 +58,14 @@ func (r *productRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.
 		SELECT p.id, p.shop_id, p.seller_id, p.name, p.category_id, p.retail_price, p.wholesale_price,
 		       p.min_order_qty, p.description, p.images, p.created_at, p.updated_at,
 		       c.name as category_name, s.shop_name, u.name as seller_name,
-		       COALESCE(AVG(pr.rating), 0) as average_rating, COUNT(pr.id) as review_count
+		       COALESCE(AVG(pr.rating), 0) as average_rating, COUNT(DISTINCT pr.id) as review_count,
+		       COUNT(DISTINCT pm.model_id) as model_count
 		FROM products p
 		LEFT JOIN category c ON p.category_id = c.id
 		LEFT JOIN shops s ON p.shop_id = s.id
 		LEFT JOIN users u ON p.seller_id = u.id
 		LEFT JOIN product_reviews pr ON p.id = pr.product_id
+		LEFT JOIN product_models pm ON p.id = pm.product_id
 		WHERE p.id = $1
 		GROUP BY p.id, c.name, s.shop_name, u.name
 	`
@@ -72,7 +74,7 @@ func (r *productRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.
 	var categoryID sql.NullString
 	var categoryName, shopName, sellerName sql.NullString
 	var avgRating sql.NullFloat64
-	var reviewCount int
+	var reviewCount, modelCount int
 
 	err := r.db.QueryRowContext(ctx, query, id).Scan(
 		&product.ID,
@@ -92,6 +94,7 @@ func (r *productRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.
 		&sellerName,
 		&avgRating,
 		&reviewCount,
+		&modelCount,
 	)
 
 	if err != nil {
@@ -120,6 +123,7 @@ func (r *productRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.
 		product.AverageRating = &avgRating.Float64
 	}
 	product.ReviewCount = &reviewCount
+	product.ModelCount = &modelCount
 
 	return product, nil
 }
@@ -133,12 +137,14 @@ func (r *productRepository) GetAll(ctx context.Context, filter domain.ProductFil
 		SELECT p.id, p.shop_id, p.seller_id, p.name, p.category_id, p.retail_price, p.wholesale_price,
 		       p.min_order_qty, p.description, p.images, p.created_at, p.updated_at,
 		       c.name as category_name, s.shop_name, u.name as seller_name,
-		       COALESCE(AVG(pr.rating), 0) as average_rating, COUNT(DISTINCT pr.id) as review_count
+		       COALESCE(AVG(pr.rating), 0) as average_rating, COUNT(DISTINCT pr.id) as review_count,
+		       COUNT(DISTINCT pm.model_id) as model_count
 		FROM products p
 		LEFT JOIN category c ON p.category_id = c.id
 		LEFT JOIN shops s ON p.shop_id = s.id
 		LEFT JOIN users u ON p.seller_id = u.id
 		LEFT JOIN product_reviews pr ON p.id = pr.product_id
+		LEFT JOIN product_models pm ON p.id = pm.product_id
 		WHERE 1=1
 	`
 
@@ -224,7 +230,7 @@ func (r *productRepository) GetAll(ctx context.Context, filter domain.ProductFil
 		var categoryID sql.NullString
 		var categoryName, shopName, sellerName sql.NullString
 		var avgRating sql.NullFloat64
-		var reviewCount int
+		var reviewCount, modelCount int
 
 		err := rows.Scan(
 			&product.ID,
@@ -244,6 +250,7 @@ func (r *productRepository) GetAll(ctx context.Context, filter domain.ProductFil
 			&sellerName,
 			&avgRating,
 			&reviewCount,
+			&modelCount,
 		)
 		if err != nil {
 			return nil, 0, fmt.Errorf("failed to scan product: %w", err)
@@ -268,6 +275,7 @@ func (r *productRepository) GetAll(ctx context.Context, filter domain.ProductFil
 			product.AverageRating = &avgRating.Float64
 		}
 		product.ReviewCount = &reviewCount
+		product.ModelCount = &modelCount
 
 		products = append(products, product)
 	}
@@ -368,11 +376,13 @@ func (r *productRepository) GetByShop(ctx context.Context, shopID uuid.UUID, pag
 		SELECT p.id, p.shop_id, p.seller_id, p.name, p.category_id, p.retail_price, p.wholesale_price,
 		       p.min_order_qty, p.description, p.images, p.created_at, p.updated_at,
 		       c.name as category_name, s.shop_name,
-		       COALESCE(AVG(pr.rating), 0) as average_rating, COUNT(DISTINCT pr.id) as review_count
+		       COALESCE(AVG(pr.rating), 0) as average_rating, COUNT(DISTINCT pr.id) as review_count,
+		       COUNT(DISTINCT pm.model_id) as model_count
 		FROM products p
 		LEFT JOIN category c ON p.category_id = c.id
 		LEFT JOIN shops s ON p.shop_id = s.id
 		LEFT JOIN product_reviews pr ON p.id = pr.product_id
+		LEFT JOIN product_models pm ON p.id = pm.product_id
 		WHERE p.shop_id = $1
 		GROUP BY p.id, c.name, s.shop_name
 		ORDER BY p.created_at DESC
@@ -401,7 +411,7 @@ func (r *productRepository) GetByShop(ctx context.Context, shopID uuid.UUID, pag
 		var categoryID sql.NullString
 		var categoryName, shopName sql.NullString
 		var avgRating sql.NullFloat64
-		var reviewCount int
+		var reviewCount, modelCount int
 
 		err := rows.Scan(
 			&product.ID,
@@ -420,6 +430,7 @@ func (r *productRepository) GetByShop(ctx context.Context, shopID uuid.UUID, pag
 			&shopName,
 			&avgRating,
 			&reviewCount,
+			&modelCount,
 		)
 		if err != nil {
 			return nil, 0, fmt.Errorf("failed to scan product: %w", err)
@@ -441,6 +452,7 @@ func (r *productRepository) GetByShop(ctx context.Context, shopID uuid.UUID, pag
 			product.AverageRating = &avgRating.Float64
 		}
 		product.ReviewCount = &reviewCount
+		product.ModelCount = &modelCount
 
 		products = append(products, product)
 	}

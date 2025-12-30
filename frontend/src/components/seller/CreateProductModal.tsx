@@ -243,26 +243,69 @@ export default function CreateProductModal({ open, onOpenChange, onSuccess, shop
 
       // Upload model images and prepare models data
       const modelsData = [];
+      console.log("=== PROCESSING MODELS ===");
+      console.log("showModels:", showModels);
+      console.log("models.length:", models.length);
+      console.log("models data:", models);
+      
       if (showModels && models.length > 0) {
-        for (const model of models) {
+        for (let i = 0; i < models.length; i++) {
+          const model = models[i];
+          console.log(`\n--- Processing Model ${i} ---`);
+          console.log("Model description:", model.description);
+          console.log("Model retail price:", model.retailPrice);
+          console.log("Model wholesale price:", model.wholesalePrice);
+          console.log("Model images array:", model.images);
+          console.log("Model images length:", model.images.length);
+          console.log("Model imagePreviews:", model.imagePreviews);
+          
           const modelImageUrls: string[] = [];
           if (model.images.length > 0) {
+            console.log(`Uploading ${model.images.length} images for model ${i}`);
             for (const image of model.images) {
+              console.log("Uploading image:", image.name, image.size, image.type);
               const formData = new FormData();
               formData.append("image", image);
-              formData.append("type", "product");
+              formData.append("type", "product_model");
               const response = await fetch(`${import.meta.env.VITE_API_URL}/upload`, {
                 method: "POST",
                 headers: { Authorization: `Bearer ${token}` },
                 body: formData,
               });
+              
+              console.log(`Model image upload response status: ${response.status}`);
+              
               if (response.ok) {
                 const responseData = await response.json();
+                console.log("Model image upload response data:", responseData);
+                
+                // Handle wrapped response: {success: true, data: {url: ..., filename: ..., ...}}
                 const uploadData = responseData.data || responseData;
+                console.log("Unwrapped upload data:", uploadData);
+                console.log("Extracted URL:", uploadData.url);
+                
+                // Validate the URL
+                if (!uploadData.url || uploadData.url.trim() === "") {
+                  console.error("ERROR: Model image upload returned empty URL!");
+                  console.error("Full response:", responseData);
+                  toast.error(`Upload returned empty URL for model image`);
+                  throw new Error("Upload returned empty URL");
+                }
+                
                 modelImageUrls.push(uploadData.url);
+                console.log("Model image URL added:", uploadData.url);
+              } else {
+                const errorText = await response.text();
+                console.error("Model image upload failed:", errorText);
+                toast.error(`Failed to upload model image`);
+                throw new Error("Model image upload failed");
               }
             }
+          } else {
+            console.log(`Model ${i} has no images to upload`);
           }
+          
+          console.log(`Model ${i} image URLs collected:`, modelImageUrls);
           modelsData.push({
             model_description: model.description || null,
             model_retail_price: model.retailPrice ? parseFloat(model.retailPrice) : null,
@@ -271,6 +314,9 @@ export default function CreateProductModal({ open, onOpenChange, onSuccess, shop
           });
         }
       }
+      
+      console.log("\n=== FINAL MODELS DATA ===");
+      console.log("modelsData:", modelsData);
 
       const payload = {
         shop_id: shopId,

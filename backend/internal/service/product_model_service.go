@@ -43,24 +43,32 @@ func (s *ProductModelService) Create(ctx context.Context, model *domain.ProductM
 
 func (s *ProductModelService) GetByProductID(ctx context.Context, productID uuid.UUID) ([]*domain.ProductModel, error) {
 	// Verify product exists
+	fmt.Printf("[ProductModelService] Checking if product exists: %s\n", productID)
 	_, err := s.productRepo.GetByID(ctx, productID)
 	if err != nil {
+		fmt.Printf("[ProductModelService] Product not found: %v\n", err)
 		return nil, ErrProductNotFound
 	}
 	
+	fmt.Printf("[ProductModelService] Fetching models for product: %s\n", productID)
 	models, err := s.modelRepo.GetByProductID(ctx, productID)
 	if err != nil {
+		fmt.Printf("[ProductModelService] Error fetching models: %v\n", err)
         return nil, err
     }
     
+    fmt.Printf("[ProductModelService] Found %d models\n", len(models))
+    
     // Generate fresh signed URLs for images
-    for _, model := range models {
+    for i, model := range models {
         if len(model.Images) > 0 {
+            fmt.Printf("[ProductModelService] Generating signed URLs for model %d with %d images\n", i, len(model.Images))
             var freshImages []string
             for _, imgPath := range model.Images {
                 if freshURL, err := s.fileService.GetSignedURLForImage(imgPath); err == nil && freshURL != "" {
                     freshImages = append(freshImages, freshURL)
                 } else {
+                    fmt.Printf("[ProductModelService] Warning: Failed to sign URL for %s: %v\n", imgPath, err)
                     // Fallback to original if signing fails or keep empty? 
                     // Usually we might just log error or keep original path if it's already a URL
                     freshImages = append(freshImages, imgPath)
