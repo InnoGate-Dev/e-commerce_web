@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { CustomerSidebar } from "@/components/customer-sidebar";
 import { SiteHeader } from "@/components/site-header";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { Toaster } from "@/components/ui/sonner";
 
 // Import customer dashboard sections
 import OverviewSection from "@/pages/customerdash/OverviewSection";
@@ -183,6 +184,9 @@ export default function CustomerDashboard() {
           </div>
         </SidebarInset>
       </SidebarProvider>
+      
+      {/* Toast notifications */}
+      <Toaster />
     </div>
   );
 }

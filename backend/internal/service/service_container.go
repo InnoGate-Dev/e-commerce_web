@@ -42,7 +42,7 @@ func NewServiceContainer(
 		UserService:        NewUserService(userRepo),
 		CategoryService:    NewCategoryService(categoryRepo),
 		ProductService:     NewProductService(productRepo, categoryRepo, userRepo, productModelRepo, fileService, db),
-		ShopService:        NewShopService(shopRepo, userRepo, fileService),
+		ShopService:        NewShopService(shopRepo, userRepo, productRepo, productModelRepo, fileService),
 		QuotationService:   NewQuotationService(quotationRepo, productRepo, userRepo),
 		OrderService:       NewOrderService(orderRepo, productRepo, userRepo),
 		ReviewService:      NewReviewService(reviewRepo, productRepo, userRepo),

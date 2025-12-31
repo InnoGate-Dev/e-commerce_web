@@ -6,12 +6,16 @@ import { Label } from "@/components/ui/label"
 import { Switch } from "@/components/ui/switch"
 import { Lock, Shield, Smartphone, Eye, EyeOff } from "lucide-react"
 import { toast } from "sonner"
+import { useAuth } from "@/contexts/AuthContext"
+import { profileApi } from "@/lib/profileApi"
 
 export default function AccountSecuritySection() {
+  const { getUserId } = useAuth()
   const [showCurrentPassword, setShowCurrentPassword] = useState(false)
   const [showNewPassword, setShowNewPassword] = useState(false)
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false)
   const [emailNotifications, setEmailNotifications] = useState(true)
+  const [isChangingPassword, setIsChangingPassword] = useState(false)
 
   const [passwordData, setPasswordData] = useState({
     currentPassword: "",
@@ -19,7 +23,7 @@ export default function AccountSecuritySection() {
     confirmPassword: "",
   })
 
-  const handleChangePassword = (e: React.FormEvent) => {
+  const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault()
 
     if (passwordData.newPassword !== passwordData.confirmPassword) {
@@ -32,8 +36,24 @@ export default function AccountSecuritySection() {
       return
     }
 
-    toast.success("Password changed successfully")
-    setPasswordData({ currentPassword: "", newPassword: "", confirmPassword: "" })
+    const userId = getUserId()
+    if (!userId) {
+      toast.error("User not found. Please log in again.")
+      return
+    }
+
+    setIsChangingPassword(true)
+    
+    try {
+      await profileApi.changePassword(userId, passwordData.currentPassword, passwordData.newPassword)
+      toast.success("Password changed successfully")
+      setPasswordData({ currentPassword: "", newPassword: "", confirmPassword: "" })
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : "Failed to change password"
+      toast.error(errorMessage)
+    } finally {
+      setIsChangingPassword(false)
+    }
   }
 
   const handle2FAToggle = (enabled: boolean) => {
@@ -128,7 +148,9 @@ export default function AccountSecuritySection() {
               </div>
             </div>
 
-            <Button type="submit">Change Password</Button>
+            <Button type="submit" disabled={isChangingPassword}>
+              {isChangingPassword ? "Changing Password..." : "Change Password"}
+            </Button>
           </form>
         </CardContent>
       </Card>

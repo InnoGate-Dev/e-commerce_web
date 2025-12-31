@@ -151,15 +151,21 @@ func (s *UserService) GetUserStats(ctx context.Context) (*domain.UserStats, erro
 	return s.userRepo.GetUserStats(ctx)
 }
 
-func (s *UserService) UpdateUserPassword(ctx context.Context, id uuid.UUID, newPassword string) error {
-	if newPassword == "" {
+func (s *UserService) UpdateUserPassword(ctx context.Context, id uuid.UUID, currentPassword, newPassword string) error {
+	if currentPassword == "" || newPassword == "" {
 		return ErrInvalidInput
 	}
 
-	// Check if user exists
-	_, err := s.userRepo.GetUser(ctx, id)
+	// Get user to verify current password
+	user, err := s.userRepo.GetUser(ctx, id)
 	if err != nil {
 		return ErrUserNotFound
+	}
+
+	// Verify current password
+	err = bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(currentPassword))
+	if err != nil {
+		return ErrInvalidCredentials
 	}
 
 	// Hash new password

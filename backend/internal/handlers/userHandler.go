@@ -50,7 +50,8 @@ type UpdateUserRequest struct {
 }
 
 type UpdatePasswordRequest struct {
-	NewPassword string `json:"new_password" validate:"required,min=6"`
+	CurrentPassword string `json:"current_password" validate:"required"`
+	NewPassword     string `json:"new_password" validate:"required,min=6"`
 }
 
 type UserResponse struct {
@@ -498,10 +499,18 @@ func (h *UserHandlers) UpdateUserPassword(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	if err := h.userService.UpdateUserPassword(r.Context(), id, req.NewPassword); err != nil {
+	// Validate both passwords are provided
+	if req.CurrentPassword == "" || req.NewPassword == "" {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "Current password and new password are required")
+		return
+	}
+
+	if err := h.userService.UpdateUserPassword(r.Context(), id, req.CurrentPassword, req.NewPassword); err != nil {
 		switch err {
 		case service.ErrInvalidInput:
-			sendErrorResponse(w, http.StatusBadRequest, err, "New password is required")
+			sendErrorResponse(w, http.StatusBadRequest, err, "Current password and new password are required")
+		case service.ErrInvalidCredentials:
+			sendErrorResponse(w, http.StatusUnauthorized, err, "Current password is incorrect")
 		case service.ErrUserNotFound:
 			sendErrorResponse(w, http.StatusNotFound, err, "User not found")
 		default:

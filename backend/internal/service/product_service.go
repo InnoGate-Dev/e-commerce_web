@@ -192,18 +192,45 @@ func (s *ProductService) Update(ctx context.Context, id uuid.UUID, updates map[s
 }
 
 func (s *ProductService) Delete(ctx context.Context, id uuid.UUID) error {
-	// Check if product exists and get current data
+	// Get product directly from repository (raw object paths, not signed URLs)
 	product, err := s.productRepo.GetByID(ctx, id)
 	if err != nil {
 		return ErrProductNotFound
 	}
 
-	// Delete all associated images from GCS before deleting product
+	// Get all product models directly from repository (raw object paths)
+	models, err := s.modelRepo.GetByProductID(ctx, id)
+	if err != nil {
+		fmt.Printf("[WARNING] Failed to get product models for deletion: %v\n", err)
+		// Continue with product deletion even if we can't get models
+		models = []*domain.ProductModel{}
+	}
+
+	// Delete all model images from GCS
+	if len(models) > 0 {
+		fmt.Printf("[ProductService.Delete] Deleting images for %d models\n", len(models))
+		for _, model := range models {
+			if len(model.Images) > 0 {
+				for _, imageURL := range model.Images {
+					if imageURL != "" {
+						fmt.Printf("[ProductService.Delete] Deleting model image: %s\n", imageURL)
+						if err := s.fileService.DeleteImageFromGCS(imageURL); err != nil {
+							fmt.Printf("[WARNING] Failed to delete model image %s: %v\n", imageURL, err)
+						} else {
+							fmt.Printf("[SUCCESS] Deleted model image: %s\n", imageURL)
+						}
+					}
+				}
+			}
+		}
+	}
+
+	// Delete all product images from GCS
 	if len(product.Images) > 0 {
 		fmt.Printf("[ProductService.Delete] Deleting %d images for product %s\n", len(product.Images), id)
 		for _, imageURL := range product.Images {
 			if imageURL != "" {
-				fmt.Printf("[ProductService.Delete] Deleting image: %s\n", imageURL)
+				fmt.Printf("[ProductService.Delete] Deleting product image: %s\n", imageURL)
 				if err := s.fileService.DeleteImageFromGCS(imageURL); err != nil {
 					// Log warning but don't fail the deletion
 					fmt.Printf("[WARNING] Failed to delete product image %s: %v\n", imageURL, err)
@@ -213,9 +240,10 @@ func (s *ProductService) Delete(ctx context.Context, id uuid.UUID) error {
 			}
 		}
 	} else {
-		fmt.Printf("[ProductService.Delete] No images to delete for product %s\n", id)
+		fmt.Printf("[ProductService.Delete] No product images to delete for product %s\n", id)
 	}
 
+	// Delete product from database (CASCADE will automatically delete models)
 	return s.productRepo.Delete(ctx, id)
 }
 

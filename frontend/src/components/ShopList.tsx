@@ -245,13 +245,26 @@ export default function ShopList({ onSelectShop }: ShopListProps) {
         />
       )}
 
-      {/* Delete Confirmation Dialog */}
+      {/* Delete Confirmation Dialog with Detailed Warning */}
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete Shop</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to delete <strong>{shopToDelete?.shop_name}</strong>? This action cannot be undone and will permanently delete the shop and all its associated data.
+            <AlertDialogTitle className="text-destructive">
+              ⚠️ Delete Shop: {shopToDelete?.shop_name}?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="space-y-3">
+              <p className="font-semibold text-foreground">
+                This action cannot be undone and will permanently delete:
+              </p>
+              <ul className="list-disc list-inside space-y-1 text-sm">
+                <li>All products in this shop</li>
+                <li>All product models/variants</li>
+                <li>All product and model images</li>
+                <li>Shop logo and banner</li>
+              </ul>
+              <p className="text-destructive font-medium pt-2">
+                Are you sure you want to proceed?
+              </p>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

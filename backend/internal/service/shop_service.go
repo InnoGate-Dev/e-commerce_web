@@ -14,14 +14,24 @@ import (
 type ShopService struct {
 	shopRepo    repository.ShopRepository
 	userRepo    repository.UserRepository
+	productRepo repository.ProductRepository
+	modelRepo   repository.ProductModelRepository
 	fileService *FileService
 }
 
 // NewShopService creates a new ShopService instance
-func NewShopService(shopRepo repository.ShopRepository, userRepo repository.UserRepository, fileService *FileService) *ShopService {
+func NewShopService(
+	shopRepo repository.ShopRepository,
+	userRepo repository.UserRepository,
+	productRepo repository.ProductRepository,
+	modelRepo repository.ProductModelRepository,
+	fileService *FileService,
+) *ShopService {
 	return &ShopService{
 		shopRepo:    shopRepo,
 		userRepo:    userRepo,
+		productRepo: productRepo,
+		modelRepo:   modelRepo,
 		fileService: fileService,
 	}
 }
@@ -204,7 +214,7 @@ func (s *ShopService) UpdateShop(ctx context.Context, shopID uuid.UUID, sellerID
 	return nil
 }
 
-// DeleteShop deletes a shop
+// DeleteShop deletes a shop and all associated resources
 func (s *ShopService) DeleteShop(ctx context.Context, shopID uuid.UUID, sellerID uuid.UUID) error {
 	// Verify shop exists and belongs to seller
 	shop, err := s.shopRepo.GetByID(ctx, shopID)
@@ -216,21 +226,86 @@ func (s *ShopService) DeleteShop(ctx context.Context, shopID uuid.UUID, sellerID
 		return fmt.Errorf("unauthorized: shop does not belong to seller")
 	}
 
-	// Delete associated images from GCS
-	if shop.Logo != nil && *shop.Logo != "" {
-		if err := s.fileService.DeleteImageFromGCS(*shop.Logo); err != nil {
-			fmt.Printf("[WARNING] Failed to delete shop logo: %v\n", err)
-		}
+	fmt.Printf("[ShopService.DeleteShop] Starting deletion of shop %s\n", shopID)
+
+	// Get all products in this shop directly from repository (raw object paths, not signed URLs)
+	products, _, err := s.productRepo.GetByShop(ctx, shopID, 1, 1000) // Get up to 1000 products
+	if err != nil {
+		fmt.Printf("[WARNING] Failed to get shop products for deletion: %v\n", err)
+		products = []*domain.Product{}
 	}
-	if shop.Banner != nil && *shop.Banner != "" {
-		if err := s.fileService.DeleteImageFromGCS(*shop.Banner); err != nil {
-			fmt.Printf("[WARNING] Failed to delete shop banner: %v\n", err)
+
+	fmt.Printf("[ShopService.DeleteShop] Found %d products to clean up\n", len(products))
+
+	// For each product, delete model images and product images
+	for _, product := range products {
+		fmt.Printf("[ShopService.DeleteShop] Processing product %s\n", product.ID)
+		
+		// Get all models directly from repository (raw object paths)
+		models, err := s.modelRepo.GetByProductID(ctx, product.ID)
+		if err != nil {
+			fmt.Printf("[WARNING] Failed to get models for product %s: %v\n", product.ID, err)
+			models = []*domain.ProductModel{}
+		}
+
+		fmt.Printf("[ShopService.DeleteShop] Found %d models for product %s\n", len(models), product.ID)
+
+		// Delete all model images
+		for _, model := range models {
+			if len(model.Images) > 0 {
+				fmt.Printf("[ShopService.DeleteShop] Model %s has %d images\n", model.ModelID, len(model.Images))
+				for _, imageURL := range model.Images {
+					if imageURL != "" {
+						fmt.Printf("[ShopService.DeleteShop] Deleting model image: %s\n", imageURL)
+						if err := s.fileService.DeleteImageFromGCS(imageURL); err != nil {
+							fmt.Printf("[WARNING] Failed to delete model image %s: %v\n", imageURL, err)
+						} else {
+							fmt.Printf("[SUCCESS] Deleted model image: %s\n", imageURL)
+						}
+					}
+				}
+			}
+		}
+
+		// Delete all product images
+		if len(product.Images) > 0 {
+			fmt.Printf("[ShopService.DeleteShop] Product %s has %d images\n", product.ID, len(product.Images))
+			for _, imageURL := range product.Images {
+				if imageURL != "" {
+					fmt.Printf("[ShopService.DeleteShop] Deleting product image: %s\n", imageURL)
+					if err := s.fileService.DeleteImageFromGCS(imageURL); err != nil {
+						fmt.Printf("[WARNING] Failed to delete product image %s: %v\n", imageURL, err)
+					} else {
+						fmt.Printf("[SUCCESS] Deleted product image: %s\n", imageURL)
+					}
+				}
+			}
 		}
 	}
 
+	// Delete shop logo and banner
+	if shop.Logo != nil && *shop.Logo != "" {
+		fmt.Printf("[ShopService.DeleteShop] Deleting shop logo: %s\n", *shop.Logo)
+		if err := s.fileService.DeleteImageFromGCS(*shop.Logo); err != nil {
+			fmt.Printf("[WARNING] Failed to delete shop logo: %v\n", err)
+		} else {
+			fmt.Printf("[SUCCESS] Deleted shop logo: %s\n", *shop.Logo)
+		}
+	}
+	if shop.Banner != nil && *shop.Banner != "" {
+		fmt.Printf("[ShopService.DeleteShop] Deleting shop banner: %s\n", *shop.Banner)
+		if err := s.fileService.DeleteImageFromGCS(*shop.Banner); err != nil {
+			fmt.Printf("[WARNING] Failed to delete shop banner: %v\n", err)
+		} else {
+			fmt.Printf("[SUCCESS] Deleted shop banner: %s\n", *shop.Banner)
+		}
+	}
+
+	// Delete shop from database (CASCADE will delete products and models)
 	if err := s.shopRepo.Delete(ctx, shopID); err != nil {
 		return fmt.Errorf("failed to delete shop: %w", err)
 	}
 
+	fmt.Printf("[ShopService.DeleteShop] Successfully deleted shop %s and all associated resources\n", shopID)
 	return nil
 }

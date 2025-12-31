@@ -93,7 +93,7 @@ export const profileApi = {
   },
 
   // Change password
-  changePassword: async (userId: string, newPassword: string): Promise<{ message: string }> => {
+  changePassword: async (userId: string, currentPassword: string, newPassword: string): Promise<{ message: string }> => {
     const token = authService.getToken();
     
     if (!userId) {
@@ -112,13 +112,19 @@ export const profileApi = {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ new_password: newPassword }),
+        body: JSON.stringify({ 
+          current_password: currentPassword,
+          new_password: newPassword 
+        }),
       }
     );
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.message || 'Failed to change password');
+      // Backend sends: {success: false, error: {message: "Current password is incorrect", code: 401, details: "..."}}
+      // Extract the message from the nested error object
+      const errorMessage = errorData.error?.message || errorData.message || errorData.error || 'Failed to change password';
+      throw new Error(errorMessage);
     }
 
     return response.json();

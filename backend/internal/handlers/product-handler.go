@@ -44,23 +44,23 @@ func (h *ProductHandler) CreateProduct(w http.ResponseWriter, r *http.Request) {
 		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
 		return
 	}
-	fmt.Printf("[CreateProduct] Request decoded successfully: Name=%s, CategoryID=%s, Images count=%d\n", 
+	fmt.Printf("[CreateProduct] Request decoded successfully: Name=%s, CategoryID=%s, Images count=%d\n",
 		req.Name, req.CategoryID, len(req.Images))
 
 	// Create product domain object
 	product := &domain.Product{
-		ID:          uuid.New(),
-		ShopID:      req.ShopID,  // Include shop_id from request
-		SellerID:    userID,
-		Name:        req.Name,
-		CategoryID:  req.CategoryID,
-		RetailPrice: req.RetailPrice,
+		ID:             uuid.New(),
+		ShopID:         req.ShopID,
+		SellerID:       userID,
+		Name:           req.Name,
+		CategoryID:     req.CategoryID,
+		RetailPrice:    req.RetailPrice,
 		WholesalePrice: req.WholesalePrice,
-		MinOrderQty: req.MinOrderQty,
-		Description: req.Description,
-		Images:      req.Images,
+		MinOrderQty:    req.MinOrderQty,
+		Description:    req.Description,
+		Images:         req.Images,
 	}
-	fmt.Printf("[CreateProduct] Product object created: ID=%s, ShopID=%s, SellerID=%s\n", 
+	fmt.Printf("[CreateProduct] Product object created: ID=%s, ShopID=%s, SellerID=%s\n",
 		product.ID, product.ShopID, product.SellerID)
 	fmt.Printf("[CreateProduct] Images array length: %d\n", len(product.Images))
 	fmt.Printf("[CreateProduct] Images content: %+v\n", product.Images)
@@ -74,12 +74,17 @@ func (h *ProductHandler) CreateProduct(w http.ResponseWriter, r *http.Request) {
 			models[i] = &domain.ProductModel{
 				ModelID:             uuid.New(),
 				ProductID:           product.ID,
+				ModelName:           modelReq.ModelName,
 				ModelDescription:    modelReq.ModelDescription,
 				ModelRetailPrice:    modelReq.ModelRetailPrice,
 				ModelWholesalePrice: modelReq.ModelWholesalePrice,
 				Images:              modelReq.Images,
 			}
-			fmt.Printf("[CreateProduct] Model %d: ID=%s, Description=%v\n", i, models[i].ModelID, modelReq.ModelDescription)
+			fmt.Printf("[CreateProduct] Model %d: ID=%s, Name=%v, Description=%v, Images count=%d\n",
+				i, models[i].ModelID, modelReq.ModelName, modelReq.ModelDescription, len(modelReq.Images))
+			if len(modelReq.Images) > 0 {
+				fmt.Printf("[CreateProduct] Model %d Images: %+v\n", i, modelReq.Images)
+			}
 		}
 	}
 
@@ -315,7 +320,7 @@ func (h *ProductHandler) UpdateProduct(w http.ResponseWriter, r *http.Request) {
 		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
 		return
 	}
-	
+
 	fmt.Printf("[UpdateProduct] Request decoded successfully\n")
 	fmt.Printf("[UpdateProduct] Name: %v\n", req.Name)
 	fmt.Printf("[UpdateProduct] CategoryID: %v\n", req.CategoryID)

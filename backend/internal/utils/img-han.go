@@ -242,18 +242,18 @@ func DeleteImageFromGCS(imageReference string, credentialsPath string, bucketNam
 	}
 	defer client.Close()
 
-//	fmt.Printf("[GCS] Deleting object: %s from bucket: %s\n", objectName, bucketName)
+	fmt.Printf("[GCS] Deleting object: %s from bucket: %s\n", objectName, bucketName)
 
 	obj := client.Bucket(bucketName).Object(objectName)
 	if err := obj.Delete(ctx); err != nil {
 		if err == storage.ErrObjectNotExist {
-			//fmt.Printf("[GCS] Warning: Object %s not found, skipping delete\n", objectName)
+			fmt.Printf("[GCS] Warning: Object %s not found, skipping delete\n", objectName)
 			return nil
 		}
 		return fmt.Errorf("failed to delete object: %v", err)
 	}
 	
-//	fmt.Printf("[GCS] Successfully deleted object: %s\n", objectName)
+	fmt.Printf("[GCS] Successfully deleted object: %s\n", objectName)
 
 	return nil
 }
