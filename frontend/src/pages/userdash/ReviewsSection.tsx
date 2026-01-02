@@ -6,7 +6,7 @@ import { Star, MessageSquare, ThumbsUp } from "lucide-react";
 import { toast } from "sonner";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 
-const API_BASE_URL = 'http://localhost:8080/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:18081/api';
 
 interface ProductReview {
   id: string;

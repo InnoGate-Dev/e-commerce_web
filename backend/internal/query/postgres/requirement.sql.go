@@ -39,17 +39,11 @@ const countSearchRequirements = `-- name: CountSearchRequirements :one
 SELECT COUNT(*)
 FROM requirements r
 WHERE
-    ($1::text IS NULL OR r.name ILIKE '%' || $1 || '%' OR r.description ILIKE '%' || $1 || '%') AND
-    ($2::text IS NULL OR r.location ILIKE '%' || $2 || '%')
+    ($1::text IS NULL OR r.name ILIKE '%' || $1 || '%' OR r.description ILIKE '%' || $1 || '%')
 `
 
-type CountSearchRequirementsParams struct {
-	Column1 string `json:"column_1"`
-	Column2 string `json:"column_2"`
-}
-
-func (q *Queries) CountSearchRequirements(ctx context.Context, arg CountSearchRequirementsParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, countSearchRequirements, arg.Column1, arg.Column2)
+func (q *Queries) CountSearchRequirements(ctx context.Context, dollar_1 string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countSearchRequirements, dollar_1)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -61,11 +55,10 @@ INSERT INTO requirements (
     name,
     description,
     quantity,
-    location,
     created_at,
     updated_at
-) VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, customer_id, name, description, quantity, location, created_at, updated_at
+) VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, customer_id, name, description, quantity, created_at, updated_at
 `
 
 type CreateRequirementParams struct {
@@ -73,7 +66,6 @@ type CreateRequirementParams struct {
 	Name        string         `json:"name"`
 	Description sql.NullString `json:"description"`
 	Quantity    sql.NullInt32  `json:"quantity"`
-	Location    sql.NullString `json:"location"`
 	CreatedAt   time.Time      `json:"created_at"`
 	UpdatedAt   time.Time      `json:"updated_at"`
 }
@@ -84,7 +76,6 @@ func (q *Queries) CreateRequirement(ctx context.Context, arg CreateRequirementPa
 		arg.Name,
 		arg.Description,
 		arg.Quantity,
-		arg.Location,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)
@@ -95,9 +86,43 @@ func (q *Queries) CreateRequirement(ctx context.Context, arg CreateRequirementPa
 		&i.Name,
 		&i.Description,
 		&i.Quantity,
-		&i.Location,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const createRequirementComment = `-- name: CreateRequirementComment :one
+INSERT INTO requirement_comments (
+    requirement_id,
+    user_id,
+    comment,
+    created_at
+) VALUES ($1, $2, $3, $4)
+RETURNING id, requirement_id, user_id, comment, created_at
+`
+
+type CreateRequirementCommentParams struct {
+	RequirementID uuid.NullUUID `json:"requirement_id"`
+	UserID        uuid.NullUUID `json:"user_id"`
+	Comment       string        `json:"comment"`
+	CreatedAt     time.Time     `json:"created_at"`
+}
+
+func (q *Queries) CreateRequirementComment(ctx context.Context, arg CreateRequirementCommentParams) (RequirementComment, error) {
+	row := q.db.QueryRowContext(ctx, createRequirementComment,
+		arg.RequirementID,
+		arg.UserID,
+		arg.Comment,
+		arg.CreatedAt,
+	)
+	var i RequirementComment
+	err := row.Scan(
+		&i.ID,
+		&i.RequirementID,
+		&i.UserID,
+		&i.Comment,
+		&i.CreatedAt,
 	)
 	return i, err
 }
@@ -113,7 +138,7 @@ func (q *Queries) DeleteRequirement(ctx context.Context, id uuid.UUID) error {
 
 const getAllRequirements = `-- name: GetAllRequirements :many
 SELECT
-    r.id, r.customer_id, r.name, r.description, r.quantity, r.location, r.created_at, r.updated_at,
+    r.id, r.customer_id, r.name, r.description, r.quantity, r.created_at, r.updated_at,
     u.name as customer_name
 FROM requirements r
 LEFT JOIN users u ON r.customer_id = u.id
@@ -132,7 +157,6 @@ type GetAllRequirementsRow struct {
 	Name         string         `json:"name"`
 	Description  sql.NullString `json:"description"`
 	Quantity     sql.NullInt32  `json:"quantity"`
-	Location     sql.NullString `json:"location"`
 	CreatedAt    time.Time      `json:"created_at"`
 	UpdatedAt    time.Time      `json:"updated_at"`
 	CustomerName sql.NullString `json:"customer_name"`
@@ -153,7 +177,6 @@ func (q *Queries) GetAllRequirements(ctx context.Context, arg GetAllRequirements
 			&i.Name,
 			&i.Description,
 			&i.Quantity,
-			&i.Location,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.CustomerName,
@@ -173,7 +196,7 @@ func (q *Queries) GetAllRequirements(ctx context.Context, arg GetAllRequirements
 
 const getRequirementByID = `-- name: GetRequirementByID :one
 SELECT
-    r.id, r.customer_id, r.name, r.description, r.quantity, r.location, r.created_at, r.updated_at,
+    r.id, r.customer_id, r.name, r.description, r.quantity, r.created_at, r.updated_at,
     u.name as customer_name
 FROM requirements r
 LEFT JOIN users u ON r.customer_id = u.id
@@ -186,7 +209,6 @@ type GetRequirementByIDRow struct {
 	Name         string         `json:"name"`
 	Description  sql.NullString `json:"description"`
 	Quantity     sql.NullInt32  `json:"quantity"`
-	Location     sql.NullString `json:"location"`
 	CreatedAt    time.Time      `json:"created_at"`
 	UpdatedAt    time.Time      `json:"updated_at"`
 	CustomerName sql.NullString `json:"customer_name"`
@@ -201,7 +223,6 @@ func (q *Queries) GetRequirementByID(ctx context.Context, id uuid.UUID) (GetRequ
 		&i.Name,
 		&i.Description,
 		&i.Quantity,
-		&i.Location,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.CustomerName,
@@ -209,9 +230,61 @@ func (q *Queries) GetRequirementByID(ctx context.Context, id uuid.UUID) (GetRequ
 	return i, err
 }
 
+const getRequirementComments = `-- name: GetRequirementComments :many
+SELECT
+    rc.id, rc.requirement_id, rc.user_id, rc.comment, rc.created_at,
+    u.name as user_name,
+    u.profile_image as user_image
+FROM requirement_comments rc
+LEFT JOIN users u ON rc.user_id = u.id
+WHERE rc.requirement_id = $1
+ORDER BY rc.created_at ASC
+`
+
+type GetRequirementCommentsRow struct {
+	ID            uuid.UUID      `json:"id"`
+	RequirementID uuid.NullUUID  `json:"requirement_id"`
+	UserID        uuid.NullUUID  `json:"user_id"`
+	Comment       string         `json:"comment"`
+	CreatedAt     time.Time      `json:"created_at"`
+	UserName      sql.NullString `json:"user_name"`
+	UserImage     sql.NullString `json:"user_image"`
+}
+
+func (q *Queries) GetRequirementComments(ctx context.Context, requirementID uuid.NullUUID) ([]GetRequirementCommentsRow, error) {
+	rows, err := q.db.QueryContext(ctx, getRequirementComments, requirementID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetRequirementCommentsRow
+	for rows.Next() {
+		var i GetRequirementCommentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.RequirementID,
+			&i.UserID,
+			&i.Comment,
+			&i.CreatedAt,
+			&i.UserName,
+			&i.UserImage,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getRequirementsByCustomer = `-- name: GetRequirementsByCustomer :many
 SELECT
-    r.id, r.customer_id, r.name, r.description, r.quantity, r.location, r.created_at, r.updated_at,
+    r.id, r.customer_id, r.name, r.description, r.quantity, r.created_at, r.updated_at,
     u.name as customer_name
 FROM requirements r
 LEFT JOIN users u ON r.customer_id = u.id
@@ -232,7 +305,6 @@ type GetRequirementsByCustomerRow struct {
 	Name         string         `json:"name"`
 	Description  sql.NullString `json:"description"`
 	Quantity     sql.NullInt32  `json:"quantity"`
-	Location     sql.NullString `json:"location"`
 	CreatedAt    time.Time      `json:"created_at"`
 	UpdatedAt    time.Time      `json:"updated_at"`
 	CustomerName sql.NullString `json:"customer_name"`
@@ -253,7 +325,6 @@ func (q *Queries) GetRequirementsByCustomer(ctx context.Context, arg GetRequirem
 			&i.Name,
 			&i.Description,
 			&i.Quantity,
-			&i.Location,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.CustomerName,
@@ -273,20 +344,18 @@ func (q *Queries) GetRequirementsByCustomer(ctx context.Context, arg GetRequirem
 
 const searchRequirements = `-- name: SearchRequirements :many
 SELECT
-    r.id, r.customer_id, r.name, r.description, r.quantity, r.location, r.created_at, r.updated_at,
+    r.id, r.customer_id, r.name, r.description, r.quantity, r.created_at, r.updated_at,
     u.name as customer_name
 FROM requirements r
 LEFT JOIN users u ON r.customer_id = u.id
 WHERE
-    ($1::text IS NULL OR r.name ILIKE '%' || $1 || '%' OR r.description ILIKE '%' || $1 || '%') AND
-    ($2::text IS NULL OR r.location ILIKE '%' || $2 || '%')
+    ($1::text IS NULL OR r.name ILIKE '%' || $1 || '%' OR r.description ILIKE '%' || $1 || '%')
 ORDER BY r.created_at DESC
-LIMIT $3 OFFSET $4
+LIMIT $2 OFFSET $3
 `
 
 type SearchRequirementsParams struct {
 	Column1 string `json:"column_1"`
-	Column2 string `json:"column_2"`
 	Limit   int32  `json:"limit"`
 	Offset  int32  `json:"offset"`
 }
@@ -297,19 +366,13 @@ type SearchRequirementsRow struct {
 	Name         string         `json:"name"`
 	Description  sql.NullString `json:"description"`
 	Quantity     sql.NullInt32  `json:"quantity"`
-	Location     sql.NullString `json:"location"`
 	CreatedAt    time.Time      `json:"created_at"`
 	UpdatedAt    time.Time      `json:"updated_at"`
 	CustomerName sql.NullString `json:"customer_name"`
 }
 
 func (q *Queries) SearchRequirements(ctx context.Context, arg SearchRequirementsParams) ([]SearchRequirementsRow, error) {
-	rows, err := q.db.QueryContext(ctx, searchRequirements,
-		arg.Column1,
-		arg.Column2,
-		arg.Limit,
-		arg.Offset,
-	)
+	rows, err := q.db.QueryContext(ctx, searchRequirements, arg.Column1, arg.Limit, arg.Offset)
 	if err != nil {
 		return nil, err
 	}
@@ -323,7 +386,6 @@ func (q *Queries) SearchRequirements(ctx context.Context, arg SearchRequirements
 			&i.Name,
 			&i.Description,
 			&i.Quantity,
-			&i.Location,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.CustomerName,
@@ -346,8 +408,7 @@ UPDATE requirements
 SET name = COALESCE($2, name),
     description = COALESCE($3, description),
     quantity = COALESCE($4, quantity),
-    location = COALESCE($5, location),
-    updated_at = $6
+    updated_at = $5
 WHERE id = $1
 `
 
@@ -356,7 +417,6 @@ type UpdateRequirementParams struct {
 	Name        string         `json:"name"`
 	Description sql.NullString `json:"description"`
 	Quantity    sql.NullInt32  `json:"quantity"`
-	Location    sql.NullString `json:"location"`
 	UpdatedAt   time.Time      `json:"updated_at"`
 }
 
@@ -366,7 +426,6 @@ func (q *Queries) UpdateRequirement(ctx context.Context, arg UpdateRequirementPa
 		arg.Name,
 		arg.Description,
 		arg.Quantity,
-		arg.Location,
 		arg.UpdatedAt,
 	)
 	return err

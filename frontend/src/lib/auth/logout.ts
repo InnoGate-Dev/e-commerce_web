@@ -1,7 +1,7 @@
 import axios from "axios";
 
 const backendServer: string =
-  import.meta.env.VITE_BACKEND_URL || "http://localhost:18080";
+  import.meta.env.VITE_API_URL || "http://localhost:18081/api";
 
 /**
  * Logs out a user by calling the backend logout endpoint
@@ -14,7 +14,7 @@ export const logoutUser = async (
   token: string,
 ): Promise<void> => {
   try {
-    const url = `${backendServer}/api/auth/logout/${userId}`;
+    const url = `${backendServer}/auth/logout/${userId}`;
 
     await axios.post(
       url,

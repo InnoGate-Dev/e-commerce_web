@@ -112,9 +112,16 @@ type Requirement struct {
 	Name        string         `json:"name"`
 	Description sql.NullString `json:"description"`
 	Quantity    sql.NullInt32  `json:"quantity"`
-	Location    sql.NullString `json:"location"`
 	CreatedAt   time.Time      `json:"created_at"`
 	UpdatedAt   time.Time      `json:"updated_at"`
+}
+
+type RequirementComment struct {
+	ID            uuid.UUID     `json:"id"`
+	RequirementID uuid.NullUUID `json:"requirement_id"`
+	UserID        uuid.NullUUID `json:"user_id"`
+	Comment       string        `json:"comment"`
+	CreatedAt     time.Time     `json:"created_at"`
 }
 
 type Session struct {

@@ -1,7 +1,7 @@
 import { authService } from './auth/auth';
 
 // Get backend URL from environment variables or use a default
-const API_BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:18081';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:18081/api';
 
 // Profile API interfaces
 export interface UserProfile {
@@ -43,7 +43,7 @@ export const profileApi = {
       throw new Error('User ID not found');
     }
 
-    const response = await fetch(`${API_BASE_URL}/api/users/${userId}`, {
+    const response = await fetch(`${API_BASE_URL}/users/${userId}`, {
       method: 'GET',
       headers: {
         'Authorization': `Bearer ${token}`,
@@ -73,7 +73,7 @@ export const profileApi = {
       throw new Error('User ID not found');
     }
 
-    const response = await fetch(`${API_BASE_URL}/api/users/${userId}`, {
+    const response = await fetch(`${API_BASE_URL}/users/${userId}`, {
       method: 'PUT',
       headers: {
         'Authorization': `Bearer ${token}`,
@@ -105,7 +105,7 @@ export const profileApi = {
     }
 
     const response = await fetch(
-      `${API_BASE_URL}/api/users/${userId}/password`,
+      `${API_BASE_URL}/users/${userId}/password`,
       {
         method: 'PUT',
         headers: {
@@ -146,7 +146,7 @@ export const profileApi = {
     formData.append('profile_image', file);
 
     const response = await fetch(
-      `${API_BASE_URL}/api/users/${userId}/upload-profile-image`,
+      `${API_BASE_URL}/users/${userId}/upload-profile-image`,
       {
         method: 'POST',
         headers: {

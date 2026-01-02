@@ -100,7 +100,6 @@ CREATE TABLE requirements (
     name TEXT NOT NULL,
     description TEXT,
     quantity INTEGER,
-    location TEXT,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
@@ -203,3 +202,14 @@ CREATE INDEX idx_category_creator_level ON category(created_by, category_level) 
 -- Product models indexes (added in migration 011)
 CREATE INDEX idx_product_models_product_id ON product_models(product_id);
 CREATE INDEX idx_product_models_created_at ON product_models(created_at);
+-- Create requirement comments table
+CREATE TABLE requirement_comments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    requirement_id UUID REFERENCES requirements(id) ON DELETE CASCADE,
+    user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+    comment TEXT NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+-- Add index for better performance
+CREATE INDEX idx_requirement_comments_requirement_id ON requirement_comments(requirement_id);

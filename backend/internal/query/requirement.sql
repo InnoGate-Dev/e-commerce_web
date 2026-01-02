@@ -4,10 +4,9 @@ INSERT INTO requirements (
     name,
     description,
     quantity,
-    location,
     created_at,
     updated_at
-) VALUES ($1, $2, $3, $4, $5, $6, $7)
+) VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING *;
 
 -- name: GetRequirementByID :one
@@ -48,8 +47,7 @@ UPDATE requirements
 SET name = COALESCE($2, name),
     description = COALESCE($3, description),
     quantity = COALESCE($4, quantity),
-    location = COALESCE($5, location),
-    updated_at = $6
+    updated_at = $5
 WHERE id = $1;
 
 -- name: DeleteRequirement :exec
@@ -62,14 +60,32 @@ SELECT
 FROM requirements r
 LEFT JOIN users u ON r.customer_id = u.id
 WHERE
-    ($1::text IS NULL OR r.name ILIKE '%' || $1 || '%' OR r.description ILIKE '%' || $1 || '%') AND
-    ($2::text IS NULL OR r.location ILIKE '%' || $2 || '%')
+    ($1::text IS NULL OR r.name ILIKE '%' || $1 || '%' OR r.description ILIKE '%' || $1 || '%')
 ORDER BY r.created_at DESC
-LIMIT $3 OFFSET $4;
+LIMIT $2 OFFSET $3;
 
 -- name: CountSearchRequirements :one
 SELECT COUNT(*)
 FROM requirements r
 WHERE
-    ($1::text IS NULL OR r.name ILIKE '%' || $1 || '%' OR r.description ILIKE '%' || $1 || '%') AND
-    ($2::text IS NULL OR r.location ILIKE '%' || $2 || '%');
+    ($1::text IS NULL OR r.name ILIKE '%' || $1 || '%' OR r.description ILIKE '%' || $1 || '%');
+
+-- name: CreateRequirementComment :one
+INSERT INTO requirement_comments (
+    requirement_id,
+    user_id,
+    comment,
+    created_at
+) VALUES ($1, $2, $3, $4)
+RETURNING *;
+
+-- name: GetRequirementComments :many
+SELECT
+    rc.*,
+    u.name as user_name,
+    u.profile_image as user_image
+FROM requirement_comments rc
+LEFT JOIN users u ON rc.user_id = u.id
+WHERE rc.requirement_id = $1
+ORDER BY rc.created_at ASC;
+

@@ -1,7 +1,7 @@
 import axios from "axios";
 import { authService } from "./auth/auth";
 
-const API_BASE_URL = "http://localhost:18081/api";
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:18081/api";
 
 // Category API interfaces
 export interface Category {

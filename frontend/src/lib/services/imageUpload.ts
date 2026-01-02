@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const backendServer: string =
-  import.meta.env.VITE_BACKEND_URL || "http://localhost:18080";
+  import.meta.env.VITE_API_URL || "http://localhost:18081/api";
 
 interface UploadResponse {
   success: boolean;
@@ -43,7 +43,7 @@ export const uploadImageToGCS = async (
 
     // Upload to backend
     const response = await axios.post(
-      `${backendServer}/api/upload/image`,
+      `${backendServer}/upload/image`,
       formData,
       {
         headers: {
