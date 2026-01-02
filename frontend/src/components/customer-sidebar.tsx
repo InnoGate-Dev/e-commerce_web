@@ -1,6 +1,6 @@
-"use client"
+"use client";
 
-import * as React from "react"
+import * as React from "react";
 import {
   IconShoppingCart,
   IconPackage,
@@ -20,14 +20,14 @@ import {
   IconFileDescription,
   IconFileAi,
   IconReport,
-} from "@tabler/icons-react"
-import { Package, BarChart3, Archive, ShoppingBag } from "lucide-react"
-import { useSellerMode } from "@/contexts/SellerModeContext"
-import { useAuth } from "@/contexts/AuthContext"
+} from "@tabler/icons-react";
+import { Package, BarChart3, Archive, ShoppingBag, FolderTree } from "lucide-react";
+import { useSellerMode } from "@/contexts/SellerModeContext";
+import { useAuth } from "@/contexts/AuthContext";
 
-import { NavMain } from '@/components/nav-main'
-import { NavSecondary } from '@/components/nav-secondary'
-import { NavUser } from '@/components/nav-user'
+import { NavMain } from "@/components/nav-main";
+import { NavSecondary } from "@/components/nav-secondary";
+import { NavUser } from "@/components/nav-user";
 import {
   Sidebar,
   SidebarContent,
@@ -36,7 +36,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-} from '@/components/ui/sidebar'
+} from "@/components/ui/sidebar";
 
 const data = {
   navMain: [
@@ -45,13 +45,13 @@ const data = {
       url: "/user/dashboard?section=overview",
       icon: IconLayoutDashboard,
     },
-    
+
     {
       title: "My Orders",
       url: "/user/dashboard?section=orders",
       icon: IconPackage,
     },
-   
+
     {
       title: "Shopping Cart",
       url: "/user/dashboard?section=cart",
@@ -109,7 +109,7 @@ const data = {
       url: "/user/dashboard?section=quotations",
       icon: IconFileDescription,
     },
-     {
+    {
       title: "Requirements",
       url: "/user/dashboard?section=requirements",
       icon: IconFileAi,
@@ -118,6 +118,11 @@ const data = {
       title: "Products",
       url: "/user/dashboard?section=seller-products",
       icon: Package,
+    },
+    {
+      title: "Categories",
+      url: "/user/dashboard?section=seller-categories",
+      icon: FolderTree,
     },
     {
       title: "Shop Orders",
@@ -152,9 +157,11 @@ const data = {
       icon: IconHelp,
     },
   ],
-}
+};
 
-export function CustomerSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
+export function CustomerSidebar({
+  ...props
+}: React.ComponentProps<typeof Sidebar>) {
   const { isSellerMode } = useSellerMode();
   const { user } = useAuth();
 
@@ -162,7 +169,7 @@ export function CustomerSidebar({ ...props }: React.ComponentProps<typeof Sideba
   const userData = {
     name: user?.name || "Guest User",
     email: user?.email || "guest@example.com",
-    avatar: "/avatars/customer.jpg",
+    avatar: user?.profile_image || "/avatars/customer.jpg",
   };
 
   return (
@@ -187,7 +194,7 @@ export function CustomerSidebar({ ...props }: React.ComponentProps<typeof Sideba
           <button
             onClick={() => {
               localStorage.clear();
-              window.location.href = '/login';
+              window.location.href = "/login";
             }}
             className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50 hover:text-red-700 transition-colors"
           >
@@ -197,5 +204,5 @@ export function CustomerSidebar({ ...props }: React.ComponentProps<typeof Sideba
         </div>
       </SidebarFooter>
     </Sidebar>
-  )
+  );
 }

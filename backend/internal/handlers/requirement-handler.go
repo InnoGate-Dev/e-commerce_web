@@ -33,13 +33,6 @@ func (h *RequirementHandler) CreateRequirement(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	// Check if user is a customer
-	userRole, ok := r.Context().Value("user_role").(string)
-	if !ok || userRole != "customer" {
-		sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "Only customers can create requirements")
-		return
-	}
-
 	var req domain.CreateRequirementRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
@@ -53,7 +46,6 @@ func (h *RequirementHandler) CreateRequirement(w http.ResponseWriter, r *http.Re
 		Name:        req.Name,
 		Description: req.Description,
 		Quantity:    req.Quantity,
-		Location:    req.Location,
 	}
 
 	if err := h.requirementService.Create(r.Context(), requirement); err != nil {
@@ -250,9 +242,6 @@ func (h *RequirementHandler) UpdateRequirement(w http.ResponseWriter, r *http.Re
 	if req.Quantity != nil {
 		updates["quantity"] = *req.Quantity
 	}
-	if req.Location != nil {
-		updates["location"] = *req.Location
-	}
 
 	if len(updates) == 0 {
 		sendErrorResponse(w, http.StatusBadRequest, nil, "No fields to update")
@@ -339,5 +328,160 @@ func (h *RequirementHandler) RegisterRequirementRoutes(router *mux.Router) {
 	router.HandleFunc("/requirements/{id}", h.GetRequirementByID).Methods("GET")
 	router.HandleFunc("/requirements/{id}", h.UpdateRequirement).Methods("PUT")
 	router.HandleFunc("/requirements/{id}", h.DeleteRequirement).Methods("DELETE")
+	router.HandleFunc("/requirements/{id}/comments", h.GetRequirementComments).Methods("GET")
+	router.HandleFunc("/requirements/{id}/comments", h.AddRequirementComment).Methods("POST")
 	router.HandleFunc("/customer/requirements", h.GetCustomerRequirements).Methods("GET")
+}
+
+// AddRequirementComment adds a comment to a requirement
+func (h *RequirementHandler) AddRequirementComment(w http.ResponseWriter, r *http.Request) {
+	// Get user ID from context (assuming authentication middleware has set it)
+	userID, ok := r.Context().Value("user_id").(uuid.UUID)
+	if !ok {
+		sendErrorResponse(w, http.StatusUnauthorized, service.ErrUnauthorized, "Authentication required")
+		return
+	}
+
+	vars := mux.Vars(r)
+	requirementIDStr, ok := vars["id"]
+	if !ok {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "Requirement ID is required")
+		return
+	}
+
+	requirementID, err := uuid.Parse(requirementIDStr)
+	if err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid requirement ID format")
+		return
+	}
+
+	// Verify the user is associated with this requirement (either creator or admin)
+	requirement, err := h.requirementService.GetByID(r.Context(), requirementID)
+	if err != nil {
+		switch err {
+		case service.ErrRequirementNotFound:
+			sendErrorResponse(w, http.StatusNotFound, err, "Requirement not found")
+		default:
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to retrieve requirement")
+		}
+		return
+	}
+
+	// Check if user is associated with this requirement or is an admin
+	// For now, let's assume any authenticated user can comment? Or only the customer and admin?
+	// The user requirement "users need to be able to add comments to the requirments same like quatations"
+	// implies interaction. Usually this means the customer who created it and sellers/admins.
+	// But requirements are usually from customer to platform/sellers.
+	// Quotations are 1-on-1 between customer and seller.
+	// Requirements are public or broadcast?
+	// Based on schema `requirements` has `customer_id`. It doesn't seem to have a seller_id.
+	// So maybe any seller can comment? Or is it for admin-user communication?
+	// Let's assume for now the owner (customer) and any admin/seller can comment?
+	// Or maybe just the owner and admin.
+	// Let's check `quotation-handler.go` again regarding permissions.
+	// "Check if user is associated with this quotation or is an admin"
+	// Quotation has customer_id and seller_id.
+	// Requirement only has customer_id.
+	// If it's a "request for quotation", maybe sellers can comment to ask questions?
+	// For now, I'll allow the owner and any user with role 'seller' or 'admin'.
+
+	userRole, _ := r.Context().Value("user_role").(string)
+	isOwner := requirement.CustomerID == userID
+	isAdmin := userRole == "admin"
+	isSeller := userRole == "seller"
+
+	if !isOwner && !isAdmin && !isSeller {
+		sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "You don't have permission to comment on this requirement")
+		return
+	}
+
+	var req domain.CreateRequirementCommentRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
+		return
+	}
+
+	comment := &domain.RequirementComment{
+		ID:            uuid.New(),
+		RequirementID: requirementID,
+		UserID:        userID,
+		Comment:       req.Comment,
+	}
+
+	if err := h.requirementService.CreateComment(r.Context(), comment); err != nil {
+		switch err {
+		case service.ErrInvalidInput:
+			sendErrorResponse(w, http.StatusBadRequest, err, "Comment text is required")
+		case service.ErrRequirementNotFound:
+			sendErrorResponse(w, http.StatusNotFound, err, "Requirement not found")
+		case service.ErrUserNotFound:
+			sendErrorResponse(w, http.StatusBadRequest, err, "User not found")
+		default:
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to create comment")
+		}
+		return
+	}
+
+	sendJSONResponse(w, http.StatusCreated, comment)
+}
+
+// GetRequirementComments retrieves comments for a requirement
+func (h *RequirementHandler) GetRequirementComments(w http.ResponseWriter, r *http.Request) {
+	// Get user ID from context (assuming authentication middleware has set it)
+	userID, ok := r.Context().Value("user_id").(uuid.UUID)
+	if !ok {
+		sendErrorResponse(w, http.StatusUnauthorized, service.ErrUnauthorized, "Authentication required")
+		return
+	}
+
+	vars := mux.Vars(r)
+	requirementIDStr, ok := vars["id"]
+	if !ok {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "Requirement ID is required")
+		return
+	}
+
+	requirementID, err := uuid.Parse(requirementIDStr)
+	if err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid requirement ID format")
+		return
+	}
+
+	// Verify the requirement exists
+	requirement, err := h.requirementService.GetByID(r.Context(), requirementID)
+	if err != nil {
+		switch err {
+		case service.ErrRequirementNotFound:
+			sendErrorResponse(w, http.StatusNotFound, err, "Requirement not found")
+		default:
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to retrieve requirement")
+		}
+		return
+	}
+
+	// Check permissions. Same as add comment?
+	userRole, _ := r.Context().Value("user_role").(string)
+	isOwner := requirement.CustomerID == userID
+	isAdmin := userRole == "admin"
+	isSeller := userRole == "seller"
+
+	if !isOwner && !isAdmin && !isSeller {
+		sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "You don't have permission to view comments on this requirement")
+		return
+	}
+
+	comments, err := h.requirementService.GetComments(r.Context(), requirementID)
+	if err != nil {
+		switch err {
+		case service.ErrRequirementNotFound:
+			sendErrorResponse(w, http.StatusNotFound, err, "Requirement not found")
+		default:
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to retrieve comments")
+		}
+		return
+	}
+
+	sendJSONResponse(w, http.StatusOK, map[string]interface{}{
+		"comments": comments,
+	})
 }

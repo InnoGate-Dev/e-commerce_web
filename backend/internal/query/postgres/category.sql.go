@@ -16,24 +16,43 @@ const createCategory = `-- name: CreateCategory :one
 INSERT INTO category (
     name,
     image,
+    parent_id,
+    is_default,
+    created_by,
+    category_level,
     created_at,
     updated_at
-) VALUES ($1, $2, NOW(), NOW())
-RETURNING id, name, image, created_at, updated_at
+) VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
+RETURNING id, name, image, parent_id, is_default, created_by, category_level, created_at, updated_at
 `
 
 type CreateCategoryParams struct {
-	Name  string         `json:"name"`
-	Image sql.NullString `json:"image"`
+	Name          string         `json:"name"`
+	Image         sql.NullString `json:"image"`
+	ParentID      uuid.NullUUID  `json:"parent_id"`
+	IsDefault     bool           `json:"is_default"`
+	CreatedBy     uuid.NullUUID  `json:"created_by"`
+	CategoryLevel string         `json:"category_level"`
 }
 
 func (q *Queries) CreateCategory(ctx context.Context, arg CreateCategoryParams) (Category, error) {
-	row := q.db.QueryRowContext(ctx, createCategory, arg.Name, arg.Image)
+	row := q.db.QueryRowContext(ctx, createCategory,
+		arg.Name,
+		arg.Image,
+		arg.ParentID,
+		arg.IsDefault,
+		arg.CreatedBy,
+		arg.CategoryLevel,
+	)
 	var i Category
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
 		&i.Image,
+		&i.ParentID,
+		&i.IsDefault,
+		&i.CreatedBy,
+		&i.CategoryLevel,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -50,11 +69,11 @@ func (q *Queries) DeleteCategory(ctx context.Context, id uuid.UUID) error {
 }
 
 const getAllCategories = `-- name: GetAllCategories :many
-SELECT id, name, image, created_at, updated_at FROM category ORDER BY name
+SELECT id, name, image, parent_id, is_default, created_by, category_level, created_at, updated_at FROM category WHERE created_by = $1 OR is_default = TRUE
 `
 
-func (q *Queries) GetAllCategories(ctx context.Context) ([]Category, error) {
-	rows, err := q.db.QueryContext(ctx, getAllCategories)
+func (q *Queries) GetAllCategories(ctx context.Context, createdBy uuid.NullUUID) ([]Category, error) {
+	rows, err := q.db.QueryContext(ctx, getAllCategories, createdBy)
 	if err != nil {
 		return nil, err
 	}
@@ -66,6 +85,47 @@ func (q *Queries) GetAllCategories(ctx context.Context) ([]Category, error) {
 			&i.ID,
 			&i.Name,
 			&i.Image,
+			&i.ParentID,
+			&i.IsDefault,
+			&i.CreatedBy,
+			&i.CategoryLevel,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getCategoriesByParent = `-- name: GetCategoriesByParent :many
+SELECT id, name, image, parent_id, is_default, created_by, category_level, created_at, updated_at FROM category WHERE parent_id = $1 ORDER BY name
+`
+
+func (q *Queries) GetCategoriesByParent(ctx context.Context, parentID uuid.NullUUID) ([]Category, error) {
+	rows, err := q.db.QueryContext(ctx, getCategoriesByParent, parentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Category
+	for rows.Next() {
+		var i Category
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Image,
+			&i.ParentID,
+			&i.IsDefault,
+			&i.CreatedBy,
+			&i.CategoryLevel,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
@@ -83,7 +143,7 @@ func (q *Queries) GetAllCategories(ctx context.Context) ([]Category, error) {
 }
 
 const getCategoryByID = `-- name: GetCategoryByID :one
-SELECT id, name, image, created_at, updated_at FROM category WHERE id = $1
+SELECT id, name, image, parent_id, is_default, created_by, category_level, created_at, updated_at FROM category WHERE id = $1
 `
 
 func (q *Queries) GetCategoryByID(ctx context.Context, id uuid.UUID) (Category, error) {
@@ -93,10 +153,206 @@ func (q *Queries) GetCategoryByID(ctx context.Context, id uuid.UUID) (Category, 
 		&i.ID,
 		&i.Name,
 		&i.Image,
+		&i.ParentID,
+		&i.IsDefault,
+		&i.CreatedBy,
+		&i.CategoryLevel,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const getCategoryWithCreator = `-- name: GetCategoryWithCreator :one
+SELECT id, name, image, parent_id, is_default, created_by, category_level, created_at, updated_at FROM category WHERE id = $1 AND created_by = $2
+`
+
+type GetCategoryWithCreatorParams struct {
+	ID        uuid.UUID     `json:"id"`
+	CreatedBy uuid.NullUUID `json:"created_by"`
+}
+
+func (q *Queries) GetCategoryWithCreator(ctx context.Context, arg GetCategoryWithCreatorParams) (Category, error) {
+	row := q.db.QueryRowContext(ctx, getCategoryWithCreator, arg.ID, arg.CreatedBy)
+	var i Category
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Image,
+		&i.ParentID,
+		&i.IsDefault,
+		&i.CreatedBy,
+		&i.CategoryLevel,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getDefaultCategories = `-- name: GetDefaultCategories :many
+SELECT id, name, image, parent_id, is_default, created_by, category_level, created_at, updated_at FROM category WHERE is_default = TRUE ORDER BY name
+`
+
+func (q *Queries) GetDefaultCategories(ctx context.Context) ([]Category, error) {
+	rows, err := q.db.QueryContext(ctx, getDefaultCategories)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Category
+	for rows.Next() {
+		var i Category
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Image,
+			&i.ParentID,
+			&i.IsDefault,
+			&i.CreatedBy,
+			&i.CategoryLevel,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getMainCategories = `-- name: GetMainCategories :many
+SELECT id, name, image, parent_id, is_default, created_by, category_level, created_at, updated_at FROM category
+WHERE category_level = 'main'
+AND ($1::boolean IS NULL OR is_default = $1)
+AND ($2::uuid IS NULL OR created_by = $2)
+ORDER BY is_default DESC, name
+`
+
+type GetMainCategoriesParams struct {
+	Column1 bool      `json:"column_1"`
+	Column2 uuid.UUID `json:"column_2"`
+}
+
+func (q *Queries) GetMainCategories(ctx context.Context, arg GetMainCategoriesParams) ([]Category, error) {
+	rows, err := q.db.QueryContext(ctx, getMainCategories, arg.Column1, arg.Column2)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Category
+	for rows.Next() {
+		var i Category
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Image,
+			&i.ParentID,
+			&i.IsDefault,
+			&i.CreatedBy,
+			&i.CategoryLevel,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getSubCategories = `-- name: GetSubCategories :many
+SELECT id, name, image, parent_id, is_default, created_by, category_level, created_at, updated_at FROM category
+WHERE category_level = 'sub'
+AND parent_id = $1
+AND (created_by = $2 OR is_default = TRUE)
+ORDER BY name
+`
+
+type GetSubCategoriesParams struct {
+	ParentID  uuid.NullUUID `json:"parent_id"`
+	CreatedBy uuid.NullUUID `json:"created_by"`
+}
+
+func (q *Queries) GetSubCategories(ctx context.Context, arg GetSubCategoriesParams) ([]Category, error) {
+	rows, err := q.db.QueryContext(ctx, getSubCategories, arg.ParentID, arg.CreatedBy)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Category
+	for rows.Next() {
+		var i Category
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Image,
+			&i.ParentID,
+			&i.IsDefault,
+			&i.CreatedBy,
+			&i.CategoryLevel,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getUserCustomCategories = `-- name: GetUserCustomCategories :many
+SELECT id, name, image, parent_id, is_default, created_by, category_level, created_at, updated_at FROM category WHERE is_default = FALSE AND created_by = $1 ORDER BY name
+`
+
+func (q *Queries) GetUserCustomCategories(ctx context.Context, createdBy uuid.NullUUID) ([]Category, error) {
+	rows, err := q.db.QueryContext(ctx, getUserCustomCategories, createdBy)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Category
+	for rows.Next() {
+		var i Category
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Image,
+			&i.ParentID,
+			&i.IsDefault,
+			&i.CreatedBy,
+			&i.CategoryLevel,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateCategory = `-- name: UpdateCategory :exec

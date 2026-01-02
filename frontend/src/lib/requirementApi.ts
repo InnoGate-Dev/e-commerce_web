@@ -1,8 +1,8 @@
 import axios from 'axios';
 
-const API_BASE_URL = 'http://localhost:8080/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:18081/api';
 
-const getAuthToken = () => localStorage.getItem('token');
+const getAuthToken = () => localStorage.getItem('authToken');
 
 export interface Requirement {
   id: string;
@@ -10,10 +10,19 @@ export interface Requirement {
   name: string;
   description?: string;
   quantity?: number;
-  location?: string;
   created_at: string;
   updated_at: string;
   customer_name?: string;
+}
+
+export interface RequirementComment {
+  id: string;
+  requirement_id: string;
+  user_id: string;
+  comment: string;
+  created_at: string;
+  user_name?: string;
+  user_image?: string;
 }
 
 export const requirementApi = {
@@ -26,11 +35,37 @@ export const requirementApi = {
     return response.data;
   },
 
+  createRequirement: async (data: { name: string; description?: string; quantity?: number }) => {
+    const token = getAuthToken();
+    const response = await axios.post(`${API_BASE_URL}/requirements`, data, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return response.data;
+  },
+
   getRequirementById: async (requirementId: string) => {
     const token = getAuthToken();
     const response = await axios.get(`${API_BASE_URL}/requirements/${requirementId}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
+    return response.data;
+  },
+
+  getRequirementComments: async (requirementId: string) => {
+    const token = getAuthToken();
+    const response = await axios.get(`${API_BASE_URL}/requirements/${requirementId}/comments`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return response.data.comments;
+  },
+
+  addRequirementComment: async (requirementId: string, comment: string) => {
+    const token = getAuthToken();
+    const response = await axios.post(
+      `${API_BASE_URL}/requirements/${requirementId}/comments`,
+      { comment },
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
     return response.data;
   },
 };

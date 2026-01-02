@@ -12,11 +12,15 @@ import (
 )
 
 type Category struct {
-	ID        uuid.UUID      `json:"id"`
-	Name      string         `json:"name"`
-	Image     sql.NullString `json:"image"`
-	CreatedAt time.Time      `json:"created_at"`
-	UpdatedAt time.Time      `json:"updated_at"`
+	ID            uuid.UUID      `json:"id"`
+	Name          string         `json:"name"`
+	Image         sql.NullString `json:"image"`
+	ParentID      uuid.NullUUID  `json:"parent_id"`
+	IsDefault     bool           `json:"is_default"`
+	CreatedBy     uuid.NullUUID  `json:"created_by"`
+	CategoryLevel string         `json:"category_level"`
+	CreatedAt     time.Time      `json:"created_at"`
+	UpdatedAt     time.Time      `json:"updated_at"`
 }
 
 type Order struct {
@@ -51,7 +55,7 @@ type Product struct {
 
 type ProductModel struct {
 	ModelID          uuid.UUID      `json:"model_id"`
-	ProductID        uuid.NullUUID  `json:"product_id"`
+	ProductID        uuid.UUID      `json:"product_id"`
 	ModelDescription sql.NullString `json:"model_description"`
 	ModelRetailPrice sql.NullString `json:"model_retail_price"`
 	ModelWholeSale   sql.NullString `json:"model_whole_sale"`
@@ -108,9 +112,16 @@ type Requirement struct {
 	Name        string         `json:"name"`
 	Description sql.NullString `json:"description"`
 	Quantity    sql.NullInt32  `json:"quantity"`
-	Location    sql.NullString `json:"location"`
 	CreatedAt   time.Time      `json:"created_at"`
 	UpdatedAt   time.Time      `json:"updated_at"`
+}
+
+type RequirementComment struct {
+	ID            uuid.UUID     `json:"id"`
+	RequirementID uuid.NullUUID `json:"requirement_id"`
+	UserID        uuid.NullUUID `json:"user_id"`
+	Comment       string        `json:"comment"`
+	CreatedAt     time.Time     `json:"created_at"`
 }
 
 type Session struct {

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"fmt"
 	"net/http"
 	"os"
 
@@ -30,7 +31,75 @@ type UploadResponse struct {
 	ContentType string `json:"content_type"`
 }
 
-// UploadProfileImage handles profile image uploads
+// UploadImage handles generic image uploads (product, profile, etc.)
+func (h *UploadHandler) UploadImage(w http.ResponseWriter, r *http.Request) {
+	// Parse multipart form with size limit
+	if err := r.ParseMultipartForm(10 << 20); err != nil { // 10MB limit
+		sendErrorResponse(w, http.StatusBadRequest, err, "File too large or invalid form data")
+		return
+	}
+
+	// Get image type from form (product, profile, shop, etc.)
+	imageType := r.FormValue("type")
+	if imageType == "" {
+		imageType = "product" // Default to product
+	}
+
+	// Get file from form
+	file, header, err := r.FormFile("image")
+	if err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "No file found in form data")
+		return
+	}
+	defer file.Close()
+
+	var fileInfo *service.FileInfo
+	
+	// Use appropriate service method based on type
+	switch imageType {
+	case "profile":
+		fileInfo, err = h.fileService.SaveProfileImage(file, header)
+	case "product":
+		fileInfo, err = h.fileService.SaveProductImage(file, header)
+	case "product_model":
+		// Product model images go to product_model folder
+		fileInfo, err = h.fileService.SaveProductModelImage(file, header)
+	case "logo":
+		fileInfo, err = h.fileService.SaveLogoImage(file, header)
+	case "banner":
+		fileInfo, err = h.fileService.SaveBannerImage(file, header)
+	default:
+		// Default to product image
+		fileInfo, err = h.fileService.SaveProductImage(file, header)
+	}
+	
+	if err != nil {
+		fmt.Printf("[UploadImage] ERROR: Failed to save %s image: %v\n", imageType, err)
+		sendErrorResponse(w, http.StatusBadRequest, err, fmt.Sprintf("Failed to save %s image", imageType))
+		return
+	}
+
+	fmt.Printf("[UploadImage] SUCCESS: Image saved\n")
+	fmt.Printf("[UploadImage] FileInfo.Filename: %s\n", fileInfo.Filename)
+	fmt.Printf("[UploadImage] FileInfo.Path: %s\n", fileInfo.Path)
+	fmt.Printf("[UploadImage] FileInfo.URL: %s\n", fileInfo.URL)
+	fmt.Printf("[UploadImage] FileInfo.Size: %d\n", fileInfo.Size)
+
+	response := UploadResponse{
+		Message:     fmt.Sprintf("%s image uploaded successfully", imageType),
+		Filename:    fileInfo.Filename,
+		URL:         fileInfo.Path, // Return object path for database storage
+		Size:        fileInfo.Size,
+		ContentType: fileInfo.ContentType,
+	}
+
+	fmt.Printf("[UploadImage] Response.URL: %s\n", response.URL)
+	fmt.Printf("[UploadImage] Full response: %+v\n", response)
+
+	sendJSONResponse(w, http.StatusCreated, response)
+}
+
+// UploadProfileImage handles profile image uploads (legacy support)
 func (h *UploadHandler) UploadProfileImage(w http.ResponseWriter, r *http.Request) {
 	// Parse multipart form with size limit
 	if err := r.ParseMultipartForm(10 << 20); err != nil { // 10MB limit
@@ -48,6 +117,9 @@ func (h *UploadHandler) UploadProfileImage(w http.ResponseWriter, r *http.Reques
 
 	// Use file service to save the profile image
 	fileInfo, err := h.fileService.SaveProfileImage(file, header)
+	fmt.Print("profile image uploading info : ")
+	fmt.Print(fileInfo)
+	fmt.Print(err)
 	if err != nil {
 		sendErrorResponse(w, http.StatusBadRequest, err, "Failed to save profile image")
 		return
@@ -56,37 +128,12 @@ func (h *UploadHandler) UploadProfileImage(w http.ResponseWriter, r *http.Reques
 	response := UploadResponse{
 		Message:     "Profile image uploaded successfully",
 		Filename:    fileInfo.Filename,
-		URL:         fileInfo.URL,
+		URL:         fileInfo.Path, // Return object path for database storage
 		Size:        fileInfo.Size,
 		ContentType: fileInfo.ContentType,
 	}
 
 	sendJSONResponse(w, http.StatusCreated, response)
-}
-
-// ServeUploadedFile serves uploaded files
-func (h *UploadHandler) ServeUploadedFile(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-	category := vars["category"]
-	filename := vars["filename"]
-
-	// Get file information using file service
-	fileInfo, err := h.fileService.GetFileInfo(category, filename)
-	if err != nil {
-		if os.IsNotExist(err) {
-			sendErrorResponse(w, http.StatusNotFound, err, "File not found")
-		} else {
-			sendErrorResponse(w, http.StatusBadRequest, err, "Invalid file request")
-		}
-		return
-	}
-
-	// Set appropriate headers
-	w.Header().Set("Content-Type", fileInfo.ContentType)
-	w.Header().Set("Cache-Control", "public, max-age=86400") // Cache for 1 day
-
-	// Serve file
-	http.ServeFile(w, r, fileInfo.Path)
 }
 
 // DeleteUploadedFile deletes an uploaded file
@@ -120,11 +167,14 @@ func (h *UploadHandler) DeleteUploadedFile(w http.ResponseWriter, r *http.Reques
 
 // RegisterUploadRoutes registers upload-related routes
 func (h *UploadHandler) RegisterUploadRoutes(router *mux.Router) {
-	// Upload routes
+	// Generic upload endpoint for all image types
+	router.HandleFunc("/upload", h.UploadImage).Methods("POST", "OPTIONS")
+	
+	// Legacy specific upload routes
 	router.HandleFunc("/upload/profile-image", h.UploadProfileImage).Methods("POST", "OPTIONS")
 
-	// Serve uploaded files
-	router.HandleFunc("/uploads/{category}/{filename}", h.ServeUploadedFile).Methods("GET")
+	// GCS serves files directly - no need for local file serving route
+	// router.HandleFunc("/uploads/{category}/{filename}", h.ServeUploadedFile).Methods("GET")
 
 	// Delete uploaded files (protected route)
 	router.HandleFunc("/uploads/{category}/{filename}", h.DeleteUploadedFile).Methods("DELETE")

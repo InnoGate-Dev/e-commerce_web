@@ -98,3 +98,35 @@ func (s *RequirementService) Delete(ctx context.Context, id uuid.UUID) error {
 
 	return s.requirementRepo.Delete(ctx, id)
 }
+
+func (s *RequirementService) GetComments(ctx context.Context, requirementID uuid.UUID) ([]*domain.RequirementComment, error) {
+	// Validate requirement exists
+	_, err := s.requirementRepo.GetByID(ctx, requirementID)
+	if err != nil {
+		return nil, ErrRequirementNotFound
+	}
+
+	return s.requirementRepo.GetComments(ctx, requirementID)
+}
+
+
+func (s *RequirementService) CreateComment(ctx context.Context, comment *domain.RequirementComment) error {
+	if comment.Comment == "" {
+		return ErrInvalidInput
+	}
+
+	// Validate requirement exists
+	_, err := s.requirementRepo.GetByID(ctx, comment.RequirementID)
+	if err != nil {
+		return ErrRequirementNotFound
+	}
+
+	// Validate user exists
+	_, err = s.userRepo.GetUser(ctx, comment.UserID)
+	if err != nil {
+		return ErrUserNotFound
+	}
+
+	return s.requirementRepo.CreateComment(ctx, comment)
+}
+

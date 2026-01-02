@@ -1,7 +1,7 @@
 import axios, { AxiosError } from "axios";
 
 const backendServer: string =
-  import.meta.env.VITE_BACKEND_URL || "http://localhost:18080";
+  import.meta.env.VITE_API_URL || "http://localhost:18081/api";
 
 interface RegistrationDetails {
   name: string;
@@ -58,7 +58,7 @@ export const RegisterUser = async (
     }
     console.log(data);
     const response = await axios.post(
-      `${backendServer}/api/auth/register`,
+      `${backendServer}/auth/register`,
       data,
       {
         headers,

@@ -37,7 +37,6 @@ func (r *requirementRepository) Create(ctx context.Context, requirement *domain.
 		Name:        requirement.Name,
 		Description: stringPtrToNullString(requirement.Description),
 		Quantity:    quantity,
-		Location:    stringPtrToNullString(requirement.Location),
 	}
 
 	createdRequirement, err := r.queries.CreateRequirement(ctx, params)
@@ -137,7 +136,6 @@ func (r *requirementRepository) Update(ctx context.Context, id uuid.UUID, update
 		Name:        existing.Name,
 		Description: existing.Description,
 		Quantity:    existing.Quantity,
-		Location:    existing.Location,
 		UpdatedAt:   time.Now(),
 	}
 
@@ -160,10 +158,6 @@ func (r *requirementRepository) Update(ctx context.Context, id uuid.UUID, update
 					params.Quantity = sql.NullInt32{Valid: false}
 				}
 			}
-		case "location":
-			if location, ok := value.(*string); ok {
-				params.Location = stringPtrToNullString(location)
-			}
 		}
 	}
 
@@ -175,6 +169,7 @@ func (r *requirementRepository) Update(ctx context.Context, id uuid.UUID, update
 	return nil
 }
 
+
 // Delete deletes a requirement by ID
 func (r *requirementRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	err := r.queries.DeleteRequirement(ctx, id)
@@ -183,6 +178,49 @@ func (r *requirementRepository) Delete(ctx context.Context, id uuid.UUID) error 
 	}
 
 	return nil
+}
+
+// CreateComment adds a comment to a requirement
+func (r *requirementRepository) CreateComment(ctx context.Context, comment *domain.RequirementComment) error {
+	params := query.CreateRequirementCommentParams{
+		RequirementID: uuid.NullUUID{UUID: comment.RequirementID, Valid: true},
+		UserID:        uuid.NullUUID{UUID: comment.UserID, Valid: true},
+		Comment:       comment.Comment,
+		CreatedAt:     time.Now(),
+	}
+
+	createdComment, err := r.queries.CreateRequirementComment(ctx, params)
+	if err != nil {
+		return fmt.Errorf("failed to create requirement comment: %w", err)
+	}
+
+	comment.ID = createdComment.ID
+	comment.CreatedAt = createdComment.CreatedAt
+
+	return nil
+}
+
+// GetComments gets all comments for a requirement
+func (r *requirementRepository) GetComments(ctx context.Context, requirementID uuid.UUID) ([]*domain.RequirementComment, error) {
+	comments, err := r.queries.GetRequirementComments(ctx, uuid.NullUUID{UUID: requirementID, Valid: true})
+	if err != nil {
+		return nil, fmt.Errorf("failed to get requirement comments: %w", err)
+	}
+
+	domainComments := make([]*domain.RequirementComment, len(comments))
+	for i, c := range comments {
+		domainComments[i] = &domain.RequirementComment{
+			ID:            c.ID,
+			RequirementID: requirementID,
+			UserID:        c.UserID.UUID,
+			Comment:       c.Comment,
+			CreatedAt:     c.CreatedAt,
+			UserName:      &c.UserName.String,
+			UserImage:     &c.UserImage.String,
+		}
+	}
+
+	return domainComments, nil
 }
 
 // Helper functions
@@ -205,9 +243,6 @@ func sqlcRequirementRowToDomain(row query.GetRequirementByIDRow) *domain.Require
 	if row.Quantity.Valid {
 		quantity := int(row.Quantity.Int32)
 		requirement.Quantity = &quantity
-	}
-	if row.Location.Valid {
-		requirement.Location = &row.Location.String
 	}
 	if row.CustomerName.Valid {
 		requirement.CustomerName = &row.CustomerName.String
@@ -235,9 +270,6 @@ func sqlcRequirementAllRowToDomain(row query.GetAllRequirementsRow) *domain.Requ
 		quantity := int(row.Quantity.Int32)
 		requirement.Quantity = &quantity
 	}
-	if row.Location.Valid {
-		requirement.Location = &row.Location.String
-	}
 	if row.CustomerName.Valid {
 		requirement.CustomerName = &row.CustomerName.String
 	}
@@ -263,9 +295,6 @@ func sqlcRequirementCustomerRowToDomain(row query.GetRequirementsByCustomerRow) 
 	if row.Quantity.Valid {
 		quantity := int(row.Quantity.Int32)
 		requirement.Quantity = &quantity
-	}
-	if row.Location.Valid {
-		requirement.Location = &row.Location.String
 	}
 	if row.CustomerName.Valid {
 		requirement.CustomerName = &row.CustomerName.String

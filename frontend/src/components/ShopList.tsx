@@ -3,6 +3,16 @@ import { shopApi, Shop } from "@/lib/shopApi";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Store, Edit, Trash2, Plus, Package } from "lucide-react";
 import { toast } from "sonner";
 import CreateShopModal from "@/components/CreateShopModal";
@@ -18,14 +28,29 @@ export default function ShopList({ onSelectShop }: ShopListProps) {
   const [loading, setLoading] = useState(true);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [selectedShop, setSelectedShop] = useState<Shop | null>(null);
   const [shopToEdit, setShopToEdit] = useState<Shop | null>(null);
+  const [shopToDelete, setShopToDelete] = useState<Shop | null>(null);
 
   const fetchShops = async () => {
     try {
       setLoading(true);
       const response = await shopApi.getUserShops(1, 100);
-      setShops(response.shops || []);
+      
+      // Debug logging
+      console.log("=== SHOP FETCH DEBUG ===");
+      console.log("Full response:", response);
+      console.log("Response type:", typeof response);
+      
+      // Handle wrapped response structure {success: true, data: {...}}
+      const shopsData = (response as any).data?.shops || response.shops || [];
+      console.log("Shops data:", shopsData);
+      console.log("Is array?:", Array.isArray(shopsData));
+      console.log("Shops length:", shopsData.length);
+      console.log("========================");
+      
+      setShops(shopsData);
     } catch (error) {
       console.error("Failed to fetch shops:", error);
       toast.error("Failed to load shops");
@@ -38,14 +63,19 @@ export default function ShopList({ onSelectShop }: ShopListProps) {
     fetchShops();
   }, []);
 
-  const handleDeleteShop = async (shopId: string) => {
-    if (!confirm("Are you sure you want to delete this shop?")) {
-      return;
-    }
+  const handleDeleteClick = (shop: Shop) => {
+    setShopToDelete(shop);
+    setIsDeleteDialogOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!shopToDelete) return;
 
     try {
-      await shopApi.deleteShop(shopId);
+      await shopApi.deleteShop(shopToDelete.id);
       toast.success("Shop deleted successfully");
+      setIsDeleteDialogOpen(false);
+      setShopToDelete(null);
       fetchShops();
     } catch (error) {
       console.error("Failed to delete shop:", error);
@@ -186,7 +216,7 @@ export default function ShopList({ onSelectShop }: ShopListProps) {
                   <Button
                     variant="ghost"
                     size="icon"
-                    onClick={() => handleDeleteShop(shop.id)}
+                    onClick={() => handleDeleteClick(shop)}
                   >
                     <Trash2 className="h-4 w-4 text-destructive" />
                   </Button>
@@ -214,6 +244,42 @@ export default function ShopList({ onSelectShop }: ShopListProps) {
           shop={shopToEdit}
         />
       )}
+
+      {/* Delete Confirmation Dialog with Detailed Warning */}
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-destructive">
+              ⚠️ Delete Shop: {shopToDelete?.shop_name}?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="space-y-3">
+              <p className="font-semibold text-foreground">
+                This action cannot be undone and will permanently delete:
+              </p>
+              <ul className="list-disc list-inside space-y-1 text-sm">
+                <li>All products in this shop</li>
+                <li>All product models/variants</li>
+                <li>All product and model images</li>
+                <li>Shop logo and banner</li>
+              </ul>
+              <p className="text-destructive font-medium pt-2">
+                Are you sure you want to proceed?
+              </p>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setShopToDelete(null)}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteConfirm}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete Shop
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

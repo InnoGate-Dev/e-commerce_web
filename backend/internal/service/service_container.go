@@ -1,6 +1,10 @@
 package service
 
-import "ecommce-backend/internal/repository"
+import (
+	"database/sql"
+	"ecommce-backend/internal/config"
+	"ecommce-backend/internal/repository"
+)
 
 // ServiceContainer holds all services for dependency injection
 type ServiceContainer struct {
@@ -14,6 +18,7 @@ type ServiceContainer struct {
 	RequirementService *RequirementService
 	FileService        *FileService
 	CartService        *CartService
+	ProductModelService *ProductModelService
 }
 
 // NewServiceContainer creates a new service container with all dependencies
@@ -27,17 +32,23 @@ func NewServiceContainer(
 	reviewRepo repository.ReviewRepository,
 	requirementRepo repository.RequirementRepository,
 	cartRepo repository.CartRepository,
+	productModelRepo repository.ProductModelRepository,
+	db *sql.DB,
 ) *ServiceContainer {
+	// Initialize FileService first as it's needed by other services
+	fileService := NewFileService(config.GetGCSConfig().CredentialsPath, config.GetGCSConfig().BucketName)
+
 	return &ServiceContainer{
 		UserService:        NewUserService(userRepo),
 		CategoryService:    NewCategoryService(categoryRepo),
-		ProductService:     NewProductService(productRepo, categoryRepo, userRepo),
-		ShopService:        NewShopService(shopRepo, userRepo),
+		ProductService:     NewProductService(productRepo, categoryRepo, userRepo, productModelRepo, fileService, db),
+		ShopService:        NewShopService(shopRepo, userRepo, productRepo, productModelRepo, fileService),
 		QuotationService:   NewQuotationService(quotationRepo, productRepo, userRepo),
 		OrderService:       NewOrderService(orderRepo, productRepo, userRepo),
 		ReviewService:      NewReviewService(reviewRepo, productRepo, userRepo),
 		RequirementService: NewRequirementService(requirementRepo, userRepo),
-		FileService:        NewFileService(),
+		FileService:        fileService,
 		CartService:        NewCartService(cartRepo),
+		ProductModelService: NewProductModelService(productModelRepo, productRepo, fileService),
 	}
 }

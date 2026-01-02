@@ -1,0 +1,13 @@
+{
+  "type": "service_account",
+  "project_id": "ecommerce-472208",
+  "private_key_id": "451d7f74a6b9fa12ff5f8a2db1f13f5fd62a544d",
+  "private_key": "-----BEGIN PRIVATE KEY-----\nMIIEvwIBADANBgkqhkiG9w0BAQEFAASCBKkwggSlAgEAAoIBAQDXSrH5NkaR3Hl3\nSDx2KJKH5dEAKti9nJZqushm1jmahiVN1BC6OpkluOKutq//Cx5RyA2Z6S1N1MVR\nEkFwfYN+lGHnJ5sZzF5V6n/uNH2NM/W142x3xn0nX8Egyd0SqdvbKB8mtEWjUT3x\nRIilV0XAYXvHmyUtSDftN28XoWgw/VzaSOtCsgVB2AMEadgnM6CCc+MwN6Tbc4hK\n6cfjWe/OdovLrCAbSBI2cm4V+PugEGzsrnVM11x6TCUg0KIx98ayN3v+dE9TK/hr\nqUIHPhJ5yz43x0Spny+RyHV6TBoUJnJSyxxrHGttVxEiJ1YT0VL4GvTGWftA8AOX\nSaxd2WS/AgMBAAECggEARd6a9csUif/od7q8zIgMTghalNhS8O5hro+hvCYoGasR\nbjm1mAquaxyejJ8DbR0ZoObw6xNOvaSgyNfI3w4M38aeI1uqLWwy7WUmUZM9b9b+\nFiKRsCl9soqT7eU1VvpDPNO/kFsPApq6JJPeWPKC05WPi08heJmodNb5ucyLOOJY\nY+1ALagHAlVRCvPCW9OJ4fr17M9NqYFAXA11W8u0xXPUgCEUnZwIjINGovIUuwU4\nvreK3mvMPFraveUjQ7YW7Mr+/hwOn2vBgWY8kt6M02R+1kNengdCgMF44nMZJ3Ky\nOZSJenGff7rD3buxOjPI/9kGOskh6Jlo8rrQpurmgQKBgQD4Go/mv/YhagX8o6tT\nvWGWFMBUCzcLy9wsppKg9q50PAHTn8iDhauiatLhMO+7pFIwraowMP/SWxkHsqoB\nh6Kjdle4dr7Ab/Ijb4Cal4wNhiaLcUkIcaDC/qoZo7yUasr4JAkiaO/SUCdhxc6L\nx+tect7gdQY6ZP0gFP3+Djy5wQKBgQDeJMu7mI2jd/WcmYWU8bYk490V5MYesK+j\nBov5csP1LEKyd3tqoB98ajcxof9S6k2XKDRV++z69deEgAa3qyWTFq7Qk4ESMqYc\ng8yHT2aIBxcTlhGPmfVwSzCiWQKeMm2xL2kZkWF/kZkguYBFDlIG0e3/vOc5yoQy\nQsJFGty+fwKBgQCc5v92aJPZkdlzanZhIPVkGn9/JxCKz0PQoQ896INvUru8/+Go\n+5INxwzSCUazHjo0Or/Udkhy2dW8forxKLv8ME1NhRshTCqPqmZkXc7ehqY9rUkI\npAONDcy5JkmOevMddnyoXEC+ep5NQPFciPQa6P52aMulhlRmQ6BVWN+igQKBgQCF\nCOQ55JJuY1jj/8zP9jFuxkeQ5QEBQC7vIuyQ5voTyf3ng0aWBG7Ww4VqY+nUbh0p\neRpepBC3+qKm50UemZBXFi57GtshWtPAH+5M2nA85oIbaLP7m+gw59aoY0X+F5U5\nl3sJpNcO3tMllfILaRgWnYI6tZaENZQVxYUyfXPVYQKBgQDr2ReWPbvCFqtCdluu\nIRuHquD/+/k/B3j90lQc0FihpXb0wMxdz8Mex7H6ey0/y2/1Mv/OXdNt+nmDzAY4\n8uEDdSqi1R7877DyVFI/7W56ALD8XQtM8Y3iOy8QKoMF5ISQe3u8lbPDACK9oUlc\n1DLZXYkMSJ62WEsq57zPPsf70A==\n-----END PRIVATE KEY-----\n",
+  "client_email": "ecom-image-uploader@ecommerce-472208.iam.gserviceaccount.com",
+  "client_id": "104436503374390178595",
+  "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+  "token_uri": "https://oauth2.googleapis.com/token",
+  "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+  "client_x509_cert_url": "https://www.googleapis.com/robot/v1/metadata/x509/ecom-image-uploader%40ecommerce-472208.iam.gserviceaccount.com",
+  "universe_domain": "googleapis.com"
+}

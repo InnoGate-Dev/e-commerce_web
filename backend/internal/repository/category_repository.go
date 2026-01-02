@@ -9,7 +9,6 @@ import (
 	query "ecommce-backend/internal/query/postgres"
 
 	"github.com/google/uuid"
-	"github.com/lib/pq"
 )
 
 type categoryRepository struct {
@@ -27,53 +26,87 @@ func NewCategoryRepository(db *sql.DB) CategoryRepository {
 
 // Create creates a new category in the database
 func (r *categoryRepository) Create(ctx context.Context, category *domain.Category) error {
-	var image sql.NullString
-	if len(category.Images) > 0 {
-		image = sql.NullString{String: category.Images[0], Valid: true}
+	// Convert parent_id and created_by to NullUUID
+	var parentID uuid.NullUUID
+	if category.ParentID != nil {
+		parentID = uuid.NullUUID{UUID: *category.ParentID, Valid: true}
+	}
+
+	var createdBy uuid.NullUUID
+	if category.CreatedBy != nil {
+		createdBy = uuid.NullUUID{UUID: *category.CreatedBy, Valid: true}
 	}
 
 	created, err := r.queries.CreateCategory(ctx, query.CreateCategoryParams{
-		Name:  category.Name,
-		Image: image,
+		Name:          category.Name,
+		Image:         sql.NullString{}, // Keep empty for backward compatibility
+		ParentID:      parentID,
+		IsDefault:     category.IsDefault,
+		CreatedBy:     createdBy,
+		CategoryLevel: category.CategoryLevel,
 	})
 	if err != nil {
 		return fmt.Errorf("failed to create category: %w", err)
 	}
 
 	// Update the category with generated data
-	category.ID = int(created.ID.ClockSequence()) // Convert UUID to int representation
+	category.ID = created.ID // Use the actual UUID ID
 	category.CreatedAt = created.CreatedAt
 	category.UpdatedAt = created.UpdatedAt
-	if created.Image.Valid {
-		category.Images = pq.StringArray{created.Image.String}
+	if created.ParentID.Valid {
+		category.ParentID = &created.ParentID.UUID
+	}
+	if created.CreatedBy.Valid {
+		category.CreatedBy = &created.CreatedBy.UUID
 	}
 
 	return nil
 }
 
-// GetAll gets all categories
-func (r *categoryRepository) GetAll(ctx context.Context) ([]*domain.Category, error) {
-	dbCategories, err := r.queries.GetAllCategories(ctx)
+// GetAll gets all categories accessible to the user (defaults + user's custom)
+func (r *categoryRepository) GetAll(ctx context.Context, userID uuid.UUID) ([]*domain.Category, error) {
+	dbCategories, err := r.queries.GetAllCategories(ctx, uuid.NullUUID{UUID: userID, Valid: true})
 	if err != nil {
 		return nil, fmt.Errorf("failed to get all categories: %w", err)
 	}
 
-	categories := make([]*domain.Category, len(dbCategories))
-	for i, c := range dbCategories {
-		var images pq.StringArray
-		if c.Image.Valid {
-			images = pq.StringArray{c.Image.String}
-		}
-		categories[i] = &domain.Category{
-			ID:        int(c.ID.ClockSequence()), // Convert UUID to int representation
-			Name:      c.Name,
-			Images:    images,
-			CreatedAt: c.CreatedAt,
-			UpdatedAt: c.UpdatedAt,
-		}
+	return r.convertToCategories(dbCategories), nil
+}
+
+// GetMainCategories gets main categories with optional filtering
+func (r *categoryRepository) GetMainCategories(ctx context.Context, isDefault *bool, createdBy *uuid.UUID) ([]*domain.Category, error) {
+	var isDefaultVal bool
+	var createdByVal uuid.UUID
+	
+	if isDefault != nil {
+		isDefaultVal = *isDefault
+	}
+	if createdBy != nil {
+		createdByVal = *createdBy
 	}
 
-	return categories, nil
+	dbCategories, err := r.queries.GetMainCategories(ctx, query.GetMainCategoriesParams{
+		Column1: isDefaultVal,
+		Column2: createdByVal,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to get main categories: %w", err)
+	}
+
+	return r.convertToCategories(dbCategories), nil
+}
+
+// GetSubCategories gets sub-categories for a parent category (filtered by user)
+func (r *categoryRepository) GetSubCategories(ctx context.Context, parentID uuid.UUID, userID uuid.UUID) ([]*domain.Category, error) {
+	dbCategories, err := r.queries.GetSubCategories(ctx, query.GetSubCategoriesParams{
+		ParentID:  uuid.NullUUID{UUID: parentID, Valid: true},
+		CreatedBy: uuid.NullUUID{UUID: userID, Valid: true},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to get sub-categories: %w", err)
+	}
+
+	return r.convertToCategories(dbCategories), nil
 }
 
 // Update updates a category with partial updates
@@ -103,24 +136,9 @@ func (r *categoryRepository) Update(ctx context.Context, id uuid.UUID, updates m
 			} else {
 				return fmt.Errorf("invalid name type")
 			}
-		case "images":
-			if images, ok := value.([]string); ok {
-				if len(images) > 0 {
-					params.Image = sql.NullString{String: images[0], Valid: true}
-				} else {
-					params.Image = sql.NullString{Valid: false}
-				}
-			} else if images, ok := value.(pq.StringArray); ok {
-				if len(images) > 0 {
-					params.Image = sql.NullString{String: images[0], Valid: true}
-				} else {
-					params.Image = sql.NullString{Valid: false}
-				}
-			} else {
-				return fmt.Errorf("invalid images type")
-			}
 		default:
-			return fmt.Errorf("unsupported field: %s", key)
+			// Ignore unsupported fields (like images)
+			continue
 		}
 	}
 
@@ -132,7 +150,7 @@ func (r *categoryRepository) Update(ctx context.Context, id uuid.UUID, updates m
 	return nil
 }
 
-// Delete deletes a category by ID
+// Delete deletes a category by ID (cascades to sub-categories)
 func (r *categoryRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	err := r.queries.DeleteCategory(ctx, id)
 	if err != nil {
@@ -142,6 +160,7 @@ func (r *categoryRepository) Delete(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
+// GetByID gets a category by ID
 func (r *categoryRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Category, error) {
 	c, err := r.queries.GetCategoryByID(ctx, id)
 	if err != nil {
@@ -151,11 +170,69 @@ func (r *categoryRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain
 		return nil, fmt.Errorf("failed to get category: %w", err)
 	}
 
-	return &domain.Category{
-		// ID:        stting(c.ID,        // Keep UUID as UUID
-		Name: c.Name,
-		//Images:    c.Images, // Use images from DB record
-		CreatedAt: c.CreatedAt,
-		UpdatedAt: c.UpdatedAt,
-	}, nil
+	return r.convertToCategory(c), nil
+}
+
+// GetByIDAndCreator gets a category by ID and creator (for permission checking)
+func (r *categoryRepository) GetByIDAndCreator(ctx context.Context, id uuid.UUID, createdBy uuid.UUID) (*domain.Category, error) {
+	c, err := r.queries.GetCategoryWithCreator(ctx, query.GetCategoryWithCreatorParams{
+		ID:        id,
+		CreatedBy: uuid.NullUUID{UUID: createdBy, Valid: true},
+	})
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("category not found or access denied")
+		}
+		return nil, fmt.Errorf("failed to get category: %w", err)
+	}
+
+	return r.convertToCategory(c), nil
+}
+
+// Helper methods
+
+func (r *categoryRepository) convertToCategory(c query.Category) *domain.Category {
+	category := &domain.Category{
+		ID:            c.ID, // Use the actual UUID ID
+		Name:          c.Name,
+		IsDefault:     c.IsDefault,
+		CategoryLevel: c.CategoryLevel,
+		CreatedAt:     c.CreatedAt,
+		UpdatedAt:     c.UpdatedAt,
+	}
+
+	if c.ParentID.Valid {
+		category.ParentID = &c.ParentID.UUID
+	}
+	if c.CreatedBy.Valid {
+		category.CreatedBy = &c.CreatedBy.UUID
+	}
+
+	return category
+}
+
+func (r *categoryRepository) convertToCategories(dbCategories []query.Category) []*domain.Category {
+	categories := make([]*domain.Category, len(dbCategories))
+	for i, c := range dbCategories {
+		categories[i] = r.convertToCategory(c)
+	}
+	return categories
+}
+
+// GetDefaultCategories gets only default categories (visible to all users)
+func (r *categoryRepository) GetDefaultCategories(ctx context.Context) ([]*domain.Category, error) {
+	dbCategories, err := r.queries.GetDefaultCategories(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get default categories: %w", err)
+	}
+	return r.convertToCategories(dbCategories), nil
+}
+
+// GetUserCustomCategories gets only user's custom categories
+func (r *categoryRepository) GetUserCustomCategories(ctx context.Context, userID uuid.UUID) ([]*domain.Category, error) {
+	dbCategories, err := r.queries.GetUserCustomCategories(ctx, uuid.NullUUID{UUID: userID, Valid: true})
+	if err != nil {
+		return nil, fmt.Errorf("failed to get user custom categories: %w", err)
+	}
+	return r.convertToCategories(dbCategories), nil
 }

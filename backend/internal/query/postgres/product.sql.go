@@ -616,6 +616,88 @@ func (q *Queries) GetProductsBySeller(ctx context.Context, arg GetProductsBySell
 	return items, nil
 }
 
+const getProducutsByShop = `-- name: GetProducutsByShop :many
+SELECT
+    p.id, p.seller_id, p.shop_id, p.name, p.category_id, p.retail_price, p.wholesale_price, p.min_order_qty, p.description, p.images, p.created_at, p.updated_at,
+    c.name as category_name,
+    s.shop_name,
+    COALESCE(AVG(pr.rating), 0) as average_rating,
+    COUNT(pr.id)::int as review_count
+FROM products p
+LEFT JOIN category c ON p.category_id = c.id
+LEFT JOIN shops s ON p.shop_id = s.id
+LEFT JOIN product_reviews pr ON p.id = pr.product_id
+WHERE p.shop_id = $1
+GROUP BY p.id, c.name, s.shop_name
+ORDER BY p.created_at DESC
+LIMIT $2 OFFSET $3
+`
+
+type GetProducutsByShopParams struct {
+	ShopID uuid.NullUUID `json:"shop_id"`
+	Limit  int32         `json:"limit"`
+	Offset int32         `json:"offset"`
+}
+
+type GetProducutsByShopRow struct {
+	ID             uuid.UUID      `json:"id"`
+	SellerID       uuid.NullUUID  `json:"seller_id"`
+	ShopID         uuid.NullUUID  `json:"shop_id"`
+	Name           string         `json:"name"`
+	CategoryID     uuid.NullUUID  `json:"category_id"`
+	RetailPrice    sql.NullString `json:"retail_price"`
+	WholesalePrice sql.NullString `json:"wholesale_price"`
+	MinOrderQty    sql.NullInt32  `json:"min_order_qty"`
+	Description    sql.NullString `json:"description"`
+	Images         []string       `json:"images"`
+	CreatedAt      time.Time      `json:"created_at"`
+	UpdatedAt      time.Time      `json:"updated_at"`
+	CategoryName   sql.NullString `json:"category_name"`
+	ShopName       sql.NullString `json:"shop_name"`
+	AverageRating  interface{}    `json:"average_rating"`
+	ReviewCount    int32          `json:"review_count"`
+}
+
+func (q *Queries) GetProducutsByShop(ctx context.Context, arg GetProducutsByShopParams) ([]GetProducutsByShopRow, error) {
+	rows, err := q.db.QueryContext(ctx, getProducutsByShop, arg.ShopID, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetProducutsByShopRow
+	for rows.Next() {
+		var i GetProducutsByShopRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SellerID,
+			&i.ShopID,
+			&i.Name,
+			&i.CategoryID,
+			&i.RetailPrice,
+			&i.WholesalePrice,
+			&i.MinOrderQty,
+			&i.Description,
+			pq.Array(&i.Images),
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.CategoryName,
+			&i.ShopName,
+			&i.AverageRating,
+			&i.ReviewCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getRecentProducts = `-- name: GetRecentProducts :many
 SELECT
     p.id, p.seller_id, p.shop_id, p.name, p.category_id, p.retail_price, p.wholesale_price, p.min_order_qty, p.description, p.images, p.created_at, p.updated_at,

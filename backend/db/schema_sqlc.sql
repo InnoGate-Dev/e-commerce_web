@@ -16,13 +16,25 @@ CREATE TABLE users (
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
 
--- Category table
+-- Category table (updated in migration 010 for hierarchy support)
 CREATE TABLE category (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     name TEXT NOT NULL,
     image TEXT,
+    parent_id UUID REFERENCES category(id) ON DELETE CASCADE,
+    is_default BOOLEAN NOT NULL DEFAULT false,
+    created_by UUID REFERENCES users(id) ON DELETE SET NULL,
+    category_level VARCHAR(10) NOT NULL DEFAULT 'main' CHECK (category_level IN ('main', 'sub')),
     created_at TIMESTAMP WITH TIME ZONE NOT NULL,
-    updated_at TIMESTAMP WITH TIME ZONE NOT NULL
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    CONSTRAINT check_sub_category_has_parent CHECK (
+        (category_level = 'main' AND parent_id IS NULL) OR 
+        (category_level = 'sub' AND parent_id IS NOT NULL)
+    ),
+    CONSTRAINT check_default_category_no_creator CHECK (
+        (is_default = true AND created_by IS NULL) OR
+        (is_default = false AND created_by IS NOT NULL)
+    )
 );
 
 -- Shops table (added in migration 004)
@@ -55,16 +67,19 @@ CREATE TABLE products (
 );
 
 
--- product models (store the various product models details)
-CREATE TABLE product_model(
+
+-- Product models table (added in migration 011)
+CREATE TABLE product_models (
   model_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  product_id UUID REFERENCES Products(id) ON DELETE CASCADE,
+  product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
   model_description TEXT,
   model_retail_price DECIMAL(10,2),
   model_whole_sale DECIMAL(10,2),
   images TEXT[],
-  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT model_retail_price_positive CHECK (model_retail_price IS NULL OR model_retail_price >= 0),
+  CONSTRAINT model_wholesale_price_positive CHECK (model_whole_sale IS NULL OR model_whole_sale >= 0)
 ); 
 
 -- Product reviews
@@ -85,7 +100,6 @@ CREATE TABLE requirements (
     name TEXT NOT NULL,
     description TEXT,
     quantity INTEGER,
-    location TEXT,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
@@ -176,3 +190,26 @@ CREATE INDEX idx_orders_seller_id ON orders(seller_id);
 CREATE INDEX idx_orders_shop_id ON orders(shop_id);
 CREATE INDEX idx_user_cart_user_id ON user_cart(user_id);
 CREATE INDEX idx_user_cart_product_id ON user_cart(product_id);
+
+-- Category indexes (added in migration 010)
+CREATE INDEX idx_category_parent_id ON category(parent_id);
+CREATE INDEX idx_category_is_default ON category(is_default);
+CREATE INDEX idx_category_created_by ON category(created_by);
+CREATE INDEX idx_category_level ON category(category_level);
+CREATE INDEX idx_category_default_level ON category(is_default, category_level);
+CREATE INDEX idx_category_creator_level ON category(created_by, category_level) WHERE created_by IS NOT NULL;
+
+-- Product models indexes (added in migration 011)
+CREATE INDEX idx_product_models_product_id ON product_models(product_id);
+CREATE INDEX idx_product_models_created_at ON product_models(created_at);
+-- Create requirement comments table
+CREATE TABLE requirement_comments (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    requirement_id UUID REFERENCES requirements(id) ON DELETE CASCADE,
+    user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+    comment TEXT NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+-- Add index for better performance
+CREATE INDEX idx_requirement_comments_requirement_id ON requirement_comments(requirement_id);

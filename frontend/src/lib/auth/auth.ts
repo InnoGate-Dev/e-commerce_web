@@ -2,7 +2,7 @@ import axios, { AxiosError } from "axios";
 
 // Get backend URL from environment variables or use a default
 const backendServer: string =
-  import.meta.env.VITE_BACKEND_URL || "http://localhost:18081";
+  import.meta.env.VITE_API_URL || "http://localhost:18081/api";
 
 interface ErrorResponse {
   message: string;
@@ -98,7 +98,7 @@ const UserLogin = async (
   }
 
   try {
-    const url: string = `${backendServer}/api/auth/login`;
+    const url: string = `${backendServer}/auth/login`;
 
     const response = await axios.post<LoginResponse>(
       url,

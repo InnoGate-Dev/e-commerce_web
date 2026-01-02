@@ -18,7 +18,7 @@ import (
 	"syscall"
 	"time"
 
-	// "cloud.google.com/go/storage"
+	gorillaHandlers "github.com/gorilla/handlers"
 	"github.com/gorilla/mux"
 )
 
@@ -61,6 +61,9 @@ func (a *App) Initialize() error {
 	// Initialize JWT config first to make it available globally
 	// This ensures the same JWT secret is used throughout the application
 	config.InitJWTConfig(a.Config)
+
+	// Initialize GCS config to make it available globally
+	config.InitGCSConfig(a.Config)
 
 	// Validate JWT secret
 	if a.Config.JWT.Secret == "" {
@@ -137,6 +140,8 @@ func (a *App) initializeServices() error {
 		repos.Review,
 		repos.Requirement,
 		repos.Cart,
+		repos.ProductModel,
+		a.DBConn.DB, // Pass DB connection for transactions
 	)
 
 	return nil
@@ -152,9 +157,7 @@ func (a *App) setupRouter() {
 	a.Router = mux.NewRouter()
 	a.Router.StrictSlash(false)
 
-	// Apply middleware
-	corsConfig := middleware.DefaultCORSConfig()
-	a.Router.Use(middleware.CORS(corsConfig))
+	// Apply middleware (CORS is handled at server level with gorilla/handlers)
 	a.Router.Use(middleware.Logger())
 	a.Router.Use(middleware.RequestID())
 	a.Router.Use(middleware.DatabaseMiddleware(a.DBConn))
@@ -215,6 +218,7 @@ func (a *App) setupRoutes() {
 	}).Methods("GET")
 
 	publicRouter := a.Router.PathPrefix("/api").Subrouter()
+	
 	protectedRouter := a.Router.PathPrefix("/api").Subrouter()
 	protectedRouter.Use(middleware.AuthMiddleware(a.Config.JWT.Secret))
 	protectedRouter.Use(middleware.BlacklistMiddleware(a.TokenBlacklist))
@@ -226,9 +230,42 @@ func (a *App) setupRoutes() {
 func (a *App) Start() error {
 	serverAddr := fmt.Sprintf("%s:%s", a.Config.Server.Host, a.Config.Server.Port)
 
+	// Configure CORS using gorilla/handlers
+	allowedOrigins := gorillaHandlers.AllowedOrigins([]string{
+		"http://localhost:8080",
+		"http://localhost:8081",
+		"http://localhost:5173",
+		"http://localhost:3000",
+		"http://localhost:4173",
+		"http://127.0.0.1:8080",
+		"http://127.0.0.1:5173",
+		"http://127.0.0.1:3000",
+	})
+	allowedMethods := gorillaHandlers.AllowedMethods([]string{
+		http.MethodGet,
+		http.MethodPost,
+		http.MethodPut,
+		http.MethodDelete,
+		http.MethodOptions,
+		http.MethodHead,
+		http.MethodPatch,
+	})
+	allowedHeaders := gorillaHandlers.AllowedHeaders([]string{
+		"Accept",
+		"Authorization",
+		"Content-Type",
+		"X-CSRF-Token",
+		"X-Requested-With",
+		"Origin",
+	})
+	allowCredentials := gorillaHandlers.AllowCredentials()
+
+	// Wrap the router with CORS handler
+	corsHandler := gorillaHandlers.CORS(allowedOrigins, allowedMethods, allowedHeaders, allowCredentials)(a.Router)
+
 	a.Server = &http.Server{
 		Addr:         serverAddr,
-		Handler:      a.Router,
+		Handler:      corsHandler,
 		ReadTimeout:  time.Duration(a.Config.Server.ReadTimeout) * time.Second,
 		WriteTimeout: time.Duration(a.Config.Server.WriteTimeout) * time.Second,
 		IdleTimeout:  60 * time.Second,

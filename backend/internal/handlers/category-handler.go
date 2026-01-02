@@ -2,11 +2,12 @@ package handlers
 
 import (
 	"ecommce-backend/internal/domain"
+	"ecommce-backend/internal/middleware"
 	"ecommce-backend/internal/service"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"github.com/google/uuid"
 	"github.com/gorilla/mux"
@@ -22,23 +23,41 @@ func NewCategoryHandler(categoryService *service.CategoryService) *CategoryHandl
 	}
 }
 
-// CreateCategory creates a new category
+// CreateCategory creates a new category with permission checks
 func (h *CategoryHandler) CreateCategory(w http.ResponseWriter, r *http.Request) {
+	// Get user info from context (set by auth middleware)
+	userID, isAdmin := getUserInfoFromContext(r)
+	
 	var req domain.CreateCategoryRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
 		return
 	}
 
-	// Create category domain object
-	category := &domain.Category{
-		Name:   req.Name,
-		Images: req.Images,
+	// Parse parent_id if provided
+	var parentID *uuid.UUID
+	if req.ParentID != nil && *req.ParentID != "" {
+		parsed, err := uuid.Parse(*req.ParentID)
+		if err != nil {
+			sendErrorResponse(w, http.StatusBadRequest, err, "Invalid parent_id format")
+			return
+		}
+		parentID = &parsed
 	}
 
-	if err := h.categoryService.Create(r.Context(), category); err != nil {
-		switch err {
-		case service.ErrInvalidInput:
+	// Create category domain object
+	category := &domain.Category{
+		Name:          req.Name,
+		ParentID:      parentID,
+		CategoryLevel: req.CategoryLevel,
+		IsDefault:     req.IsDefault,
+	}
+
+	if err := h.categoryService.Create(r.Context(), category, userID, isAdmin); err != nil {
+		switch err.Error() {
+		case "only admins can create default categories":
+			sendErrorResponse(w, http.StatusForbidden, err, err.Error())
+		case service.ErrInvalidInput.Error():
 			sendErrorResponse(w, http.StatusBadRequest, err, "Category name is required")
 		default:
 			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to create category")
@@ -47,118 +66,126 @@ func (h *CategoryHandler) CreateCategory(w http.ResponseWriter, r *http.Request)
 	}
 
 	response := domain.CategoryResponse{
-		ID:        category.ID,
-		Name:      category.Name,
-		Images:    category.Images,
-		CreatedAt: category.CreatedAt,
-		UpdatedAt: category.UpdatedAt,
+		ID:            category.ID,
+		Name:          category.Name,
+		ParentID:      category.ParentID,
+		IsDefault:     category.IsDefault,
+		CreatedBy:     category.CreatedBy,
+		CategoryLevel: category.CategoryLevel,
+		CreatedAt:     category.CreatedAt,
+		UpdatedAt:     category.UpdatedAt,
 	}
 
 	sendJSONResponse(w, http.StatusCreated, response)
 }
 
-// GetCategories retrieves a list of categories with optional filtering
+// GetCategories retrieves categories with optional filtering
 func (h *CategoryHandler) GetCategories(w http.ResponseWriter, r *http.Request) {
-	var req domain.GetCategoryRequest
+	userID, isAdmin := getUserInfoFromContext(r)
 
 	// Parse query parameters
-	if idStr := r.URL.Query().Get("id"); idStr != "" {
-		id, err := uuid.Parse(idStr)
-		if err != nil {
-			sendErrorResponse(w, http.StatusBadRequest, err, "Invalid category ID format")
-			return
-		}
-		req.ID = &id
-	}
+	categoryLevel := r.URL.Query().Get("category_level")
+	isDefaultStr := r.URL.Query().Get("is_default")
+	parentIDStr := r.URL.Query().Get("parent_id")
+
+	page := 1
+	pageSize := 100
 
 	if pageStr := r.URL.Query().Get("page"); pageStr != "" {
-		page, err := strconv.Atoi(pageStr)
-		if err == nil && page > 0 {
-			req.Page = page
-		} else {
-			req.Page = 1
+		if p, err := strconv.Atoi(pageStr); err == nil && p > 0 {
+			page = p
 		}
-	} else {
-		req.Page = 1
 	}
 
 	if pageSizeStr := r.URL.Query().Get("page_size"); pageSizeStr != "" {
-		pageSize, err := strconv.Atoi(pageSizeStr)
-		if err == nil && pageSize > 0 && pageSize <= 100 {
-			req.PageSize = pageSize
-		} else {
-			req.PageSize = 10
+		if ps, err := strconv.Atoi(pageSizeStr); err == nil && ps > 0 && ps <= 100 {
+			pageSize = ps
 		}
-	} else {
-		req.PageSize = 10
 	}
 
-	// If specific category ID is requested
-	if req.ID != nil {
-		category, err := h.categoryService.GetByID(r.Context(), *req.ID)
-		if err != nil {
-			switch err {
-			case service.ErrCategoryNotFound:
-				sendErrorResponse(w, http.StatusNotFound, err, "Category not found")
-			default:
-				sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to retrieve category")
-			}
+	var categories []*domain.Category
+	var err error
+
+	// Handle different query types
+	if parentIDStr != "" {
+		// Get sub-categories for a parent (filtered by user)
+		fmt.Printf("📁 Handler: Fetching sub-categories for parent_id=%s\n", parentIDStr)
+		parentID, parseErr := uuid.Parse(parentIDStr)
+		if parseErr != nil {
+			sendErrorResponse(w, http.StatusBadRequest, parseErr, "Invalid parent_id format")
 			return
 		}
-
-		response := domain.CategoryResponse{
-			ID:        category.ID,
-			Name:      category.Name,
-			Images:    category.Images,
-			CreatedAt: category.CreatedAt,
-			UpdatedAt: category.UpdatedAt,
+		categories, err = h.categoryService.GetSubCategories(r.Context(), parentID, userID)
+	} else if categoryLevel == "main" {
+		// Get main categories
+		fmt.Printf("📂 Handler: Fetching main categories with is_default=%s\n", isDefaultStr)
+		var isDefault *bool
+		if isDefaultStr != "" {
+			val := isDefaultStr == "true"
+			isDefault = &val
 		}
-
-		sendJSONResponse(w, http.StatusOK, response)
-		return
+		
+		var createdBy *uuid.UUID
+		if isDefault != nil && !*isDefault {
+			// When explicitly fetching custom categories (is_default=false),
+			// everyone (including admins) should only see their own
+			createdBy = &userID
+		} else if !isAdmin && (isDefault == nil) {
+			// Non-admins fetching all categories should see defaults + their custom
+			// This case is handled by GetCategoriesForUser instead
+			createdBy = &userID
+		}
+		
+		categories, err = h.categoryService.GetMainCategories(r.Context(), isDefault, createdBy)
+	} else if isDefaultStr != "" {
+		// Filter by is_default when no category_level specified
+		fmt.Printf("🔍 Handler: Filtering by is_default=%s (no category_level)\n", isDefaultStr)
+		isDefaultBool := isDefaultStr == "true"
+		if isDefaultBool {
+			// Get only default categories
+			fmt.Println("✅ Calling GetDefaultCategories")
+			categories, err = h.categoryService.GetDefaultCategories(r.Context())
+		} else {
+			// Get only user's custom categories
+			fmt.Printf("👤 Calling GetUserCustomCategories for user=%s\n", userID)
+			categories, err = h.categoryService.GetUserCustomCategories(r.Context(), userID)
+		}
+	} else {
+		// Get all categories accessible to user
+		fmt.Printf("📋 Handler: Getting all categories for user=%s (isAdmin=%v)\n", userID, isAdmin)
+		categories, err = h.categoryService.GetCategoriesForUser(r.Context(), userID, isAdmin)
 	}
 
-	// Otherwise, get all categories
-	categories, err := h.categoryService.GetAll(r.Context())
 	if err != nil {
 		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to retrieve categories")
 		return
 	}
 
-	// Apply pagination
-	total := len(categories)
-	start := (req.Page - 1) * req.PageSize
-	end := start + req.PageSize
-	if start >= total {
-		sendJSONResponse(w, http.StatusOK, domain.ListCategoriesResponse{
-			Categories: []domain.CategoryResponse{},
-			Total:      total,
-			Page:       req.Page,
-			PageSize:   req.PageSize,
-		})
-		return
-	}
-	if end > total {
-		end = total
+	// Convert to responses (no need to fetch sub-categories here, done on frontend as needed)
+	responseItems := make([]domain.CategoryResponse, len(categories))
+	for i, category := range categories {
+		responseItems[i] = convertToResponse(category)
 	}
 
-	// Create response items
-	responseItems := make([]domain.CategoryResponse, 0, end-start)
-	for i := start; i < end; i++ {
-		responseItems = append(responseItems, domain.CategoryResponse{
-			ID:        categories[i].ID,
-			Name:      categories[i].Name,
-			Images:    categories[i].Images,
-			CreatedAt: categories[i].CreatedAt,
-			UpdatedAt: categories[i].UpdatedAt,
-		})
+
+	// Apply pagination
+	total := len(responseItems)
+	start := (page - 1) * pageSize
+	end := start + pageSize
+	if start >= total {
+		responseItems = []domain.CategoryResponse{}
+	} else {
+		if end > total {
+			end = total
+		}
+		responseItems = responseItems[start:end]
 	}
 
 	response := domain.ListCategoriesResponse{
 		Categories: responseItems,
 		Total:      total,
-		Page:       req.Page,
-		PageSize:   req.PageSize,
+		Page:       page,
+		PageSize:   pageSize,
 	}
 
 	sendJSONResponse(w, http.StatusOK, response)
@@ -190,19 +217,14 @@ func (h *CategoryHandler) GetCategoryByID(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	response := domain.CategoryResponse{
-		ID:        category.ID,
-		Name:      category.Name,
-		Images:    category.Images,
-		CreatedAt: category.CreatedAt,
-		UpdatedAt: category.UpdatedAt,
-	}
-
+	response := convertToResponse(category)
 	sendJSONResponse(w, http.StatusOK, response)
 }
 
-// UpdateCategory updates a category
+// UpdateCategory updates a category with permission checks
 func (h *CategoryHandler) UpdateCategory(w http.ResponseWriter, r *http.Request) {
+	userID, isAdmin := getUserInfoFromContext(r)
+	
 	vars := mux.Vars(r)
 	idStr, ok := vars["id"]
 	if !ok {
@@ -227,20 +249,19 @@ func (h *CategoryHandler) UpdateCategory(w http.ResponseWriter, r *http.Request)
 	if req.Name != nil {
 		updates["name"] = *req.Name
 	}
-	if req.Images != nil {
-		updates["images"] = req.Images
-	}
 
 	if len(updates) == 0 {
 		sendErrorResponse(w, http.StatusBadRequest, nil, "No fields to update")
 		return
 	}
 
-	if err := h.categoryService.Update(r.Context(), id, updates); err != nil {
-		switch err {
-		case service.ErrCategoryNotFound:
+	if err := h.categoryService.Update(r.Context(), id, updates, userID, isAdmin); err != nil {
+		switch err.Error() {
+		case "only admins can modify default categories", "you can only modify your own custom categories":
+			sendErrorResponse(w, http.StatusForbidden, err, err.Error())
+		case service.ErrCategoryNotFound.Error():
 			sendErrorResponse(w, http.StatusNotFound, err, "Category not found")
-		case service.ErrInvalidInput:
+		case service.ErrInvalidInput.Error():
 			sendErrorResponse(w, http.StatusBadRequest, err, "Invalid input")
 		default:
 			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to update category")
@@ -253,8 +274,10 @@ func (h *CategoryHandler) UpdateCategory(w http.ResponseWriter, r *http.Request)
 	})
 }
 
-// DeleteCategory deletes a category
+// DeleteCategory deletes a category with permission checks
 func (h *CategoryHandler) DeleteCategory(w http.ResponseWriter, r *http.Request) {
+	userID, isAdmin := getUserInfoFromContext(r)
+	
 	vars := mux.Vars(r)
 	idStr, ok := vars["id"]
 	if !ok {
@@ -268,9 +291,11 @@ func (h *CategoryHandler) DeleteCategory(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	if err := h.categoryService.Delete(r.Context(), id); err != nil {
-		switch err {
-		case service.ErrCategoryNotFound:
+	if err := h.categoryService.Delete(r.Context(), id, userID, isAdmin); err != nil {
+		switch err.Error() {
+		case "only admins can delete default categories", "you can only delete your own custom categories":
+			sendErrorResponse(w, http.StatusForbidden, err, err.Error())
+		case service.ErrCategoryNotFound.Error():
 			sendErrorResponse(w, http.StatusNotFound, err, "Category not found")
 		default:
 			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to delete category")
@@ -285,15 +310,34 @@ func (h *CategoryHandler) DeleteCategory(w http.ResponseWriter, r *http.Request)
 
 // RegisterRoutes registers category routes
 func (h *CategoryHandler) RegisterCategoryRoutes(router *mux.Router) {
-	router.HandleFunc("/categories", h.GetCategories).Methods("GET")
-	router.HandleFunc("/categories", h.CreateCategory).Methods("POST")
-	router.HandleFunc("/categories/{id}", h.GetCategoryByID).Methods("GET")
-	router.HandleFunc("/categories/{id}", h.UpdateCategory).Methods("PUT")
-	router.HandleFunc("/categories/{id}", h.DeleteCategory).Methods("DELETE")
+	router.HandleFunc("/categories", h.GetCategories).Methods("GET", "OPTIONS")
+	router.HandleFunc("/categories", h.CreateCategory).Methods("POST", "OPTIONS")
+	router.HandleFunc("/categories/{id}", h.GetCategoryByID).Methods("GET", "OPTIONS")
+	router.HandleFunc("/categories/{id}", h.UpdateCategory).Methods("PUT", "OPTIONS")
+	router.HandleFunc("/categories/{id}", h.DeleteCategory).Methods("DELETE", "OPTIONS")
 }
 
-// Helper function to check if a string contains another string, ignoring case
-func containsIgnoreCase(s, substr string) bool {
-	s, substr = strings.ToLower(s), strings.ToLower(substr)
-	return strings.Contains(s, substr)
+// Helper functions
+
+func getUserInfoFromContext(r *http.Request) (uuid.UUID, bool) {
+	// Extract user info from context (set by auth middleware)
+	userID, _ := middleware.GetUserIDFromContext(r.Context())
+	isAdmin, _ := middleware.GetIsAdminFromContext(r.Context())
+	fmt.Println("123232321321")
+	fmt.Println(userID)
+	fmt.Println(isAdmin)
+	return userID, isAdmin
+}
+
+func convertToResponse(category *domain.Category) domain.CategoryResponse {
+	return domain.CategoryResponse{
+		ID:            category.ID,
+		Name:          category.Name,
+		ParentID:      category.ParentID,
+		IsDefault:     category.IsDefault,
+		CreatedBy:     category.CreatedBy,
+		CategoryLevel: category.CategoryLevel,
+		CreatedAt:     category.CreatedAt,
+		UpdatedAt:     category.UpdatedAt,
+	}
 }

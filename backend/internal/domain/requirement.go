@@ -12,7 +12,6 @@ type Requirement struct {
 	Name        string    `json:"name" db:"name" validate:"required"`
 	Description *string   `json:"description,omitempty" db:"description"`
 	Quantity    *int      `json:"quantity,omitempty" db:"quantity"`
-	Location    *string   `json:"location,omitempty" db:"location"`
 	CreatedAt   time.Time `json:"created_at" db:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at" db:"updated_at"`
 
@@ -24,12 +23,26 @@ type CreateRequirementRequest struct {
 	Name        string  `json:"name" validate:"required"`
 	Description *string `json:"description,omitempty"`
 	Quantity    *int    `json:"quantity,omitempty" validate:"omitempty,gt=0"`
-	Location    *string `json:"location,omitempty"`
 }
 
 type UpdateRequirementRequest struct {
 	Name        *string `json:"name,omitempty"`
 	Description *string `json:"description,omitempty"`
 	Quantity    *int    `json:"quantity,omitempty" validate:"omitempty,gt=0"`
-	Location    *string `json:"location,omitempty"`
+}
+
+type RequirementComment struct {
+	ID            uuid.UUID `json:"id" db:"id"`
+	RequirementID uuid.UUID `json:"requirement_id" db:"requirement_id"`
+	UserID        uuid.UUID `json:"user_id" db:"user_id"`
+	Comment       string    `json:"comment" db:"comment" validate:"required"`
+	CreatedAt     time.Time `json:"created_at" db:"created_at"`
+
+	// Joined fields
+	UserName  *string `json:"user_name,omitempty" db:"user_name"`
+	UserImage *string `json:"user_image,omitempty" db:"user_image"`
+}
+
+type CreateRequirementCommentRequest struct {
+	Comment string `json:"comment" validate:"required"`
 }

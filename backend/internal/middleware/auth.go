@@ -19,6 +19,7 @@ const (
 	UserIDKey   = "user_id"
 	UsernameKey = "username"
 	UserRoleKey = "role"
+	IsAdminKey  = "is_admin"
 )
 
 // Claims represents JWT claims structure
@@ -26,6 +27,7 @@ type Claims struct {
 	UserID   uuid.UUID `json:"user_id"`
 	Username string    `json:"username"`
 	Role     string    `json:"role"`
+	IsAdmin  bool      `json:"is_admin"`
 	jwt.RegisteredClaims
 }
 
@@ -44,6 +46,13 @@ func AuthMiddleware(jwtSecret string) func(http.Handler) http.Handler {
 
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			// Skip authentication for OPTIONS requests (CORS preflight)
+			// Preflight requests don't carry credentials/tokens
+			if r.Method == http.MethodOptions {
+				next.ServeHTTP(w, r)
+				return
+			}
+
 			// Extract token from Authorization header
 			authHeader := r.Header.Get("Authorization")
 			if authHeader == "" {
@@ -94,6 +103,7 @@ func AuthMiddleware(jwtSecret string) func(http.Handler) http.Handler {
 			ctx = context.WithValue(ctx, UserIDKey, claims.UserID)
 			ctx = context.WithValue(ctx, UsernameKey, claims.Username)
 			ctx = context.WithValue(ctx, UserRoleKey, claims.Role)
+			ctx = context.WithValue(ctx, IsAdminKey, claims.IsAdmin)
 
 			// Call the next handler with the updated context
 			next.ServeHTTP(w, r.WithContext(ctx))
@@ -245,9 +255,29 @@ func GetUserIDFromContext(ctx context.Context) (uuid.UUID, bool) {
 	return id, ok
 }
 
+// GetIsAdmin extracts admin status from request context
+func GetIsAdmin(r *http.Request) (bool, bool) {
+	isAdmin := r.Context().Value(IsAdminKey)
+	if isAdmin == nil {
+		return false, false
+	}
+	admin, ok := isAdmin.(bool)
+	return admin, ok
+}
+
+// GetIsAdminFromContext extracts admin status from context
+func GetIsAdminFromContext(ctx context.Context) (bool, bool) {
+	isAdmin := ctx.Value(IsAdminKey)
+	if isAdmin == nil {
+		return false, false
+	}
+	admin, ok := isAdmin.(bool)
+	return admin, ok
+}
+
 
 // GenerateToken generates a new JWT token for user
-func GenerateToken(userID uuid.UUID, name, role string, secret []byte, duration time.Duration) (string, error) {
+func GenerateToken(userID uuid.UUID, name, role string, isAdmin bool, secret []byte, duration time.Duration) (string, error) {
 	// Return an error if secret is empty
 	if len(secret) == 0 {
 		log.Println("CRITICAL: Attempted to generate token with empty secret")
@@ -272,6 +302,7 @@ func GenerateToken(userID uuid.UUID, name, role string, secret []byte, duration 
 		UserID:   userID,
 		Username: name,
 		Role:     role,
+		IsAdmin:  isAdmin,
 		RegisteredClaims: jwt.RegisteredClaims{
 			ExpiresAt: jwt.NewNumericDate(time.Now().Add(duration)),
 			IssuedAt:  jwt.NewNumericDate(time.Now()),

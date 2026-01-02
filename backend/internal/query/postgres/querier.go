@@ -20,6 +20,7 @@ type Querier interface {
 	CountOrdersByDateRange(ctx context.Context, arg CountOrdersByDateRangeParams) (int64, error)
 	CountOrdersBySeller(ctx context.Context, sellerID uuid.NullUUID) (int64, error)
 	CountOrdersByStatus(ctx context.Context, status sql.NullString) (int64, error)
+	CountProductModelsByProductID(ctx context.Context, productID uuid.UUID) (int64, error)
 	CountProductReviewsByCustomer(ctx context.Context, customerID uuid.NullUUID) (int64, error)
 	CountProductReviewsByProduct(ctx context.Context, productID uuid.NullUUID) (int64, error)
 	CountProductsBySeller(ctx context.Context, sellerID uuid.NullUUID) (int64, error)
@@ -27,29 +28,39 @@ type Querier interface {
 	CountQuotationsBySeller(ctx context.Context, sellerID uuid.NullUUID) (int64, error)
 	CountQuotationsByStatus(ctx context.Context, status sql.NullString) (int64, error)
 	CountRequirementsByCustomer(ctx context.Context, customerID uuid.NullUUID) (int64, error)
-	CountSearchRequirements(ctx context.Context, arg CountSearchRequirementsParams) (int64, error)
+	CountSearchRequirements(ctx context.Context, dollar_1 string) (int64, error)
 	CreateCategory(ctx context.Context, arg CreateCategoryParams) (Category, error)
 	CreateOrder(ctx context.Context, arg CreateOrderParams) (Order, error)
 	CreateProduct(ctx context.Context, arg CreateProductParams) (Product, error)
+	// Product Models SQL Queries
+	// These queries handle CRUD operations for product_models table
+	CreateProductModel(ctx context.Context, arg CreateProductModelParams) (ProductModel, error)
 	CreateProductReview(ctx context.Context, arg CreateProductReviewParams) (ProductReview, error)
 	CreateQuotation(ctx context.Context, arg CreateQuotationParams) (Quotation, error)
 	CreateQuotationComment(ctx context.Context, arg CreateQuotationCommentParams) (QuotationComment, error)
 	CreateRequirement(ctx context.Context, arg CreateRequirementParams) (Requirement, error)
+	CreateRequirementComment(ctx context.Context, arg CreateRequirementCommentParams) (RequirementComment, error)
 	CreateSession(ctx context.Context, arg CreateSessionParams) (Session, error)
 	CreateUser(ctx context.Context, arg CreateUserParams) (User, error)
 	DeleteCategory(ctx context.Context, id uuid.UUID) error
 	DeleteProduct(ctx context.Context, id uuid.UUID) error
+	DeleteProductModel(ctx context.Context, modelID uuid.UUID) error
+	DeleteProductModelsByProductID(ctx context.Context, productID uuid.UUID) error
 	DeleteProductReview(ctx context.Context, id uuid.UUID) error
 	DeleteQuotation(ctx context.Context, id uuid.UUID) error
 	DeleteRequirement(ctx context.Context, id uuid.UUID) error
 	DeleteSession(ctx context.Context, dollar_1 uuid.UUID) error
 	DeleteUserByID(ctx context.Context, id uuid.UUID) error
-	GetAllCategories(ctx context.Context) ([]Category, error)
+	GetAllCategories(ctx context.Context, createdBy uuid.NullUUID) ([]Category, error)
 	GetAllProducts(ctx context.Context, arg GetAllProductsParams) ([]GetAllProductsRow, error)
 	GetAllRequirements(ctx context.Context, arg GetAllRequirementsParams) ([]GetAllRequirementsRow, error)
 	GetAllUsers(ctx context.Context) ([]User, error)
 	GetAverageRatingByProduct(ctx context.Context, productID uuid.NullUUID) (GetAverageRatingByProductRow, error)
+	GetCategoriesByParent(ctx context.Context, parentID uuid.NullUUID) ([]Category, error)
 	GetCategoryByID(ctx context.Context, id uuid.UUID) (Category, error)
+	GetCategoryWithCreator(ctx context.Context, arg GetCategoryWithCreatorParams) (Category, error)
+	GetDefaultCategories(ctx context.Context) ([]Category, error)
+	GetMainCategories(ctx context.Context, arg GetMainCategoriesParams) ([]Category, error)
 	GetOrderByID(ctx context.Context, id uuid.UUID) (GetOrderByIDRow, error)
 	GetOrderConversionRate(ctx context.Context, arg GetOrderConversionRateParams) (GetOrderConversionRateRow, error)
 	GetOrderStats(ctx context.Context) (GetOrderStatsRow, error)
@@ -59,6 +70,8 @@ type Querier interface {
 	GetOrdersByStatus(ctx context.Context, arg GetOrdersByStatusParams) ([]GetOrdersByStatusRow, error)
 	GetPopularProducts(ctx context.Context, limit int32) ([]GetPopularProductsRow, error)
 	GetProductByID(ctx context.Context, id uuid.UUID) (GetProductByIDRow, error)
+	GetProductModelByID(ctx context.Context, modelID uuid.UUID) (ProductModel, error)
+	GetProductModelsByProductID(ctx context.Context, productID uuid.UUID) ([]ProductModel, error)
 	GetProductReviewByID(ctx context.Context, id uuid.UUID) (GetProductReviewByIDRow, error)
 	GetProductReviewsByCustomer(ctx context.Context, arg GetProductReviewsByCustomerParams) ([]GetProductReviewsByCustomerRow, error)
 	GetProductReviewsByProduct(ctx context.Context, arg GetProductReviewsByProductParams) ([]GetProductReviewsByProductRow, error)
@@ -66,6 +79,7 @@ type Querier interface {
 	GetProductStatsByCategory(ctx context.Context) ([]GetProductStatsByCategoryRow, error)
 	GetProductsByPriceRange(ctx context.Context, arg GetProductsByPriceRangeParams) ([]GetProductsByPriceRangeRow, error)
 	GetProductsBySeller(ctx context.Context, arg GetProductsBySellerParams) ([]GetProductsBySellerRow, error)
+	GetProducutsByShop(ctx context.Context, arg GetProducutsByShopParams) ([]GetProducutsByShopRow, error)
 	GetQuotationByID(ctx context.Context, id uuid.UUID) (GetQuotationByIDRow, error)
 	GetQuotationComments(ctx context.Context, quotationID uuid.NullUUID) ([]GetQuotationCommentsRow, error)
 	GetQuotationResponseTime(ctx context.Context, arg GetQuotationResponseTimeParams) ([]GetQuotationResponseTimeRow, error)
@@ -79,15 +93,18 @@ type Querier interface {
 	GetRecentProducts(ctx context.Context, limit int32) ([]GetRecentProductsRow, error)
 	GetRecentQuotations(ctx context.Context, limit int32) ([]GetRecentQuotationsRow, error)
 	GetRequirementByID(ctx context.Context, id uuid.UUID) (GetRequirementByIDRow, error)
+	GetRequirementComments(ctx context.Context, requirementID uuid.NullUUID) ([]GetRequirementCommentsRow, error)
 	GetRequirementsByCustomer(ctx context.Context, arg GetRequirementsByCustomerParams) ([]GetRequirementsByCustomerRow, error)
 	GetRevenueByPeriod(ctx context.Context, arg GetRevenueByPeriodParams) ([]GetRevenueByPeriodRow, error)
 	GetSessionsByUser(ctx context.Context, userID uuid.UUID) ([]Session, error)
+	GetSubCategories(ctx context.Context, arg GetSubCategoriesParams) ([]Category, error)
 	GetTopCustomersByOrders(ctx context.Context, arg GetTopCustomersByOrdersParams) ([]GetTopCustomersByOrdersRow, error)
 	GetTopRatedProducts(ctx context.Context, arg GetTopRatedProductsParams) ([]GetTopRatedProductsRow, error)
 	GetTopSellersByQuotations(ctx context.Context, arg GetTopSellersByQuotationsParams) ([]GetTopSellersByQuotationsRow, error)
 	GetTopSellersByRevenue(ctx context.Context, arg GetTopSellersByRevenueParams) ([]GetTopSellersByRevenueRow, error)
 	GetUserByEmail(ctx context.Context, email string) (User, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
+	GetUserCustomCategories(ctx context.Context, createdBy uuid.NullUUID) ([]Category, error)
 	GetUserStats(ctx context.Context) (GetUserStatsRow, error)
 	// Role-based queries removed (role column no longer exists)
 	// SELECT * FROM users WHERE role = $1 ORDER BY created_at DESC LIMIT $2 OFFSET $3;
@@ -98,6 +115,7 @@ type Querier interface {
 	UpdateCategory(ctx context.Context, arg UpdateCategoryParams) error
 	UpdateOrder(ctx context.Context, arg UpdateOrderParams) error
 	UpdateProduct(ctx context.Context, arg UpdateProductParams) error
+	UpdateProductModel(ctx context.Context, arg UpdateProductModelParams) error
 	UpdateProductReview(ctx context.Context, arg UpdateProductReviewParams) error
 	UpdateQuotation(ctx context.Context, arg UpdateQuotationParams) error
 	UpdateRequirement(ctx context.Context, arg UpdateRequirementParams) error

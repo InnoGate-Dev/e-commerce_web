@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -15,12 +16,14 @@ import (
 // ProductHandler handles HTTP requests for product operations
 type ProductHandler struct {
 	productService *service.ProductService
+	shopService    *service.ShopService
 }
 
 // NewProductHandler creates a new ProductHandler instance
-func NewProductHandler(productService *service.ProductService) *ProductHandler {
+func NewProductHandler(productService *service.ProductService, shopService *service.ShopService) *ProductHandler {
 	return &ProductHandler{
 		productService: productService,
+		shopService:    shopService,
 	}
 }
 
@@ -29,30 +32,65 @@ func (h *ProductHandler) CreateProduct(w http.ResponseWriter, r *http.Request) {
 	// Get user ID from context (assuming authentication middleware has set it)
 	userID, ok := r.Context().Value("user_id").(uuid.UUID)
 	if !ok {
+		fmt.Println("[CreateProduct] ERROR: Failed to get user_id from context")
 		sendErrorResponse(w, http.StatusUnauthorized, service.ErrUnauthorized, "Authentication required")
 		return
 	}
+	fmt.Printf("[CreateProduct] User ID from context: %s\n", userID)
 
 	var req domain.CreateProductRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		fmt.Printf("[CreateProduct] ERROR: Failed to decode request body: %v\n", err)
 		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
 		return
 	}
+	fmt.Printf("[CreateProduct] Request decoded successfully: Name=%s, CategoryID=%s, Images count=%d\n",
+		req.Name, req.CategoryID, len(req.Images))
 
 	// Create product domain object
 	product := &domain.Product{
-		ID:          uuid.New(),
-		SellerID:    userID,
-		Name:        req.Name,
-		CategoryID:  req.CategoryID,
-		RetailPrice: req.RetailPrice,
+		ID:             uuid.New(),
+		ShopID:         req.ShopID,
+		SellerID:       userID,
+		Name:           req.Name,
+		CategoryID:     req.CategoryID,
+		RetailPrice:    req.RetailPrice,
 		WholesalePrice: req.WholesalePrice,
-		MinOrderQty: req.MinOrderQty,
-		Description: req.Description,
-		Images:      req.Images,
+		MinOrderQty:    req.MinOrderQty,
+		Description:    req.Description,
+		Images:         req.Images,
+	}
+	fmt.Printf("[CreateProduct] Product object created: ID=%s, ShopID=%s, SellerID=%s\n",
+		product.ID, product.ShopID, product.SellerID)
+	fmt.Printf("[CreateProduct] Images array length: %d\n", len(product.Images))
+	fmt.Printf("[CreateProduct] Images content: %+v\n", product.Images)
+
+	// Convert model requests to domain models
+	var models []*domain.ProductModel
+	if len(req.Models) > 0 {
+		fmt.Printf("[CreateProduct] Processing %d product models\n", len(req.Models))
+		models = make([]*domain.ProductModel, len(req.Models))
+		for i, modelReq := range req.Models {
+			models[i] = &domain.ProductModel{
+				ModelID:             uuid.New(),
+				ProductID:           product.ID,
+				ModelName:           modelReq.ModelName,
+				ModelDescription:    modelReq.ModelDescription,
+				ModelRetailPrice:    modelReq.ModelRetailPrice,
+				ModelWholesalePrice: modelReq.ModelWholesalePrice,
+				Images:              modelReq.Images,
+			}
+			fmt.Printf("[CreateProduct] Model %d: ID=%s, Name=%v, Description=%v, Images count=%d\n",
+				i, models[i].ModelID, modelReq.ModelName, modelReq.ModelDescription, len(modelReq.Images))
+			if len(modelReq.Images) > 0 {
+				fmt.Printf("[CreateProduct] Model %d Images: %+v\n", i, modelReq.Images)
+			}
+		}
 	}
 
-	if err := h.productService.Create(r.Context(), product); err != nil {
+	// Create product with models using transaction
+	if err := h.productService.CreateWithModels(r.Context(), product, models); err != nil {
+		fmt.Printf("[CreateProduct] ERROR: Service CreateWithModels failed: %v\n", err)
 		switch err {
 		case service.ErrInvalidInput:
 			sendErrorResponse(w, http.StatusBadRequest, err, "Invalid product details")
@@ -64,6 +102,7 @@ func (h *ProductHandler) CreateProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	fmt.Printf("[CreateProduct] SUCCESS: Product created: %s\n", product.ID)
 	// Return the created product
 	sendJSONResponse(w, http.StatusCreated, product)
 }
@@ -124,7 +163,7 @@ func (h *ProductHandler) GetProducts(w http.ResponseWriter, r *http.Request) {
 
 	// Parse filter parameters
 	if categoryIDStr := r.URL.Query().Get("category_id"); categoryIDStr != "" {
-		if categoryID, err := strconv.Atoi(categoryIDStr); err == nil && categoryID > 0 {
+		if categoryID, err := uuid.Parse(categoryIDStr); err == nil {
 			filter.CategoryID = &categoryID
 		}
 	}
@@ -163,6 +202,7 @@ func (h *ProductHandler) GetProducts(w http.ResponseWriter, r *http.Request) {
 
 	products, total, err := h.productService.GetAll(r.Context(), filter)
 	if err != nil {
+		fmt.Printf("[GetProducts] ERROR: Service GetAll failed: %v\n", err)
 		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to retrieve products")
 		return
 	}
@@ -276,9 +316,15 @@ func (h *ProductHandler) UpdateProduct(w http.ResponseWriter, r *http.Request) {
 
 	var req domain.UpdateProductRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		fmt.Printf("[UpdateProduct] ERROR: Failed to decode request body: %v\n", err)
 		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
 		return
 	}
+
+	fmt.Printf("[UpdateProduct] Request decoded successfully\n")
+	fmt.Printf("[UpdateProduct] Name: %v\n", req.Name)
+	fmt.Printf("[UpdateProduct] CategoryID: %v\n", req.CategoryID)
+	fmt.Printf("[UpdateProduct] Images: %v\n", req.Images)
 
 	// Create updates map
 	updates := make(map[string]any)
@@ -326,6 +372,56 @@ func (h *ProductHandler) UpdateProduct(w http.ResponseWriter, r *http.Request) {
 	sendJSONResponse(w, http.StatusOK, map[string]string{
 		"message": "Product updated successfully",
 	})
+}
+
+// GetShopProducts retrieves products for a specific shop
+func (h *ProductHandler) GetShopProducts(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	shopIDStr, ok := vars["shop_id"]
+	if !ok {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "Shop ID is required")
+		return
+	}
+
+	shopID, err := uuid.Parse(shopIDStr)
+	if err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid shop ID format")
+		return
+	}
+
+	// Parse pagination parameters
+	page := 1
+	limit := 10
+
+	if pageStr := r.URL.Query().Get("page"); pageStr != "" {
+		if p, err := strconv.Atoi(pageStr); err == nil && p > 0 {
+			page = p
+		}
+	}
+
+	if limitStr := r.URL.Query().Get("limit"); limitStr != "" {
+		if l, err := strconv.Atoi(limitStr); err == nil && l > 0 && l <= 100 {
+			limit = l
+		}
+	}
+
+	products, total, err := h.productService.GetByShop(r.Context(), shopID, page, limit)
+	if err != nil {
+		fmt.Printf("[GetShopProducts] ERROR: Service GetByShop failed: %v\n", err)
+		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to retrieve products")
+		return
+	}
+
+	// Create paginated response
+	response := map[string]interface{}{
+		"products":    products,
+		"total":       total,
+		"page":        page,
+		"limit":       limit,
+		"total_pages": (total + limit - 1) / limit,
+	}
+
+	sendJSONResponse(w, http.StatusOK, response)
 }
 
 // DeleteProduct deletes a product
@@ -386,10 +482,12 @@ func (h *ProductHandler) DeleteProduct(w http.ResponseWriter, r *http.Request) {
 
 // RegisterRoutes registers product routes
 func (h *ProductHandler) RegisterProductRoutes(router *mux.Router) {
-	router.HandleFunc("/products", h.GetProducts).Methods("GET")
-	router.HandleFunc("/products", h.CreateProduct).Methods("POST")
-	router.HandleFunc("/products/{id}", h.GetProductByID).Methods("GET")
-	router.HandleFunc("/products/{id}", h.UpdateProduct).Methods("PUT")
-	router.HandleFunc("/products/{id}", h.DeleteProduct).Methods("DELETE")
-	router.HandleFunc("/sellers/{seller_id}/products", h.GetSellerProducts).Methods("GET")
+	router.HandleFunc("/products", h.GetProducts).Methods("GET", "OPTIONS")
+	router.HandleFunc("/products", h.CreateProduct).Methods("POST", "OPTIONS")
+	router.HandleFunc("/products/{id}", h.GetProductByID).Methods("GET", "OPTIONS")
+	router.HandleFunc("/products/{id}", h.UpdateProduct).Methods("PUT", "OPTIONS")
+	router.HandleFunc("/products/{id}", h.DeleteProduct).Methods("DELETE", "OPTIONS")
+	router.HandleFunc("/sellers/{seller_id}/products", h.GetSellerProducts).Methods("GET", "OPTIONS")
+	router.HandleFunc("/sellers/me/shop-products", h.GetSellerShopProducts).Methods("GET", "OPTIONS")
+	router.HandleFunc("/shops/{shop_id}/products", h.GetShopProducts).Methods("GET", "OPTIONS")
 }

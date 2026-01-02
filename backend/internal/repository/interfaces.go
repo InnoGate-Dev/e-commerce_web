@@ -26,10 +26,15 @@ type UserRepository interface {
 
 type CategoryRepository interface {
 	Create(ctx context.Context, category *domain.Category) error
-	GetAll(ctx context.Context) ([]*domain.Category, error)
+	GetAll(ctx context.Context, userID uuid.UUID) ([]*domain.Category, error)
+	GetMainCategories(ctx context.Context, isDefault *bool, createdBy *uuid.UUID) ([]*domain.Category, error)
+	GetSubCategories(ctx context.Context, parentID uuid.UUID, userID uuid.UUID) ([]*domain.Category, error)
 	Update(ctx context.Context, id uuid.UUID, updates map[string]any) error
 	Delete(ctx context.Context, id uuid.UUID) error
 	GetByID(ctx context.Context, id uuid.UUID) (*domain.Category, error)
+	GetByIDAndCreator(ctx context.Context, id uuid.UUID, createdBy uuid.UUID) (*domain.Category, error)
+	GetDefaultCategories(ctx context.Context) ([]*domain.Category, error)
+	GetUserCustomCategories(ctx context.Context, userID uuid.UUID) ([]*domain.Category, error)
 }
 
 type ProductRepository interface {
@@ -37,6 +42,7 @@ type ProductRepository interface {
 	GetByID(ctx context.Context, id uuid.UUID) (*domain.Product, error)
 	GetAll(ctx context.Context, filter domain.ProductFilter) ([]*domain.Product, int, error)
 	GetBySeller(ctx context.Context, sellerID uuid.UUID, page, limit int) ([]*domain.Product, int, error)
+	GetByShop(ctx context.Context, shopID uuid.UUID, page, limit int) ([]*domain.Product, int, error)
 	Update(ctx context.Context, id uuid.UUID, updates map[string]any) error
 	Delete(ctx context.Context, id uuid.UUID) error
 }
@@ -76,6 +82,8 @@ type RequirementRepository interface {
 	GetByCustomer(ctx context.Context, customerID uuid.UUID, page, limit int) ([]*domain.Requirement, int, error)
 	Update(ctx context.Context, id uuid.UUID, updates map[string]any) error
 	Delete(ctx context.Context, id uuid.UUID) error
+	CreateComment(ctx context.Context, comment *domain.RequirementComment) error
+	GetComments(ctx context.Context, requirementID uuid.UUID) ([]*domain.RequirementComment, error)
 }
 
 type ShopRepository interface {

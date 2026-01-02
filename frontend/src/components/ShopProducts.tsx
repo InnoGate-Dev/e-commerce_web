@@ -3,12 +3,27 @@ import axios from "axios";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, Plus, Edit, Trash2, Package } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { ArrowLeft, Plus, Edit, Trash2, Package, Grid3x3 } from "lucide-react";
 import { toast } from "sonner";
 import { Shop } from "@/lib/shopApi";
-import AddProductModal from "@/components/AddProductModal";
+import CreateProductModal from "@/components/seller/CreateProductModal";
+import EditProductModal from "@/components/seller/EditProductModal";
+import ProductModelsModal from "@/components/seller/ProductModelsModal";
+import { useAuth } from "@/contexts/AuthContext";
+import { formatCurrency } from "@/lib/utils";
+import { LoadingSpinner } from "@/components/ui/loading-spinner";
 
-const API_BASE_URL = 'http://localhost:8080/api';
+
 
 interface Product {
   id: string;
@@ -24,6 +39,14 @@ interface Product {
   created_at: string;
   updated_at: string;
   category_name?: string;
+  models?: Array<{
+    id: string;
+    model_description?: string;
+    model_retail_price?: number;
+    model_wholesale_price?: number;
+    images: string[];
+  }>;
+  model_count?: number;
 }
 
 interface ShopProductsProps {
@@ -32,23 +55,51 @@ interface ShopProductsProps {
 }
 
 export default function ShopProducts({ shop, onBack }: ShopProductsProps) {
+  const { token } = useAuth();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [productToDelete, setProductToDelete] = useState<Product | null>(null);
+  const [productToEdit, setProductToEdit] = useState<Product | null>(null);
+  const [isModelsModalOpen, setIsModelsModalOpen] = useState(false);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
   const fetchProducts = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('token');
-      const response = await axios.get(`${API_BASE_URL}/products`, {
-        params: { shop_id: shop.id },
+      const apiUrl = `${import.meta.env.VITE_API_URL}/shops/${shop.id}/products`;
+      console.log("=== FETCHING SHOP PRODUCTS ===");
+      console.log("API URL:", apiUrl);
+      console.log("Shop ID:", shop.id);
+      console.log("Token:", token ? "Present" : "Missing");
+      
+      const response = await axios.get(apiUrl, {
+        params: { page: 1, limit: 100 },
         headers: {
           Authorization: `Bearer ${token}`,
         },
       });
-      setProducts(response.data.products || []);
+      
+      console.log("Response status:", response.status);
+      console.log("Response data:", response.data);
+      
+      // Handle wrapped response structure: {success: true, data: {products: [...], total: X}}
+      const responseData = response.data.data || response.data;
+      console.log("Unwrapped data:", responseData);
+      console.log("Products array:", responseData.products);
+      console.log("Products count:", responseData.products?.length || 0);
+      
+      setProducts(responseData.products || []);
     } catch (error) {
-      console.error("Failed to fetch products:", error);
+      console.error("=== PRODUCTS FETCH ERROR ===");
+      console.error("Error object:", error);
+      if (axios.isAxiosError(error)) {
+        console.error("Status:", error.response?.status);
+        console.error("Response data:", error.response?.data);
+        console.error("Request URL:", error.config?.url);
+      }
       toast.error("Failed to load products");
     } finally {
       setLoading(false);
@@ -59,19 +110,23 @@ export default function ShopProducts({ shop, onBack }: ShopProductsProps) {
     fetchProducts();
   }, [shop.id]);
 
-  const handleDeleteProduct = async (productId: string) => {
-    if (!confirm("Are you sure you want to delete this product?")) {
-      return;
-    }
+  const handleDeleteClick = (product: Product) => {
+    setProductToDelete(product);
+    setIsDeleteDialogOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!productToDelete) return;
 
     try {
-      const token = localStorage.getItem('token');
-      await axios.delete(`${API_BASE_URL}/products/${productId}`, {
+      await axios.delete(`${import.meta.env.VITE_API_URL}/products/${productToDelete.id}`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
       });
       toast.success("Product deleted successfully");
+      setIsDeleteDialogOpen(false);
+      setProductToDelete(null);
       fetchProducts();
     } catch (error) {
       console.error("Failed to delete product:", error);
@@ -84,18 +139,27 @@ export default function ShopProducts({ shop, onBack }: ShopProductsProps) {
     fetchProducts();
   };
 
-  const formatPrice = (price?: number) => {
-    if (!price) return "N/A";
-    return `$${price.toFixed(2)}`;
+  const handleEditClick = (product: Product) => {
+    setProductToEdit(product);
+    setIsEditModalOpen(true);
   };
+
+  const handleProductUpdated = () => {
+    setIsEditModalOpen(false);
+    fetchProducts();
+  };
+
+  const handleManageModels = (product: Product) => {
+    setSelectedProduct(product);
+    setIsModelsModalOpen(true);
+  };
+
+
 
   if (loading) {
     return (
       <div className="flex items-center justify-center p-8">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
-          <p className="mt-4 text-muted-foreground">Loading products...</p>
-        </div>
+        <LoadingSpinner message="Loading products..." />
       </div>
     );
   }
@@ -161,11 +225,11 @@ export default function ShopProducts({ shop, onBack }: ShopProductsProps) {
                 <div className="space-y-2">
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-muted-foreground">Retail:</span>
-                    <span className="font-semibold">{formatPrice(product.retail_price)}</span>
+                    <span className="font-semibold">{formatCurrency(product.retail_price)}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-muted-foreground">Wholesale:</span>
-                    <span className="font-semibold">{formatPrice(product.wholesale_price)}</span>
+                    <span className="font-semibold">{formatCurrency(product.wholesale_price)}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-muted-foreground">Min Order:</span>
@@ -180,14 +244,20 @@ export default function ShopProducts({ shop, onBack }: ShopProductsProps) {
                 </div>
               </CardContent>
               <CardFooter className="flex justify-between">
-                <Button variant="outline" size="sm">
-                  <Edit className="mr-2 h-4 w-4" />
-                  Edit
-                </Button>
+                <div className="flex gap-2">
+                  <Button variant="outline" size="sm" onClick={() => handleEditClick(product)}>
+                    <Edit className="mr-2 h-4 w-4" />
+                    Edit
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => handleManageModels(product)}>
+                    <Grid3x3 className="mr-2 h-4 w-4" />
+                    Models {product.model_count ? `(${product.model_count})` : ''}
+                  </Button>
+                </div>
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => handleDeleteProduct(product.id)}
+                  onClick={() => handleDeleteClick(product)}
                 >
                   <Trash2 className="h-4 w-4 text-destructive" />
                 </Button>
@@ -197,12 +267,51 @@ export default function ShopProducts({ shop, onBack }: ShopProductsProps) {
         </div>
       )}
 
-      <AddProductModal
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Product</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete <strong>{productToDelete?.name}</strong>? This action cannot be undone and will permanently delete the product and all its associated images from storage.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setProductToDelete(null)}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteConfirm}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Delete Product
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <CreateProductModal
         open={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
+        onOpenChange={setIsAddModalOpen}
         onSuccess={handleProductAdded}
-        shopId={shop.id}
+        shops={[shop]}
       />
+      
+      <EditProductModal
+        open={isEditModalOpen}
+        onOpenChange={setIsEditModalOpen}
+        onSuccess={handleProductUpdated}
+        product={productToEdit}
+      />
+
+      {selectedProduct && (
+        <ProductModelsModal
+          open={isModelsModalOpen}
+          onOpenChange={setIsModelsModalOpen}
+          productId={selectedProduct.id}
+          productName={selectedProduct.name}
+        />
+      )}
     </div>
   );
 }

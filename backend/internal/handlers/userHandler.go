@@ -50,7 +50,8 @@ type UpdateUserRequest struct {
 }
 
 type UpdatePasswordRequest struct {
-	NewPassword string `json:"new_password" validate:"required,min=6"`
+	CurrentPassword string `json:"current_password" validate:"required"`
+	NewPassword     string `json:"new_password" validate:"required,min=6"`
 }
 
 type UserResponse struct {
@@ -147,7 +148,7 @@ func (h *UserHandlers) Login(w http.ResponseWriter, r *http.Request) {
 	log.Printf("Login: Using JWT secret (length: %d) to generate token", len(jwtSecret))
 
 	// Generate JWT token
-	token, err := middleware.GenerateToken(user.ID, user.Name, user.Email, []byte(jwtSecret), config.JWTGlobalConfig.ExpirationTime)
+	token, err := middleware.GenerateToken(user.ID, user.Name, user.Email, user.IsAdmin, []byte(jwtSecret), config.JWTGlobalConfig.ExpirationTime)
 	if err != nil {
 		log.Printf("Error generating token: %v", err)
 		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to generate authentication token")
@@ -268,6 +269,18 @@ func (h *UserHandlers) CreateUser(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+//enable seller mode
+func (h *UserHandlers) EnableSellerMode(w http.ResponseWriter, r *http.Request) {
+	
+}
+
+//disable seller mode
+func (h *UserHandlers) DisableSellerMode(w http.ResponseWriter, r *http.Request) {
+	
+}
+
+
+
 // GetUser handles getting a user by ID
 func (h *UserHandlers) GetUser(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
@@ -294,7 +307,17 @@ func (h *UserHandlers) GetUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	sendJSONResponse(w, http.StatusOK, toUserResponse(user))
+	// Generate fresh signed URL for profile image if it exists
+	userResponse := toUserResponse(user)
+	if userResponse.ProfileImage != nil && *userResponse.ProfileImage != "" {
+		signedURL, err := h.fileService.GetSignedURLForImage(*userResponse.ProfileImage)
+		if err == nil && signedURL != "" {
+			userResponse.ProfileImage = &signedURL
+		}
+		// If error, keep original URL as fallback
+	}
+
+	sendJSONResponse(w, http.StatusOK, userResponse)
 }
 
 // GetAllUsers handles getting all users
@@ -358,6 +381,18 @@ func (h *UserHandlers) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.ProfileImage != "" {
 		updates["profile_image"] = req.ProfileImage
+		
+		// If profile image is being updated, we should clean up the old one
+		currentUser, err := h.userService.GetUser(r.Context(), id)
+		if err == nil && currentUser.ProfileImage != nil && *currentUser.ProfileImage != "" {
+			if *currentUser.ProfileImage != req.ProfileImage {
+				if err := h.fileService.DeleteImageFromGCS(*currentUser.ProfileImage); err != nil {
+					log.Printf("Warning: Failed to delete old profile image %s: %v", *currentUser.ProfileImage, err)
+				} else {
+					log.Printf("Successfully deleted old profile image: %s", *currentUser.ProfileImage)
+				}
+			}
+		}
 	}
 
 	if err := h.userService.UpdateUser(r.Context(), id, updates); err != nil {
@@ -464,10 +499,18 @@ func (h *UserHandlers) UpdateUserPassword(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	if err := h.userService.UpdateUserPassword(r.Context(), id, req.NewPassword); err != nil {
+	// Validate both passwords are provided
+	if req.CurrentPassword == "" || req.NewPassword == "" {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "Current password and new password are required")
+		return
+	}
+
+	if err := h.userService.UpdateUserPassword(r.Context(), id, req.CurrentPassword, req.NewPassword); err != nil {
 		switch err {
 		case service.ErrInvalidInput:
-			sendErrorResponse(w, http.StatusBadRequest, err, "New password is required")
+			sendErrorResponse(w, http.StatusBadRequest, err, "Current password and new password are required")
+		case service.ErrInvalidCredentials:
+			sendErrorResponse(w, http.StatusUnauthorized, err, "Current password is incorrect")
 		case service.ErrUserNotFound:
 			sendErrorResponse(w, http.StatusNotFound, err, "User not found")
 		default:
@@ -577,11 +620,13 @@ func (h *UserHandlers) UploadAndUpdateProfileImage(w http.ResponseWriter, r *htt
 
 	// Clean up old profile image if it exists (after successful update)
 	if currentUser.ProfileImage != nil && *currentUser.ProfileImage != "" {
-		oldFilename := h.fileService.ExtractFilenameFromURL(*currentUser.ProfileImage)
-		if oldFilename != "" && oldFilename != fileInfo.Filename {
+		if *currentUser.ProfileImage != fileInfo.URL {
 			// Don't fail the request if cleanup fails, just log it
-			if err := h.fileService.DeleteProfileImage(oldFilename); err != nil {
-				log.Printf("Warning: Failed to delete old profile image %s: %v", oldFilename, err)
+			// Use DeleteImageFromGCS which handles both full URLs and paths
+			if err := h.fileService.DeleteImageFromGCS(*currentUser.ProfileImage); err != nil {
+				log.Printf("Warning: Failed to delete old profile image %s: %v", *currentUser.ProfileImage, err)
+			} else {
+				log.Printf("Successfully deleted old profile image: %s", *currentUser.ProfileImage)
 			}
 		}
 	}
@@ -650,12 +695,10 @@ func (h *UserHandlers) UpdateUserProfileImage(w http.ResponseWriter, r *http.Req
 
 	// Clean up old profile image if it exists
 	if currentUser.ProfileImage != nil && *currentUser.ProfileImage != "" {
-		oldFilename := h.fileService.ExtractFilenameFromURL(*currentUser.ProfileImage)
-		if oldFilename != "" {
-			// Don't fail the update if cleanup fails, just log it
-			if err := h.fileService.DeleteProfileImage(oldFilename); err != nil {
-				log.Printf("Warning: Failed to delete old profile image %s: %v", oldFilename, err)
-			}
+		// Use DeleteImageFromGCS which properly handles signed URLs and object paths
+		// Don't fail the update if cleanup fails, just log it
+		if err := h.fileService.DeleteImageFromGCS(*currentUser.ProfileImage); err != nil {
+			log.Printf("Warning: Failed to delete old profile image: %v", err)
 		}
 	}
 
@@ -681,20 +724,20 @@ func (h *UserHandlers) UpdateUserProfileImage(w http.ResponseWriter, r *http.Req
 // RegisterProtectedRoutes registers routes that require authentication
 func (h *UserHandlers) RegisterProtectedRoutes(router *mux.Router) {
 	// Auth logout route (requires authentication)
-	router.HandleFunc("/auth/logout/{id}", h.Logout).Methods("POST")
+	router.HandleFunc("/auth/logout/{id}", h.Logout).Methods("POST", "OPTIONS")
 
 	// User CRUD routes
-	router.HandleFunc("/users", h.GetAllUsers).Methods("GET")
-	router.HandleFunc("/users", h.CreateUser).Methods("POST")
-	router.HandleFunc("/users/{id}", h.GetUser).Methods("GET")
-	router.HandleFunc("/users/{id}", h.UpdateUser).Methods("PUT")
-	router.HandleFunc("/users/{id}", h.DeleteUser).Methods("DELETE")
+	router.HandleFunc("/users", h.GetAllUsers).Methods("GET", "OPTIONS")
+	router.HandleFunc("/users", h.CreateUser).Methods("POST", "OPTIONS")
+	router.HandleFunc("/users/{id}", h.GetUser).Methods("GET", "OPTIONS")
+	router.HandleFunc("/users/{id}", h.UpdateUser).Methods("PUT", "OPTIONS")
+	router.HandleFunc("/users/{id}", h.DeleteUser).Methods("DELETE", "OPTIONS")
 
 	// Additional user routes
-	router.HandleFunc("/users/email", h.GetUserByEmail).Methods("GET")
-	router.HandleFunc("/users/stats", h.GetUserStats).Methods("GET")
-	router.HandleFunc("/users/recent", h.GetRecentUsers).Methods("GET")
-	router.HandleFunc("/users/{id}/password", h.UpdateUserPassword).Methods("PUT")
-	router.HandleFunc("/users/{id}/profile-image", h.UpdateUserProfileImage).Methods("PUT")
-	router.HandleFunc("/users/{id}/upload-profile-image", h.UploadAndUpdateProfileImage).Methods("POST")
+	router.HandleFunc("/users/email", h.GetUserByEmail).Methods("GET", "OPTIONS")
+	router.HandleFunc("/users/stats", h.GetUserStats).Methods("GET", "OPTIONS")
+	router.HandleFunc("/users/recent", h.GetRecentUsers).Methods("GET", "OPTIONS")
+	router.HandleFunc("/users/{id}/password", h.UpdateUserPassword).Methods("PUT", "OPTIONS")
+	router.HandleFunc("/users/{id}/profile-image", h.UpdateUserProfileImage).Methods("PUT", "OPTIONS")
+	router.HandleFunc("/users/{id}/upload-profile-image", h.UploadAndUpdateProfileImage).Methods("POST", "OPTIONS")
 }

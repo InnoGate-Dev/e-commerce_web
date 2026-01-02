@@ -1,7 +1,7 @@
 import { authService } from './auth/auth';
 
 // Get backend URL from environment variables or use a default
-const API_BASE_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:18080';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:18081/api';
 
 // Profile API interfaces
 export interface UserProfile {
@@ -43,7 +43,7 @@ export const profileApi = {
       throw new Error('User ID not found');
     }
 
-    const response = await fetch(`${API_BASE_URL}/api/users/${userId}`, {
+    const response = await fetch(`${API_BASE_URL}/users/${userId}`, {
       method: 'GET',
       headers: {
         'Authorization': `Bearer ${token}`,
@@ -56,7 +56,9 @@ export const profileApi = {
       throw new Error(errorData.message || 'Failed to fetch profile');
     }
 
-    return response.json();
+    const result = await response.json();
+    // Handle nested response structure {success: true, data: {...}}
+    return result.data || result;
   },
 
   // Update user profile
@@ -71,7 +73,7 @@ export const profileApi = {
       throw new Error('User ID not found');
     }
 
-    const response = await fetch(`${API_BASE_URL}/api/users/${userId}`, {
+    const response = await fetch(`${API_BASE_URL}/users/${userId}`, {
       method: 'PUT',
       headers: {
         'Authorization': `Bearer ${token}`,
@@ -85,11 +87,13 @@ export const profileApi = {
       throw new Error(errorData.message || 'Failed to update profile');
     }
 
-    return response.json();
+    const result = await response.json();
+    // Handle nested response structure {success: true, data: {...}}
+    return result.data || result;
   },
 
   // Change password
-  changePassword: async (userId: string, newPassword: string): Promise<{ message: string }> => {
+  changePassword: async (userId: string, currentPassword: string, newPassword: string): Promise<{ message: string }> => {
     const token = authService.getToken();
     
     if (!userId) {
@@ -101,20 +105,26 @@ export const profileApi = {
     }
 
     const response = await fetch(
-      `${API_BASE_URL}/api/users/${userId}/password`,
+      `${API_BASE_URL}/users/${userId}/password`,
       {
         method: 'PUT',
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ new_password: newPassword }),
+        body: JSON.stringify({ 
+          current_password: currentPassword,
+          new_password: newPassword 
+        }),
       }
     );
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.message || 'Failed to change password');
+      // Backend sends: {success: false, error: {message: "Current password is incorrect", code: 401, details: "..."}}
+      // Extract the message from the nested error object
+      const errorMessage = errorData.error?.message || errorData.message || errorData.error || 'Failed to change password';
+      throw new Error(errorMessage);
     }
 
     return response.json();
@@ -136,7 +146,7 @@ export const profileApi = {
     formData.append('profile_image', file);
 
     const response = await fetch(
-      `${API_BASE_URL}/api/users/${userId}/upload-profile-image`,
+      `${API_BASE_URL}/users/${userId}/upload-profile-image`,
       {
         method: 'POST',
         headers: {
