@@ -1,16 +1,16 @@
 import { useState, useEffect } from "react";
-import { categoryApi, Category } from "../../lib/categoryApi";
-import { useAuth } from "../../contexts/AuthContext";
-import { Button } from "../../components/ui/button";
-import { Input } from "../../components/ui/input";
-import { Label } from "../../components/ui/label";
+import { categoryApi, Category } from "@/lib/categoryApi";
+import { useAuth } from "@/contexts/AuthContext";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
-} from "../../components/ui/card";
+} from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -18,7 +18,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "../../components/ui/dialog";
+} from "@/components/ui/dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,27 +28,27 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "../../components/ui/alert-dialog";
-import { Badge } from "../../components/ui/badge";
+} from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
-} from "../../components/ui/tabs";
+} from "@/components/ui/tabs";
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from "../../components/ui/select";
+} from "@/components/ui/select";
 import { Plus, Edit, Trash2, FolderTree, Folder, Search, ChevronDown, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 
 export function CategoryManagement() {
   const { user } = useAuth();
-  const isAdmin = user?.is_admin || false;
+  const isAdmin = user?.role === 'admin';
 
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -615,14 +615,12 @@ export function CategoryManagement() {
             )}
             {isAdmin && (
               <div className="flex items-center space-x-2">
-                <input
-                  type="checkbox"
+                <Checkbox
                   id="is_default"
                   checked={formData.is_default}
-                  onChange={(e) =>
-                    setFormData({ ...formData, is_default: e.target.checked })
+                  onCheckedChange={(checked) =>
+                    setFormData({ ...formData, is_default: checked === true })
                   }
-                  className="h-4 w-4 rounded border-gray-300"
                 />
                 <Label htmlFor="is_default" className="font-normal">
                   Make this a system default category
