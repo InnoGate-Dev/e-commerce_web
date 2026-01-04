@@ -147,8 +147,18 @@ func (h *UserHandlers) Login(w http.ResponseWriter, r *http.Request) {
 	}
 	log.Printf("Login: Using JWT secret (length: %d) to generate token", len(jwtSecret))
 
+	// Determine user role based on flags
+	var userRole string
+	if user.IsAdmin {
+		userRole = "admin"
+	} else if user.IsSeller {
+		userRole = "seller"
+	} else {
+		userRole = "customer"
+	}
+
 	// Generate JWT token
-	token, err := middleware.GenerateToken(user.ID, user.Name, user.Email, user.IsAdmin, []byte(jwtSecret), config.JWTGlobalConfig.ExpirationTime)
+	token, err := middleware.GenerateToken(user.ID, user.Name, userRole, user.IsAdmin, []byte(jwtSecret), config.JWTGlobalConfig.ExpirationTime)
 	if err != nil {
 		log.Printf("Error generating token: %v", err)
 		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to generate authentication token")

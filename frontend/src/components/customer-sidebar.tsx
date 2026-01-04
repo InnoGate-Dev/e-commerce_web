@@ -83,11 +83,6 @@ const data = {
       icon: IconCreditCard,
     },
     {
-      title: "Vouchers",
-      url: "/user/dashboard?section=vouchers",
-      icon: IconTicket,
-    },
-    {
       title: "Returns & Refunds",
       url: "/user/dashboard?section=returns",
       icon: IconReplace,
@@ -110,7 +105,7 @@ const data = {
       icon: IconFileDescription,
     },
     {
-      title: "Requirements",
+      title: "Product Requirements",
       url: "/user/dashboard?section=requirements",
       icon: IconFileAi,
     },

@@ -20,9 +20,10 @@ type Requirement struct {
 }
 
 type CreateRequirementRequest struct {
-	Name        string  `json:"name" validate:"required"`
-	Description *string `json:"description,omitempty"`
-	Quantity    *int    `json:"quantity,omitempty" validate:"omitempty,gt=0"`
+	Name        string     `json:"name" validate:"required"`
+	Description *string    `json:"description,omitempty"`
+	Quantity    *int       `json:"quantity,omitempty" validate:"omitempty,gt=0"`
+	CreatedAt   *time.Time `json:"created_at,omitempty"`
 }
 
 type UpdateRequirementRequest struct {

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"time"
 
 	"ecommce-backend/internal/domain"
 	"ecommce-backend/internal/service"
@@ -39,6 +40,12 @@ func (h *RequirementHandler) CreateRequirement(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// Determine created_at time
+	createdAt := time.Now()
+	if req.CreatedAt != nil {
+		createdAt = *req.CreatedAt
+	}
+
 	// Create requirement domain object
 	requirement := &domain.Requirement{
 		ID:          uuid.New(),
@@ -46,6 +53,8 @@ func (h *RequirementHandler) CreateRequirement(w http.ResponseWriter, r *http.Re
 		Name:        req.Name,
 		Description: req.Description,
 		Quantity:    req.Quantity,
+		CreatedAt:   createdAt,
+		UpdatedAt:   time.Now(),
 	}
 
 	if err := h.requirementService.Create(r.Context(), requirement); err != nil {
@@ -138,12 +147,13 @@ func (h *RequirementHandler) GetCustomerRequirements(w http.ResponseWriter, r *h
 		return
 	}
 
-	// Check if user is a customer
-	userRole, ok := r.Context().Value("user_role").(string)
-	if !ok || userRole != "customer" {
-		sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "Only customers can access their requirements")
-		return
-	}
+	// Check if user is a customer - strict check removed to allow sellers/admins to also see their requirements
+	// if a seller posts a requirement, they should be able to see it.
+	// userRole, ok := r.Context().Value("user_role").(string)
+	// if !ok || userRole != "customer" {
+	// 	sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "Only customers can access their requirements")
+	// 	return
+	// }
 
 	// Parse pagination parameters
 	page := 1
@@ -237,10 +247,10 @@ func (h *RequirementHandler) UpdateRequirement(w http.ResponseWriter, r *http.Re
 		updates["name"] = *req.Name
 	}
 	if req.Description != nil {
-		updates["description"] = *req.Description
+		updates["description"] = req.Description
 	}
 	if req.Quantity != nil {
-		updates["quantity"] = *req.Quantity
+		updates["quantity"] = req.Quantity
 	}
 
 	if len(updates) == 0 {
