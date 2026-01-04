@@ -16,6 +16,7 @@ import Cart from "@/pages/Cart";
 import NotFound from "@/pages/NotFound";
 import CustomerDashboard from "@/pages/customerdash/CustomerDashboard";
 import ProductShowcase from "./pages/ProductShowcase";
+import ProductRequirements from "@/pages/ProductRequirements";
 import ProtectedRoute from "@/components/ProtectedRoute";
 
 // Layout component for pages with Header and Footer
@@ -55,6 +56,7 @@ function App() {
                 <Route path="/about" element={<AboutUs />} />
                 <Route path="/contact" element={<ContactUs />} />
                 <Route path="/explore" element={<Explore />} />
+                <Route path="/requirements" element={<ProductRequirements />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />
                 <Route path="/product/:id" element={<Full_product_details />} />
