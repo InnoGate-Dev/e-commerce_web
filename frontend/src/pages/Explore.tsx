@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import { 
   Search, 
   Filter, 
@@ -113,24 +114,14 @@ const allProducts: Product[] = [
   },
 ];
 
-// Skeleton Component for Loading State
-const ProductCardSkeleton = () => (
-  <div className="group relative overflow-hidden rounded-xl border bg-card p-4 animate-pulse">
-    <div className="aspect-square bg-muted rounded-lg mb-4" />
-    <div className="h-4 bg-muted rounded w-20 mb-3" />
-    <div className="h-5 bg-muted rounded w-3/4 mb-2" />
-    <div className="h-6 bg-muted rounded w-24 mb-4" />
-    <div className="h-10 bg-muted rounded w-full" />
-  </div>
-);
 
 const Explore = () => {
+  const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [stockFilter, setStockFilter] = useState<string>("all");
   const [priceSort, setPriceSort] = useState<string>("none");
   const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
-  const [isLoading, setIsLoading] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
   const [favorites, setFavorites] = useState<Set<string>>(new Set());
 
@@ -346,14 +337,7 @@ const Explore = () => {
 
       {/* Products Display */}
       <div className="container max-w-7xl py-8 md:py-12">
-        {isLoading ? (
-          // Loading Skeletons
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {[...Array(8)].map((_, i) => (
-              <ProductCardSkeleton key={i} />
-            ))}
-          </div>
-        ) : filteredProducts.length === 0 ? (
+        {filteredProducts.length === 0 ? (
           // Enhanced Empty State
           <div className="text-center py-20">
             <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-muted mb-6">
@@ -374,8 +358,9 @@ const Explore = () => {
             {filteredProducts.map((product, index) => (
               <div 
                 key={product.id}
-                className="group relative overflow-hidden rounded-xl border-2 border-border/50 bg-card p-4 hover:border-primary/50 hover:shadow-2xl hover:shadow-primary/10 transition-all duration-300 animate-in fade-in-0 slide-in-from-bottom-4"
+                className="group relative overflow-hidden rounded-xl border-2 border-border/50 bg-card p-4 hover:border-primary/50 hover:shadow-2xl hover:shadow-primary/10 transition-all duration-300 animate-in fade-in-0 slide-in-from-bottom-4 cursor-pointer"
                 style={{ animationDelay: `${index * 50}ms`, animationFillMode: 'backwards' }}
+                onClick={() => navigate(`/product/${product.id}`)}
               >
                 {/* Product Image */}
                 <div className="relative aspect-square bg-gradient-to-br from-muted to-muted/50 rounded-lg mb-4 overflow-hidden">
@@ -394,7 +379,10 @@ const Explore = () => {
                       size="icon"
                       variant="secondary"
                       className="rounded-full bg-white/90 hover:bg-white hover:scale-110 transition-all"
-                      onClick={() => setQuickViewProduct(product)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setQuickViewProduct(product);
+                      }}
                     >
                       <Eye className="h-4 w-4" />
                     </Button>
@@ -405,7 +393,10 @@ const Explore = () => {
                         "rounded-full bg-white/90 hover:bg-white hover:scale-110 transition-all",
                         favorites.has(product.id) && "bg-red-50 text-red-500"
                       )}
-                      onClick={() => toggleFavorite(product.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleFavorite(product.id);
+                      }}
                     >
                       <Heart className={cn("h-4 w-4", favorites.has(product.id) && "fill-current")} />
                     </Button>
@@ -455,6 +446,7 @@ const Explore = () => {
                     className="w-full gap-2 group/btn" 
                     disabled={!product.inStock}
                     variant={product.inStock ? "default" : "secondary"}
+                    onClick={(e) => e.stopPropagation()}
                   >
                     {product.inStock ? (
                       <>
@@ -485,7 +477,11 @@ const Explore = () => {
               </TableHeader>
               <TableBody>
                 {filteredProducts.map((product) => (
-                  <TableRow key={product.id} className="group hover:bg-muted/30 transition-colors">
+                  <TableRow 
+                    key={product.id} 
+                    className="group hover:bg-muted/30 transition-colors cursor-pointer"
+                    onClick={() => navigate(`/product/${product.id}`)}
+                  >
                     <TableCell>
                       <div className="w-16 h-16 rounded-lg overflow-hidden bg-muted ring-2 ring-transparent group-hover:ring-primary/20 transition-all">
                         <img
@@ -539,7 +535,10 @@ const Explore = () => {
                           size="icon" 
                           variant="ghost"
                           className="hover:bg-primary/10 hover:text-primary"
-                          onClick={() => setQuickViewProduct(product)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setQuickViewProduct(product);
+                          }}
                         >
                           <Eye className="h-4 w-4" />
                         </Button>
@@ -547,6 +546,7 @@ const Explore = () => {
                           size="sm" 
                           disabled={!product.inStock}
                           className="gap-2"
+                          onClick={(e) => e.stopPropagation()}
                         >
                           {product.inStock ? (
                             <>

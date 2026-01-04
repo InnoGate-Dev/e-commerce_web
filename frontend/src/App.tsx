@@ -11,7 +11,7 @@ import ContactUs from "@/pages/ContactUs";
 import Explore from "@/pages/Explore";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
-import ProductDetail from "@/pages/ProductDetail";
+import Full_product_details from "@/pages/Full_product_details";
 import Cart from "@/pages/Cart";
 import NotFound from "@/pages/NotFound";
 import CustomerDashboard from "@/pages/customerdash/CustomerDashboard";
@@ -57,7 +57,7 @@ function App() {
                 <Route path="/explore" element={<Explore />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />
-                <Route path="/product/:id" element={<ProductDetail />} />
+                <Route path="/product/:id" element={<Full_product_details />} />
                 <Route path="/productshowcase" element={<ProductShowcase />} />
                 <Route path="/cart" element={<Cart />} />
                 <Route path="*" element={<NotFound />} />
