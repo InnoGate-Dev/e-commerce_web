@@ -18,7 +18,7 @@ import (
 const (
 	UserIDKey   = "user_id"
 	UsernameKey = "username"
-	UserRoleKey = "role"
+	UserRoleKey = "user_role"
 	IsAdminKey  = "is_admin"
 )
 

@@ -34,7 +34,7 @@ export default function ReviewsSection() {
   const fetchProductsAndReviews = async () => {
     try {
       setLoading(true);
-      const token = localStorage.getItem('token');
+      const token = localStorage.getItem('authToken');
 
       // First, get all products for shops owned by this seller
       const shopsResponse = await axios.get(`${API_BASE_URL}/shops/my-shops`, {

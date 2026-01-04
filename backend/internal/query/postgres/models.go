@@ -94,6 +94,14 @@ type QuotationComment struct {
 	CreatedAt   time.Time      `json:"created_at"`
 }
 
+type QuotationCommentReply struct {
+	ID        uuid.UUID     `json:"id"`
+	CommentID uuid.NullUUID `json:"comment_id"`
+	UserID    uuid.NullUUID `json:"user_id"`
+	ReplyText string        `json:"reply_text"`
+	CreatedAt time.Time     `json:"created_at"`
+}
+
 type QuotationItem struct {
 	ID             uuid.UUID      `json:"id"`
 	QuotationID    uuid.UUID      `json:"quotation_id"`
@@ -122,6 +130,14 @@ type RequirementComment struct {
 	UserID        uuid.NullUUID `json:"user_id"`
 	Comment       string        `json:"comment"`
 	CreatedAt     time.Time     `json:"created_at"`
+}
+
+type RequirementCommentReply struct {
+	ID        uuid.UUID     `json:"id"`
+	CommentID uuid.NullUUID `json:"comment_id"`
+	UserID    uuid.NullUUID `json:"user_id"`
+	ReplyText string        `json:"reply_text"`
+	CreatedAt time.Time     `json:"created_at"`
 }
 
 type Session struct {

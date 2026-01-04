@@ -313,3 +313,46 @@ func sqlcRequirementCustomerRowToDomain(row query.GetRequirementsByCustomerRow) 
 
 	return requirement
 }
+
+// CreateCommentReply adds a reply to a requirement comment
+func (r *requirementRepository) CreateCommentReply(ctx context.Context, reply *domain.RequirementCommentReply) error {
+	params := query.CreateRequirementCommentReplyParams{
+		CommentID: uuid.NullUUID{UUID: reply.CommentID, Valid: true},
+		UserID:    uuid.NullUUID{UUID: reply.UserID, Valid: true},
+		ReplyText: reply.ReplyText,
+		CreatedAt: time.Now(),
+	}
+
+	createdReply, err := r.queries.CreateRequirementCommentReply(ctx, params)
+	if err != nil {
+		return fmt.Errorf("failed to create requirement comment reply: %w", err)
+	}
+
+	reply.ID = createdReply.ID
+	reply.CreatedAt = createdReply.CreatedAt
+
+	return nil
+}
+
+// GetCommentReplies gets all replies for a requirement comment
+func (r *requirementRepository) GetCommentReplies(ctx context.Context, commentID uuid.UUID) ([]*domain.RequirementCommentReply, error) {
+	replies, err := r.queries.GetRequirementCommentReplies(ctx, uuid.NullUUID{UUID: commentID, Valid: true})
+	if err != nil {
+		return nil, fmt.Errorf("failed to get requirement comment replies: %w", err)
+	}
+
+	domainReplies := make([]*domain.RequirementCommentReply, len(replies))
+	for i, r := range replies {
+		domainReplies[i] = &domain.RequirementCommentReply{
+			ID:        r.ID,
+			CommentID: commentID,
+			UserID:    r.UserID.UUID,
+			ReplyText: r.ReplyText,
+			CreatedAt: r.CreatedAt,
+			UserName:  &r.UserName.String,
+			UserImage: &r.UserImage.String,
+		}
+	}
+
+	return domainReplies, nil
+}

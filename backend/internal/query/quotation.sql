@@ -75,6 +75,25 @@ LEFT JOIN users u ON qc.user_id = u.id
 WHERE qc.quotation_id = $1
 ORDER BY qc.created_at ASC;
 
+-- name: CreateQuotationCommentReply :one
+INSERT INTO quotation_comment_replies (
+    comment_id,
+    user_id,
+    reply_text,
+    created_at
+) VALUES ($1, $2, $3, $4)
+RETURNING *;
+
+-- name: GetQuotationCommentReplies :many
+SELECT
+    qcr.*,
+    u.name as user_name,
+    u.profile_image as user_image
+FROM quotation_comment_replies qcr
+LEFT JOIN users u ON qcr.user_id = u.id
+WHERE qcr.comment_id = $1
+ORDER BY qcr.created_at ASC;
+
 -- name: GetQuotationStats :one
 SELECT
     COUNT(*) as total_quotations,

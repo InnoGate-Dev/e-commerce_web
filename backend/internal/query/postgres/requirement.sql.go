@@ -127,6 +127,41 @@ func (q *Queries) CreateRequirementComment(ctx context.Context, arg CreateRequir
 	return i, err
 }
 
+const createRequirementCommentReply = `-- name: CreateRequirementCommentReply :one
+INSERT INTO requirement_comment_replies (
+    comment_id,
+    user_id,
+    reply_text,
+    created_at
+) VALUES ($1, $2, $3, $4)
+RETURNING id, comment_id, user_id, reply_text, created_at
+`
+
+type CreateRequirementCommentReplyParams struct {
+	CommentID uuid.NullUUID `json:"comment_id"`
+	UserID    uuid.NullUUID `json:"user_id"`
+	ReplyText string        `json:"reply_text"`
+	CreatedAt time.Time     `json:"created_at"`
+}
+
+func (q *Queries) CreateRequirementCommentReply(ctx context.Context, arg CreateRequirementCommentReplyParams) (RequirementCommentReply, error) {
+	row := q.db.QueryRowContext(ctx, createRequirementCommentReply,
+		arg.CommentID,
+		arg.UserID,
+		arg.ReplyText,
+		arg.CreatedAt,
+	)
+	var i RequirementCommentReply
+	err := row.Scan(
+		&i.ID,
+		&i.CommentID,
+		&i.UserID,
+		&i.ReplyText,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const deleteRequirement = `-- name: DeleteRequirement :exec
 DELETE FROM requirements WHERE id = $1
 `
@@ -228,6 +263,58 @@ func (q *Queries) GetRequirementByID(ctx context.Context, id uuid.UUID) (GetRequ
 		&i.CustomerName,
 	)
 	return i, err
+}
+
+const getRequirementCommentReplies = `-- name: GetRequirementCommentReplies :many
+SELECT
+    rcr.id, rcr.comment_id, rcr.user_id, rcr.reply_text, rcr.created_at,
+    u.name as user_name,
+    u.profile_image as user_image
+FROM requirement_comment_replies rcr
+LEFT JOIN users u ON rcr.user_id = u.id
+WHERE rcr.comment_id = $1
+ORDER BY rcr.created_at ASC
+`
+
+type GetRequirementCommentRepliesRow struct {
+	ID        uuid.UUID      `json:"id"`
+	CommentID uuid.NullUUID  `json:"comment_id"`
+	UserID    uuid.NullUUID  `json:"user_id"`
+	ReplyText string         `json:"reply_text"`
+	CreatedAt time.Time      `json:"created_at"`
+	UserName  sql.NullString `json:"user_name"`
+	UserImage sql.NullString `json:"user_image"`
+}
+
+func (q *Queries) GetRequirementCommentReplies(ctx context.Context, commentID uuid.NullUUID) ([]GetRequirementCommentRepliesRow, error) {
+	rows, err := q.db.QueryContext(ctx, getRequirementCommentReplies, commentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetRequirementCommentRepliesRow
+	for rows.Next() {
+		var i GetRequirementCommentRepliesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CommentID,
+			&i.UserID,
+			&i.ReplyText,
+			&i.CreatedAt,
+			&i.UserName,
+			&i.UserImage,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getRequirementComments = `-- name: GetRequirementComments :many

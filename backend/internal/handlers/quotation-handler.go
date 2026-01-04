@@ -535,6 +535,6 @@ func (h *QuotationHandler) RegisterQuotationRoutes(router *mux.Router) {
 	router.HandleFunc("/quotations/{id}", h.DeleteQuotation).Methods("DELETE")
 	router.HandleFunc("/quotations/{id}/comments", h.GetQuotationComments).Methods("GET")
 	router.HandleFunc("/quotations/{id}/comments", h.AddQuotationComment).Methods("POST")
-	router.HandleFunc("/customer/quotations", h.GetCustomerQuotations).Methods("GET")
-	router.HandleFunc("/seller/quotations", h.GetSellerQuotations).Methods("GET")
+	router.HandleFunc("/quotations/customer", h.GetCustomerQuotations).Methods("GET")
+	router.HandleFunc("/quotations/seller", h.GetSellerQuotations).Methods("GET")
 }

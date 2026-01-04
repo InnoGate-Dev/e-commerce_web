@@ -51,3 +51,19 @@ type QuotationComment struct {
 type CreateQuotationCommentRequest struct {
 	Comment string `json:"comment" validate:"required"`
 }
+
+type QuotationCommentReply struct {
+	ID        uuid.UUID `json:"id" db:"id"`
+	CommentID uuid.UUID `json:"comment_id" db:"comment_id"`
+	UserID    uuid.UUID `json:"user_id" db:"user_id"`
+	ReplyText string    `json:"reply_text" db:"reply_text" validate:"required"`
+	CreatedAt time.Time `json:"created_at" db:"created_at"`
+
+	// Joined fields
+	UserName  *string `json:"user_name,omitempty" db:"user_name"`
+	UserImage *string `json:"user_image,omitempty" db:"user_image"`
+}
+
+type CreateQuotationCommentReplyRequest struct {
+	ReplyText string `json:"reply_text" validate:"required"`
+}

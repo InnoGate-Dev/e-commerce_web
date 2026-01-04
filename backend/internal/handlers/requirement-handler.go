@@ -340,6 +340,8 @@ func (h *RequirementHandler) RegisterRequirementRoutes(router *mux.Router) {
 	router.HandleFunc("/requirements/{id}", h.DeleteRequirement).Methods("DELETE")
 	router.HandleFunc("/requirements/{id}/comments", h.GetRequirementComments).Methods("GET")
 	router.HandleFunc("/requirements/{id}/comments", h.AddRequirementComment).Methods("POST")
+	router.HandleFunc("/requirements/comments/{commentId}/replies", h.GetRequirementCommentReplies).Methods("GET")
+	router.HandleFunc("/requirements/comments/{commentId}/replies", h.AddRequirementCommentReply).Methods("POST")
 	router.HandleFunc("/customer/requirements", h.GetCustomerRequirements).Methods("GET")
 }
 
@@ -493,5 +495,86 @@ func (h *RequirementHandler) GetRequirementComments(w http.ResponseWriter, r *ht
 
 	sendJSONResponse(w, http.StatusOK, map[string]interface{}{
 		"comments": comments,
+	})
+}
+
+// AddRequirementCommentReply adds a reply to a requirement comment
+func (h *RequirementHandler) AddRequirementCommentReply(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value("user_id").(uuid.UUID)
+	if !ok {
+		sendErrorResponse(w, http.StatusUnauthorized, service.ErrUnauthorized, "Authentication required")
+		return
+	}
+
+	vars := mux.Vars(r)
+	commentIDStr, ok := vars["commentId"]
+	if !ok {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "Comment ID is required")
+		return
+	}
+
+	commentID, err := uuid.Parse(commentIDStr)
+	if err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid comment ID format")
+		return
+	}
+
+	var req domain.CreateRequirementCommentReplyRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
+		return
+	}
+
+	reply := &domain.RequirementCommentReply{
+		ID:        uuid.New(),
+		CommentID: commentID,
+		UserID:    userID,
+		ReplyText: req.ReplyText,
+	}
+
+	if err := h.requirementService.CreateCommentReply(r.Context(), reply); err != nil {
+		switch err {
+		case service.ErrInvalidInput:
+			sendErrorResponse(w, http.StatusBadRequest, err, "Reply text is required")
+		case service.ErrUserNotFound:
+			sendErrorResponse(w, http.StatusBadRequest, err, "User not found")
+		default:
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to create reply")
+		}
+		return
+	}
+
+	sendJSONResponse(w, http.StatusCreated, reply)
+}
+
+// GetRequirementCommentReplies retrieves replies for a comment
+func (h *RequirementHandler) GetRequirementCommentReplies(w http.ResponseWriter, r *http.Request) {
+	_, ok := r.Context().Value("user_id").(uuid.UUID)
+	if !ok {
+		sendErrorResponse(w, http.StatusUnauthorized, service.ErrUnauthorized, "Authentication required")
+		return
+	}
+
+	vars := mux.Vars(r)
+	commentIDStr, ok := vars["commentId"]
+	if !ok {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "Comment ID is required")
+		return
+	}
+
+	commentID, err := uuid.Parse(commentIDStr)
+	if err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid comment ID format")
+		return
+	}
+
+	replies, err := h.requirementService.GetCommentReplies(r.Context(), commentID)
+	if err != nil {
+		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to retrieve replies")
+		return
+	}
+
+	sendJSONResponse(w, http.StatusOK, map[string]interface{}{
+		"replies": replies,
 	})
 }
