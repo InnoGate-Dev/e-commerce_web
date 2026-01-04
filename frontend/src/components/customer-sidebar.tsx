@@ -58,7 +58,7 @@ const data = {
       icon: IconShoppingCart,
     },
     {
-      title: "My Wishlist",
+      title: "Cart & Wishlist",
       url: "/user/dashboard?section=wishlist",
       icon: IconHeart,
     },

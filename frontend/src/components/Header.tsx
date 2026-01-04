@@ -30,10 +30,9 @@ const Header = ({ fullWidth = false }: { fullWidth?: boolean }) => {
 
   const mainNavigation = [
     { name: "Home", href: "/" },
-    { name: "Groceries", href: "/groceries" },
-    { name: "Fashion", href: "/fashion" },
-    { name: "Properties", href: "/properties" },
-    { name: "Restaurants", href: "/restaurants" },
+    { name: "Explore Products", href: "/explore" },
+    { name: "Product Requirements", href: "/requirements" },
+    { name: "Business", href: "/business" },
   ];
 
   const isCurrentPage = (href: string) => {

@@ -17,6 +17,7 @@ import CustomerProfileSection from "@/pages/customerdash/CustomerProfileSection"
 import AccountSecuritySection from "@/pages/customerdash/AccountSecuritySection";
 import CustomerHelpSection from "@/pages/customerdash/CustomerHelpSection";
 import ShopList from "@/components/ShopList";
+import { Wishlist1 } from "@/components/wishlist1";
 import QuotationsSection from "@/pages/userdash/QuotationsSection";
 import RequirementsSection from "@/pages/userdash/RequirementsSection";
 import NotificationsSection from "@/pages/userdash/NotificationsSection";
@@ -80,6 +81,8 @@ export default function CustomerDashboard() {
         return "Requirements";
       case "cart":
         return "Shopping Cart";
+      case "wishlist":
+        return "Cart & Wishlist";
       case "reviews":
         return "My Reviews";
       case "addresses":
@@ -127,6 +130,8 @@ export default function CustomerDashboard() {
         return <RequirementsSection />;
       case "cart":
         return <CustomerCartSection />;
+      case "wishlist":
+        return <Wishlist1 />;
       case "reviews":
         return <CustomerReviewsSection />;
       case "addresses":
