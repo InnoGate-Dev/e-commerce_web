@@ -1,7 +1,7 @@
 import React from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Menu, X, User, Search, ChevronDown, Globe, LogOut, LayoutDashboard } from "lucide-react";
+import { Menu, X, User, Search, ChevronDown, Globe, LogOut, LayoutDashboard, ShoppingCart, Heart } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 
 const Header = ({ fullWidth = false }: { fullWidth?: boolean }) => {
@@ -12,7 +12,7 @@ const Header = ({ fullWidth = false }: { fullWidth?: boolean }) => {
   // Use React hooks directly at the top level
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, isAuthenticated, logout, isLoading } = useAuth();
+  const { user, isAuthenticated, logout } = useAuth();
 
   // Handle scroll effect for navbar
   React.useEffect(() => {
@@ -53,6 +53,16 @@ const Header = ({ fullWidth = false }: { fullWidth?: boolean }) => {
     await logout();
     navigate('/'); // Navigate to home after logout
   };
+
+  const handleCartClick = () => {
+    if (isAuthenticated) {
+      navigate("/cart");
+    } else {
+      navigate("/login");
+    }
+  };
+
+
 
   // Close user menu when clicking outside
   React.useEffect(() => {
@@ -149,6 +159,17 @@ const Header = ({ fullWidth = false }: { fullWidth?: boolean }) => {
 
             {/* Desktop Actions */}
             <div className="hidden lg:flex items-center space-x-6">
+              {/* Cart Icon - Always visible, handles auth redirect */}
+              <button
+                onClick={handleCartClick}
+                className="text-muted-foreground hover:text-foreground transition-colors relative"
+                title="Cart & Wishlist"
+              >
+                <ShoppingCart className="h-5 w-5" />
+              </button>
+
+          
+
               <div className="relative user-menu-container">
                 <Button
                   variant="ghost"
@@ -269,6 +290,19 @@ const Header = ({ fullWidth = false }: { fullWidth?: boolean }) => {
                   {item.name}
                 </button>
               ))}
+
+              <div className="border-t border-border my-2"></div>
+
+              <button
+                onClick={() => {
+                   handleCartClick();
+                   setIsMenuOpen(false);
+                }}
+                className="block w-full text-left px-3 py-2 rounded-md text-base font-medium text-muted-foreground hover:text-foreground hover:bg-accent"
+              >
+                <ShoppingCart className="h-5 w-5 mr-2 inline" />
+                Cart
+              </button>
 
               <div className="border-t border-border pt-4 mt-4">
                 {isAuthenticated && user ? (

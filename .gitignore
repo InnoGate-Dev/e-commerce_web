@@ -40,3 +40,4 @@ backend/vendor
 terraform/.terraform/
 terraform/.terraform.lock.hcl
 frontend/bun.lockb
+config.bat
