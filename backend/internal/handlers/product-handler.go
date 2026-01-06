@@ -57,6 +57,7 @@ func (h *ProductHandler) CreateProduct(w http.ResponseWriter, r *http.Request) {
 		RetailPrice:    req.RetailPrice,
 		WholesalePrice: req.WholesalePrice,
 		MinOrderQty:    req.MinOrderQty,
+		StockQuantity:  req.StockQuantity,
 		Description:    req.Description,
 		Images:         req.Images,
 	}
@@ -342,6 +343,9 @@ func (h *ProductHandler) UpdateProduct(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.MinOrderQty != nil {
 		updates["min_order_qty"] = *req.MinOrderQty
+	}
+	if req.StockQuantity != nil {
+		updates["stock_quantity"] = *req.StockQuantity
 	}
 	if req.Description != nil {
 		updates["description"] = *req.Description

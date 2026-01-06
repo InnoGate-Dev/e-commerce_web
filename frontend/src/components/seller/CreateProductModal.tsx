@@ -67,7 +67,9 @@ export default function CreateProductModal({
   const [description, setDescription] = useState("");
   const [retailPrice, setRetailPrice] = useState("");
   const [wholesalePrice, setWholesalePrice] = useState("");
+
   const [minOrderQty, setMinOrderQty] = useState("1");
+  const [stockQty, setStockQty] = useState("0");
   const [categoryId, setCategoryId] = useState("");
   const [images, setImages] = useState<File[]>([]);
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
@@ -380,6 +382,7 @@ export default function CreateProductModal({
           ? parseFloat(wholesalePrice)
           : undefined,
         min_order_qty: parseInt(minOrderQty),
+        stock_quantity: parseInt(stockQty),
         images: imageUrls,
         models: modelsData.length > 0 ? modelsData : undefined,
       };
@@ -408,6 +411,7 @@ export default function CreateProductModal({
       setRetailPrice("");
       setWholesalePrice("");
       setMinOrderQty("1");
+      setStockQty("0");
       setCategoryId("");
       setImages([]);
       setImagePreviews([]);
@@ -552,6 +556,18 @@ export default function CreateProductModal({
                   value={minOrderQty}
                   onChange={(e) => setMinOrderQty(e.target.value)}
                   required
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="stockQty">Stock Quantity</Label>
+                <Input
+                  id="stockQty"
+                  type="number"
+                  min="0"
+                  value={stockQty}
+                  onChange={(e) => setStockQty(e.target.value)}
+                  placeholder="0"
                 />
               </div>
 

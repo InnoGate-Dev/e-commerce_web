@@ -47,6 +47,7 @@ type Product struct {
 	RetailPrice    sql.NullString `json:"retail_price"`
 	WholesalePrice sql.NullString `json:"wholesale_price"`
 	MinOrderQty    sql.NullInt32  `json:"min_order_qty"`
+	StockQuantity  sql.NullInt32  `json:"stock_quantity"`
 	Description    sql.NullString `json:"description"`
 	Images         []string       `json:"images"`
 	CreatedAt      time.Time      `json:"created_at"`
@@ -56,9 +57,11 @@ type Product struct {
 type ProductModel struct {
 	ModelID          uuid.UUID      `json:"model_id"`
 	ProductID        uuid.UUID      `json:"product_id"`
+	ModelName        sql.NullString `json:"model_name"`
 	ModelDescription sql.NullString `json:"model_description"`
 	ModelRetailPrice sql.NullString `json:"model_retail_price"`
 	ModelWholeSale   sql.NullString `json:"model_whole_sale"`
+	StockQuantity    sql.NullInt32  `json:"stock_quantity"`
 	Images           []string       `json:"images"`
 	CreatedAt        time.Time      `json:"created_at"`
 	UpdatedAt        time.Time      `json:"updated_at"`

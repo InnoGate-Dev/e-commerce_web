@@ -226,7 +226,7 @@ func (r *quotationItemRepository) Update(ctx context.Context, id uuid.UUID, upda
 		return fmt.Errorf("no fields to update")
 	}
 
-	setClause += fmt.Sprintf(", updated_at = NOW()")
+	setClause += ", updated_at = NOW()"
 
 	query := fmt.Sprintf("UPDATE quotation_items SET %s WHERE id = $%d", setClause, argCount)
 	args = append(args, id)

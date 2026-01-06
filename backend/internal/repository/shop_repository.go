@@ -215,7 +215,7 @@ func (r *shopRepository) Update(ctx context.Context, id uuid.UUID, updates map[s
 		return fmt.Errorf("no fields to update")
 	}
 
-	setClause += fmt.Sprintf(", updated_at = NOW()")
+	setClause += ", updated_at = NOW()"
 
 	query := fmt.Sprintf("UPDATE shops SET %s WHERE id = $%d", setClause, argCount)
 	args = append(args, id)

@@ -30,10 +30,11 @@ interface Product {
   shop_id: string;
   seller_id: string;
   name: string;
-  category_id?: number;
+  category_id?: string;
   retail_price?: number;
   wholesale_price?: number;
   min_order_qty: number;
+  stock_quantity: number;
   description?: string;
   images: string[];
   created_at: string;
@@ -225,15 +226,21 @@ export default function ShopProducts({ shop, onBack }: ShopProductsProps) {
                 <div className="space-y-2">
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-muted-foreground">Retail:</span>
-                    <span className="font-semibold">{formatCurrency(product.retail_price)}</span>
+                    <span className="font-semibold">{formatCurrency(product.retail_price || 0)}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-muted-foreground">Wholesale:</span>
-                    <span className="font-semibold">{formatCurrency(product.wholesale_price)}</span>
+                    <span className="font-semibold">{formatCurrency(product.wholesale_price || 0)}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-muted-foreground">Min Order:</span>
                     <Badge variant="secondary">{product.min_order_qty}</Badge>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm text-muted-foreground">Stock:</span>
+                    <Badge variant={product.stock_quantity > 0 ? "outline" : "destructive"}>
+                      {product.stock_quantity}
+                    </Badge>
                   </div>
                   {product.category_name && (
                     <div className="flex justify-between items-center">

@@ -29,6 +29,7 @@ type Product struct {
 	AverageRating  *float64 `json:"average_rating,omitempty" db:"average_rating"`
 	ReviewCount    *int     `json:"review_count,omitempty" db:"review_count"`
 	ModelCount     *int     `json:"model_count,omitempty" db:"model_count"`
+	StockQuantity  int      `json:"stock_quantity" db:"stock_quantity"`
 }
 
 type CreateProductRequest struct {
@@ -38,6 +39,7 @@ type CreateProductRequest struct {
 	RetailPrice    *float64   `json:"retail_price,omitempty" validate:"omitempty,gt=0"`
 	WholesalePrice *float64   `json:"wholesale_price,omitempty" validate:"omitempty,gt=0"`
 	MinOrderQty    int        `json:"min_order_qty" validate:"min=1"`
+	StockQuantity  int        `json:"stock_quantity" validate:"min=0"`
 	Description    *string    `json:"description,omitempty"`
 	Images         []string   `json:"images,omitempty"`
 	Models         []CreateProductModelRequest `json:"models,omitempty"` // Product models/variants
@@ -49,6 +51,7 @@ type UpdateProductRequest struct {
 	RetailPrice    *float64   `json:"retail_price,omitempty" validate:"omitempty,gt=0"`
 	WholesalePrice *float64   `json:"wholesale_price,omitempty" validate:"omitempty,gt=0"`
 	MinOrderQty    *int       `json:"min_order_qty,omitempty" validate:"omitempty,min=1"`
+	StockQuantity  *int       `json:"stock_quantity,omitempty" validate:"omitempty,min=0"`
 	Description    *string    `json:"description,omitempty"`
 	Images         []string   `json:"images,omitempty"`
 }

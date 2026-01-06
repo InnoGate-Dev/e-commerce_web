@@ -111,6 +111,7 @@ const PRODUCT_DETAILS = {
     sale: 69.0,
     currency: "USD",
   },
+  stockQuantity: 15,
   hinges: {
     size: {
       label: "Select size",
@@ -224,9 +225,11 @@ const ProductDetail1 = ({ className }: ProductDetail1Props) => {
                       rate={PRODUCT_DETAILS.reviews.rate}
                       totalReviewers={PRODUCT_DETAILS.reviews.totalReviewers}
                     />
-                    <Badge variant="secondary">
-                      <CircleCheck />
-                      In Stock
+                    <Badge variant={PRODUCT_DETAILS.stockQuantity > 0 ? "secondary" : "destructive"}>
+                      <CircleCheck className="mr-1 h-3 w-3" />
+                      {PRODUCT_DETAILS.stockQuantity > 0 
+                        ? `${PRODUCT_DETAILS.stockQuantity} in stock` 
+                        : "Out of Stock"}
                     </Badge>
                   </div>
                 </div>

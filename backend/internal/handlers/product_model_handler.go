@@ -48,6 +48,7 @@ func (h *ProductModelHandler) CreateModel(w http.ResponseWriter, r *http.Request
 		ModelDescription:    req.ModelDescription,
 		ModelRetailPrice:    req.ModelRetailPrice,
 		ModelWholesalePrice: req.ModelWholesalePrice,
+		StockQuantity:       req.StockQuantity,
 		Images:              req.Images,
 	}
 
@@ -138,6 +139,10 @@ func (h *ProductModelHandler) UpdateModel(w http.ResponseWriter, r *http.Request
 	if req.ModelWholesalePrice != nil {
 		fmt.Printf("[ProductModelHandler.UpdateModel] Setting model_wholesale_price: %f\n", *req.ModelWholesalePrice)
 		updates["model_whole_sale"] = *req.ModelWholesalePrice
+	}
+	if req.StockQuantity != nil {
+		fmt.Printf("[ProductModelHandler.UpdateModel] Setting stock_quantity: %d\n", *req.StockQuantity)
+		updates["stock_quantity"] = *req.StockQuantity
 	}
 	if req.Images != nil {
 		fmt.Printf("[ProductModelHandler.UpdateModel] Setting images: %+v (type: %T)\n", req.Images, req.Images)
