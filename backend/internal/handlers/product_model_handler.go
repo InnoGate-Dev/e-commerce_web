@@ -1,8 +1,10 @@
 package handlers
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 
 	"ecommce-backend/internal/domain"
@@ -36,10 +38,30 @@ func (h *ProductModelHandler) CreateModel(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	var req domain.CreateProductModelRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+	// Read body for debugging
+	bodyBytes, err := io.ReadAll(r.Body)
+	if err != nil {
+		fmt.Printf("[CreateModel] ERROR: Failed to read request body: %v\n", err)
 		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
 		return
+	}
+	r.Body = io.NopCloser(bytes.NewBuffer(bodyBytes))
+	fmt.Printf("[CreateModel] RAW BODY: %s\n", string(bodyBytes))
+
+	var req domain.CreateProductModelRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		fmt.Printf("[CreateModel] ERROR: Failed to decode: %v\n", err)
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
+		return
+	}
+
+	fmt.Printf("[CreateModel] Received request for product_id: %s\n", productID)
+	fmt.Printf("[CreateModel] ModelName: %v\n", req.ModelName)
+	fmt.Printf("[CreateModel] ModelDescription: %v\n", req.ModelDescription)
+	fmt.Printf("[CreateModel] StockQuantity: %d\n", req.StockQuantity)
+	fmt.Printf("[CreateModel] Images count: %d\n", len(req.Images))
+	if len(req.Images) > 0 {
+		fmt.Printf("[CreateModel] Images: %v\n", req.Images)
 	}
 
 	model := &domain.ProductModel{
@@ -51,6 +73,9 @@ func (h *ProductModelHandler) CreateModel(w http.ResponseWriter, r *http.Request
 		StockQuantity:       req.StockQuantity,
 		Images:              req.Images,
 	}
+
+	fmt.Printf("[CreateModel] Created model struct - ModelName: %v, StockQuantity: %d, Images: %v\n", 
+		model.ModelName, model.StockQuantity, model.Images)
 
 	if err := h.modelService.Create(r.Context(), model); err != nil {
 		switch err {

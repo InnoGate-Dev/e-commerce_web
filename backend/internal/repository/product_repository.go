@@ -32,6 +32,9 @@ func (r *productRepository) Create(ctx context.Context, product *domain.Product)
 	`
 
 	product.ID = uuid.New()
+	fmt.Printf("[ProductRepo.Create] Inserting product - ID: %s, Name: %s\n", product.ID, product.Name)
+	fmt.Printf("[ProductRepo.Create] StockQuantity: %d, Images count: %d\n", product.StockQuantity, len(product.Images))
+	
 	err := r.db.QueryRowContext(ctx, query,
 		product.ID,
 		product.ShopID,
@@ -47,9 +50,11 @@ func (r *productRepository) Create(ctx context.Context, product *domain.Product)
 	).Scan(&product.ID, &product.CreatedAt, &product.UpdatedAt)
 
 	if err != nil {
+		fmt.Printf("[ProductRepo.Create] ERROR: Failed to insert: %v\n", err)
 		return fmt.Errorf("failed to create product: %w", err)
 	}
 
+	fmt.Printf("[ProductRepo.Create] SUCCESS: Product created with ID: %s\n", product.ID)
 	return nil
 }
 

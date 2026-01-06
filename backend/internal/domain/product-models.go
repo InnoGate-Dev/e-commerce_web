@@ -21,12 +21,12 @@ type ProductModel struct {
 }
 
 type CreateProductModelRequest struct {
-	ProductID           uuid.UUID `json:"product_id" validate:"required"`
+	ProductID           uuid.UUID `json:"product_id"`
 	ModelName           *string   `json:"model_name,omitempty"`
 	ModelDescription    *string   `json:"model_description,omitempty"`
 	ModelRetailPrice    *float64  `json:"model_retail_price,omitempty" validate:"omitempty,gt=0"`
 	ModelWholesalePrice *float64  `json:"model_wholesale_price,omitempty" validate:"omitempty,gt=0"`
-	StockQuantity       int       `json:"stock_quantity,omitempty"`
+	StockQuantity       int       `json:"stock_quantity"`
 	Images              []string  `json:"images,omitempty"`
 }
 
