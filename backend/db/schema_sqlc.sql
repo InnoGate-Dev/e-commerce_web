@@ -60,6 +60,7 @@ CREATE TABLE products (
     retail_price DECIMAL(10,2),
     wholesale_price DECIMAL(10,2),
     min_order_qty INTEGER DEFAULT 1,
+    stock_quantity INTEGER DEFAULT 0,
     description TEXT,
     images TEXT[], -- store URLs
     created_at TIMESTAMP WITH TIME ZONE NOT NULL,
@@ -72,9 +73,11 @@ CREATE TABLE products (
 CREATE TABLE product_models (
   model_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  model_name TEXT,
   model_description TEXT,
   model_retail_price DECIMAL(10,2),
   model_whole_sale DECIMAL(10,2),
+  stock_quantity INTEGER DEFAULT 0,
   images TEXT[],
   created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -213,3 +216,25 @@ CREATE TABLE requirement_comments (
 
 -- Add index for better performance
 CREATE INDEX idx_requirement_comments_requirement_id ON requirement_comments(requirement_id);
+
+-- Create requirement comment replies table
+CREATE TABLE requirement_comment_replies (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    comment_id UUID REFERENCES requirement_comments(id) ON DELETE CASCADE,
+    user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+    reply_text TEXT NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+-- Create quotation comment replies table
+CREATE TABLE quotation_comment_replies (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    comment_id UUID REFERENCES quotation_comments(id) ON DELETE CASCADE,
+    user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+    reply_text TEXT NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+-- Add indexes for better performance
+CREATE INDEX idx_requirement_comment_replies_comment_id ON requirement_comment_replies(comment_id);
+CREATE INDEX idx_quotation_comment_replies_comment_id ON quotation_comment_replies(comment_id);

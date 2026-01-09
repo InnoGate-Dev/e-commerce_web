@@ -20,9 +20,10 @@ type Requirement struct {
 }
 
 type CreateRequirementRequest struct {
-	Name        string  `json:"name" validate:"required"`
-	Description *string `json:"description,omitempty"`
-	Quantity    *int    `json:"quantity,omitempty" validate:"omitempty,gt=0"`
+	Name        string     `json:"name" validate:"required"`
+	Description *string    `json:"description,omitempty"`
+	Quantity    *int       `json:"quantity,omitempty" validate:"omitempty,gt=0"`
+	CreatedAt   *time.Time `json:"created_at,omitempty"`
 }
 
 type UpdateRequirementRequest struct {
@@ -45,4 +46,20 @@ type RequirementComment struct {
 
 type CreateRequirementCommentRequest struct {
 	Comment string `json:"comment" validate:"required"`
+}
+
+type RequirementCommentReply struct {
+	ID        uuid.UUID `json:"id" db:"id"`
+	CommentID uuid.UUID `json:"comment_id" db:"comment_id"`
+	UserID    uuid.UUID `json:"user_id" db:"user_id"`
+	ReplyText string    `json:"reply_text" db:"reply_text" validate:"required"`
+	CreatedAt time.Time `json:"created_at" db:"created_at"`
+
+	// Joined fields
+	UserName  *string `json:"user_name,omitempty" db:"user_name"`
+	UserImage *string `json:"user_image,omitempty" db:"user_image"`
+}
+
+type CreateRequirementCommentReplyRequest struct {
+	ReplyText string `json:"reply_text" validate:"required"`
 }

@@ -8,19 +8,17 @@ import Footer from "@/components/Footer";
 import Index from "@/pages/Index";
 import AboutUs from "@/pages/AboutUs";
 import ContactUs from "@/pages/ContactUs";
-import Groceries from "@/pages/Groceries";
-import Fashion from "@/pages/Fashion";
-import Properties from "@/pages/Properties";
-import Restaurants from "@/pages/Restaurants";
+import Explore from "@/pages/Explore";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
-import ProductDetail from "@/pages/ProductDetail";
+import Full_product_details from "@/pages/Full_product_details";
 import Cart from "@/pages/Cart";
 import NotFound from "@/pages/NotFound";
 import CustomerDashboard from "@/pages/customerdash/CustomerDashboard";
 import ProductShowcase from "./pages/ProductShowcase";
+import ProductRequirements from "@/pages/ProductRequirements";
+import Business from "@/pages/Business";
 import ProtectedRoute from "@/components/ProtectedRoute";
-import ShopList from "./components/ShopList";
 
 // Layout component for pages with Header and Footer
 function Layout() {
@@ -58,13 +56,12 @@ function App() {
                 <Route path="/" element={<Index />} />
                 <Route path="/about" element={<AboutUs />} />
                 <Route path="/contact" element={<ContactUs />} />
-                <Route path="/groceries" element={<Groceries />} />
-                <Route path="/fashion" element={<Fashion />} />
-                <Route path="/properties" element={<Properties />} />
-                <Route path="/restaurants" element={<Restaurants />} />
+                <Route path="/explore" element={<Explore />} />
+                <Route path="/requirements" element={<ProductRequirements />} />
+                <Route path="/business" element={<Business />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />
-                <Route path="/product/:id" element={<ProductDetail />} />
+                <Route path="/product/:id" element={<Full_product_details />} />
                 <Route path="/productshowcase" element={<ProductShowcase />} />
                 <Route path="/cart" element={<Cart />} />
                 <Route path="*" element={<NotFound />} />

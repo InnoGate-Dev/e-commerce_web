@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"time"
 
 	"ecommce-backend/internal/domain"
 	"ecommce-backend/internal/service"
@@ -39,6 +40,12 @@ func (h *RequirementHandler) CreateRequirement(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// Determine created_at time
+	createdAt := time.Now()
+	if req.CreatedAt != nil {
+		createdAt = *req.CreatedAt
+	}
+
 	// Create requirement domain object
 	requirement := &domain.Requirement{
 		ID:          uuid.New(),
@@ -46,6 +53,8 @@ func (h *RequirementHandler) CreateRequirement(w http.ResponseWriter, r *http.Re
 		Name:        req.Name,
 		Description: req.Description,
 		Quantity:    req.Quantity,
+		CreatedAt:   createdAt,
+		UpdatedAt:   time.Now(),
 	}
 
 	if err := h.requirementService.Create(r.Context(), requirement); err != nil {
@@ -138,12 +147,13 @@ func (h *RequirementHandler) GetCustomerRequirements(w http.ResponseWriter, r *h
 		return
 	}
 
-	// Check if user is a customer
-	userRole, ok := r.Context().Value("user_role").(string)
-	if !ok || userRole != "customer" {
-		sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "Only customers can access their requirements")
-		return
-	}
+	// Check if user is a customer - strict check removed to allow sellers/admins to also see their requirements
+	// if a seller posts a requirement, they should be able to see it.
+	// userRole, ok := r.Context().Value("user_role").(string)
+	// if !ok || userRole != "customer" {
+	// 	sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "Only customers can access their requirements")
+	// 	return
+	// }
 
 	// Parse pagination parameters
 	page := 1
@@ -237,10 +247,10 @@ func (h *RequirementHandler) UpdateRequirement(w http.ResponseWriter, r *http.Re
 		updates["name"] = *req.Name
 	}
 	if req.Description != nil {
-		updates["description"] = *req.Description
+		updates["description"] = req.Description
 	}
 	if req.Quantity != nil {
-		updates["quantity"] = *req.Quantity
+		updates["quantity"] = req.Quantity
 	}
 
 	if len(updates) == 0 {
@@ -330,6 +340,8 @@ func (h *RequirementHandler) RegisterRequirementRoutes(router *mux.Router) {
 	router.HandleFunc("/requirements/{id}", h.DeleteRequirement).Methods("DELETE")
 	router.HandleFunc("/requirements/{id}/comments", h.GetRequirementComments).Methods("GET")
 	router.HandleFunc("/requirements/{id}/comments", h.AddRequirementComment).Methods("POST")
+	router.HandleFunc("/requirements/comments/{commentId}/replies", h.GetRequirementCommentReplies).Methods("GET")
+	router.HandleFunc("/requirements/comments/{commentId}/replies", h.AddRequirementCommentReply).Methods("POST")
 	router.HandleFunc("/customer/requirements", h.GetCustomerRequirements).Methods("GET")
 }
 
@@ -483,5 +495,86 @@ func (h *RequirementHandler) GetRequirementComments(w http.ResponseWriter, r *ht
 
 	sendJSONResponse(w, http.StatusOK, map[string]interface{}{
 		"comments": comments,
+	})
+}
+
+// AddRequirementCommentReply adds a reply to a requirement comment
+func (h *RequirementHandler) AddRequirementCommentReply(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value("user_id").(uuid.UUID)
+	if !ok {
+		sendErrorResponse(w, http.StatusUnauthorized, service.ErrUnauthorized, "Authentication required")
+		return
+	}
+
+	vars := mux.Vars(r)
+	commentIDStr, ok := vars["commentId"]
+	if !ok {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "Comment ID is required")
+		return
+	}
+
+	commentID, err := uuid.Parse(commentIDStr)
+	if err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid comment ID format")
+		return
+	}
+
+	var req domain.CreateRequirementCommentReplyRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
+		return
+	}
+
+	reply := &domain.RequirementCommentReply{
+		ID:        uuid.New(),
+		CommentID: commentID,
+		UserID:    userID,
+		ReplyText: req.ReplyText,
+	}
+
+	if err := h.requirementService.CreateCommentReply(r.Context(), reply); err != nil {
+		switch err {
+		case service.ErrInvalidInput:
+			sendErrorResponse(w, http.StatusBadRequest, err, "Reply text is required")
+		case service.ErrUserNotFound:
+			sendErrorResponse(w, http.StatusBadRequest, err, "User not found")
+		default:
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to create reply")
+		}
+		return
+	}
+
+	sendJSONResponse(w, http.StatusCreated, reply)
+}
+
+// GetRequirementCommentReplies retrieves replies for a comment
+func (h *RequirementHandler) GetRequirementCommentReplies(w http.ResponseWriter, r *http.Request) {
+	_, ok := r.Context().Value("user_id").(uuid.UUID)
+	if !ok {
+		sendErrorResponse(w, http.StatusUnauthorized, service.ErrUnauthorized, "Authentication required")
+		return
+	}
+
+	vars := mux.Vars(r)
+	commentIDStr, ok := vars["commentId"]
+	if !ok {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "Comment ID is required")
+		return
+	}
+
+	commentID, err := uuid.Parse(commentIDStr)
+	if err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid comment ID format")
+		return
+	}
+
+	replies, err := h.requirementService.GetCommentReplies(r.Context(), commentID)
+	if err != nil {
+		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to retrieve replies")
+		return
+	}
+
+	sendJSONResponse(w, http.StatusOK, map[string]interface{}{
+		"replies": replies,
 	})
 }

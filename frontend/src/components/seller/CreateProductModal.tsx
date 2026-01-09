@@ -40,6 +40,7 @@ interface ProductModel {
   description: string;
   retailPrice: string;
   wholesalePrice: string;
+  stockQuantity: string;
   images: File[];
   imagePreviews: string[];
 }
@@ -67,7 +68,9 @@ export default function CreateProductModal({
   const [description, setDescription] = useState("");
   const [retailPrice, setRetailPrice] = useState("");
   const [wholesalePrice, setWholesalePrice] = useState("");
+
   const [minOrderQty, setMinOrderQty] = useState("1");
+  const [stockQty, setStockQty] = useState("0");
   const [categoryId, setCategoryId] = useState("");
   const [images, setImages] = useState<File[]>([]);
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
@@ -109,8 +112,8 @@ export default function CreateProductModal({
         setCategories(categoriesData);
       } else {
         const text = await response.text();
-        console.error("❌ Response not OK:", response.status);
-        console.error("❌ Response body:", text.substring(0, 200));
+        console.error("Response not OK:", response.status);
+        console.error("Response body:", text.substring(0, 200));
         toast.error("Failed to load categories");
       }
     } catch (error) {
@@ -206,6 +209,7 @@ export default function CreateProductModal({
         description: "",
         retailPrice: "",
         wholesalePrice: "",
+        stockQuantity: "0",
         images: [],
         imagePreviews: [],
       },
@@ -240,9 +244,14 @@ export default function CreateProductModal({
       const oldPreviews = models[modelIndex].imagePreviews || [];
       oldPreviews.forEach((url) => URL.revokeObjectURL(url));
 
-      // Set single image
-      updateModel(modelIndex, "images", [file]);
-      updateModel(modelIndex, "imagePreviews", [preview]);
+      // Update both fields simultaneously to avoid state overwrite issues
+      const newModels = [...models];
+      newModels[modelIndex] = { 
+        ...newModels[modelIndex], 
+        images: [file],
+        imagePreviews: [preview] 
+      };
+      setModels(newModels);
     }
   };
 
@@ -362,6 +371,7 @@ export default function CreateProductModal({
             model_wholesale_price: model.wholesalePrice
               ? parseFloat(model.wholesalePrice)
               : null,
+            stock_quantity: parseInt(model.stockQuantity || "0"),
             images: modelImageUrls,
           });
         }
@@ -380,6 +390,7 @@ export default function CreateProductModal({
           ? parseFloat(wholesalePrice)
           : undefined,
         min_order_qty: parseInt(minOrderQty),
+        stock_quantity: parseInt(stockQty),
         images: imageUrls,
         models: modelsData.length > 0 ? modelsData : undefined,
       };
@@ -408,6 +419,7 @@ export default function CreateProductModal({
       setRetailPrice("");
       setWholesalePrice("");
       setMinOrderQty("1");
+      setStockQty("0");
       setCategoryId("");
       setImages([]);
       setImagePreviews([]);
@@ -555,6 +567,18 @@ export default function CreateProductModal({
                 />
               </div>
 
+              <div className="space-y-2">
+                <Label htmlFor="stockQty">Stock Quantity</Label>
+                <Input
+                  id="stockQty"
+                  type="number"
+                  min="0"
+                  value={stockQty}
+                  onChange={(e) => setStockQty(e.target.value)}
+                  placeholder="0"
+                />
+              </div>
+
               {/* Image Upload */}
               <div className="space-y-2">
                 <Label>Product Images</Label>
@@ -678,7 +702,7 @@ export default function CreateProductModal({
                         />
                       </div>
 
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="grid grid-cols-3 gap-3">
                         <div>
                           <Label htmlFor={`model-retail-${modelIndex}`}>
                             Retail Price
@@ -728,6 +752,25 @@ export default function CreateProductModal({
                               placeholder="0.00"
                             />
                           </div>
+                        </div>
+                        <div>
+                          <Label htmlFor={`model-stock-${modelIndex}`}>
+                            Stock Qty
+                          </Label>
+                          <Input
+                            id={`model-stock-${modelIndex}`}
+                            type="number"
+                            min="0"
+                            value={model.stockQuantity}
+                            onChange={(e) =>
+                              updateModel(
+                                modelIndex,
+                                "stockQuantity",
+                                e.target.value,
+                              )
+                            }
+                            placeholder="0"
+                          />
                         </div>
                       </div>
 

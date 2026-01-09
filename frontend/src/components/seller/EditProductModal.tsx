@@ -27,6 +27,7 @@ interface Product {
   retail_price?: number;
   wholesale_price?: number;
   min_order_qty: number;
+  stock_quantity: number;
   description?: string;
   images: string[];
   created_at: string;
@@ -60,6 +61,7 @@ export default function EditProductModal({ open, onOpenChange, onSuccess, produc
   const [retailPrice, setRetailPrice] = useState("");
   const [wholesalePrice, setWholesalePrice] = useState("");
   const [minOrderQty, setMinOrderQty] = useState("1");
+  const [stockQty, setStockQty] = useState("0");
   const [categoryId, setCategoryId] = useState("");
   const [newImages, setNewImages] = useState<File[]>([]);
   const [newImagePreviews, setNewImagePreviews] = useState<string[]>([]);
@@ -106,6 +108,7 @@ export default function EditProductModal({ open, onOpenChange, onSuccess, produc
         setRetailPrice(product.retail_price?.toString() || "");
         setWholesalePrice(product.wholesale_price?.toString() || "");
         setMinOrderQty(product.min_order_qty?.toString() || "1");
+        setStockQty(product.stock_quantity?.toString() || "0");
         setExistingImages(product.images || []);
         
         // Set categoryId after a small delay to ensure Select is ready
@@ -267,6 +270,7 @@ export default function EditProductModal({ open, onOpenChange, onSuccess, produc
         retail_price: retailPrice ? parseFloat(retailPrice) : undefined,
         wholesale_price: wholesalePrice ? parseFloat(wholesalePrice) : undefined,
         min_order_qty: parseInt(minOrderQty),
+        stock_quantity: parseInt(stockQty),
         images: allImages,
       };
       
@@ -312,6 +316,7 @@ export default function EditProductModal({ open, onOpenChange, onSuccess, produc
     setRetailPrice("");
     setWholesalePrice("");
     setMinOrderQty("1");
+    setStockQty("0");
     setCategoryId("");
     setNewImages([]);
     setNewImagePreviews([]);

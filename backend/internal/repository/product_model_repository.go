@@ -31,12 +31,16 @@ func NewProductModelRepository(db *sql.DB) ProductModelRepository {
 func (r *productModelRepository) Create(ctx context.Context, model *domain.ProductModel) error {
 	query := `
 		INSERT INTO product_models (model_id, product_id, model_name, model_description, model_retail_price, 
-		                            model_whole_sale, images, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
+		                            model_whole_sale, stock_quantity, images, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
 		RETURNING model_id, created_at, updated_at
 	`
 
 	model.ModelID = uuid.New()
+	fmt.Printf("[ProductModelRepo.Create] Inserting model - ModelID: %s, ProductID: %s\n", model.ModelID, model.ProductID)
+	fmt.Printf("[ProductModelRepo.Create] ModelName: %v, StockQuantity: %d\n", model.ModelName, model.StockQuantity)
+	fmt.Printf("[ProductModelRepo.Create] Images count: %d, Images: %v\n", len(model.Images), model.Images)
+	
 	err := r.db.QueryRowContext(ctx, query,
 		model.ModelID,
 		model.ProductID,
@@ -44,20 +48,23 @@ func (r *productModelRepository) Create(ctx context.Context, model *domain.Produ
 		model.ModelDescription,
 		model.ModelRetailPrice,
 		model.ModelWholesalePrice,
+		model.StockQuantity,
 		pq.Array(model.Images),
 	).Scan(&model.ModelID, &model.CreatedAt, &model.UpdatedAt)
 
 	if err != nil {
+		fmt.Printf("[ProductModelRepo.Create] ERROR: Failed to insert: %v\n", err)
 		return fmt.Errorf("failed to create product model: %w", err)
 	}
 
+	fmt.Printf("[ProductModelRepo.Create] SUCCESS: Model created with ID: %s\n", model.ModelID)
 	return nil
 }
 
 func (r *productModelRepository) GetByProductID(ctx context.Context, productID uuid.UUID) ([]*domain.ProductModel, error) {
 	query := `
 		SELECT model_id, product_id, model_name, model_description, model_retail_price, 
-		       model_whole_sale, images, created_at, updated_at
+		       model_whole_sale, stock_quantity, images, created_at, updated_at
 		FROM product_models
 		WHERE product_id = $1
 		ORDER BY created_at ASC
@@ -80,6 +87,7 @@ func (r *productModelRepository) GetByProductID(ctx context.Context, productID u
 			&model.ModelDescription,
 			&model.ModelRetailPrice,
 			&model.ModelWholesalePrice,
+			&model.StockQuantity,
 			&images,
 			&model.CreatedAt,
 			&model.UpdatedAt,
@@ -97,7 +105,7 @@ func (r *productModelRepository) GetByProductID(ctx context.Context, productID u
 func (r *productModelRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.ProductModel, error) {
 	query := `
 		SELECT model_id, product_id, model_name, model_description, model_retail_price, 
-		       model_whole_sale, images, created_at, updated_at
+		       model_whole_sale, stock_quantity, images, created_at, updated_at
 		FROM product_models
 		WHERE model_id = $1
 	`
@@ -111,6 +119,7 @@ func (r *productModelRepository) GetByID(ctx context.Context, id uuid.UUID) (*do
 		&model.ModelDescription,
 		&model.ModelRetailPrice,
 		&model.ModelWholesalePrice,
+		&model.StockQuantity,
 		&images,
 		&model.CreatedAt,
 		&model.UpdatedAt,
@@ -141,40 +150,40 @@ func (r *productModelRepository) Update(ctx context.Context, id uuid.UUID, updat
 		}
 		setClause += fmt.Sprintf("%s = $%d", key, argCount)
 		
-		// Handle PostgreSQL array types properly
-		if key == "images" {
-			fmt.Printf("[ProductModelRepository.Update] Processing images field, type: %T, value: %+v\n", value, value)
-			switch v := value.(type) {
-			case []string:
-				fmt.Printf("[ProductModelRepository.Update] Converting []string to pq.Array: %v\n", v)
-				args = append(args, pq.Array(v))
-			case []interface{}:
-				// Convert []interface{} to []string
-				stringSlice := make([]string, 0, len(v))
-				for _, item := range v {
-					if str, ok := item.(string); ok {
-						stringSlice = append(stringSlice, str)
-					}
+	// Handle PostgreSQL array types properly
+	if key == "images" {
+		fmt.Printf("[ProductModelRepository.Update] Processing images field, type: %T, value: %+v\n", value, value)
+		switch v := value.(type) {
+		case []string:
+			fmt.Printf("[ProductModelRepository.Update] Converting []string to pq.Array: %v\n", v)
+			args = append(args, pq.Array(v))
+		case []interface{}:
+			// Convert []interface{} to []string
+			stringSlice := make([]string, 0, len(v))
+			for _, item := range v {
+				if str, ok := item.(string); ok {
+					stringSlice = append(stringSlice, str)
 				}
-				fmt.Printf("[ProductModelRepository.Update] Converted []interface{} to []string: %v\n", stringSlice)
-				args = append(args, pq.Array(stringSlice))
-			default:
-				fmt.Printf("[ProductModelRepository.Update] Using value as-is for images\n")
-				args = append(args, value)
 			}
-		} else {
+			fmt.Printf("[ProductModelRepository.Update] Converted []interface{} to []string: %v\n", stringSlice)
+			args = append(args, pq.Array(stringSlice))
+		default:
+			fmt.Printf("[ProductModelRepository.Update] Using value as-is for images\n")
 			args = append(args, value)
 		}
-		argCount++
+	} else {
+		args = append(args, value)
 	}
+	argCount++
+}
 
-	if len(args) == 0 {
-		return fmt.Errorf("no fields to update")
-	}
+if len(args) == 0 {
+	return fmt.Errorf("no fields to update")
+}
 
-	setClause += fmt.Sprintf(", updated_at = NOW()")
-	
-	query := fmt.Sprintf("UPDATE product_models SET %s WHERE model_id = $%d", setClause, argCount)
+setClause += ", updated_at = NOW()"
+
+query := fmt.Sprintf("UPDATE product_models SET %s WHERE model_id = $%d", setClause, argCount)
 	args = append(args, id)
 	
 	fmt.Printf("[ProductModelRepository.Update] SQL Query: %s\n", query)

@@ -56,6 +56,8 @@ type QuotationRepository interface {
 	Delete(ctx context.Context, id uuid.UUID) error
 	CreateComment(ctx context.Context, comment *domain.QuotationComment) error
 	GetComments(ctx context.Context, quotationID uuid.UUID) ([]*domain.QuotationComment, error)
+	CreateCommentReply(ctx context.Context, reply *domain.QuotationCommentReply) error
+	GetCommentReplies(ctx context.Context, commentID uuid.UUID) ([]*domain.QuotationCommentReply, error)
 }
 
 type OrderRepository interface {
@@ -84,6 +86,8 @@ type RequirementRepository interface {
 	Delete(ctx context.Context, id uuid.UUID) error
 	CreateComment(ctx context.Context, comment *domain.RequirementComment) error
 	GetComments(ctx context.Context, requirementID uuid.UUID) ([]*domain.RequirementComment, error)
+	CreateCommentReply(ctx context.Context, reply *domain.RequirementCommentReply) error
+	GetCommentReplies(ctx context.Context, commentID uuid.UUID) ([]*domain.RequirementCommentReply, error)
 }
 
 type ShopRepository interface {

@@ -88,9 +88,9 @@ func (s *ProductService) createProductInTransaction(ctx context.Context, tx *sql
 	query := `
 		INSERT INTO products (
 			id, shop_id, seller_id, name, category_id, retail_price, 
-			wholesale_price, min_order_qty, description, images, 
+			wholesale_price, min_order_qty, stock_quantity, description, images, 
 			created_at, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 	`
 
 	_, err := tx.ExecContext(ctx, query,
@@ -102,6 +102,7 @@ func (s *ProductService) createProductInTransaction(ctx context.Context, tx *sql
 		product.RetailPrice,
 		product.WholesalePrice,
 		product.MinOrderQty,
+		product.StockQuantity,
 		product.Description,
 		pq.Array(product.Images),
 		product.CreatedAt,
@@ -115,17 +116,19 @@ func (s *ProductService) createProductInTransaction(ctx context.Context, tx *sql
 func (s *ProductService) createProductModelInTransaction(ctx context.Context, tx *sql.Tx, model *domain.ProductModel) error {
 	query := `
 		INSERT INTO product_models (
-			model_id, product_id, model_description, model_retail_price, 
-			model_whole_sale, images, created_at, updated_at
-		) VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
+			model_id, product_id, model_name, model_description, model_retail_price, 
+			model_whole_sale, stock_quantity, images, created_at, updated_at
+		) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
 	`
 
 	_, err := tx.ExecContext(ctx, query,
 		model.ModelID,
 		model.ProductID,
+		model.ModelName,
 		model.ModelDescription,
 		model.ModelRetailPrice,
 		model.ModelWholesalePrice,
+		model.StockQuantity,
 		pq.Array(model.Images),
 	)
 

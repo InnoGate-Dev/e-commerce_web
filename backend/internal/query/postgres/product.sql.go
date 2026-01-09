@@ -65,12 +65,13 @@ INSERT INTO products (
     retail_price,
     wholesale_price,
     min_order_qty,
+    stock_quantity,
     description,
     images,
     created_at,
     updated_at
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-RETURNING id, seller_id, shop_id, name, category_id, retail_price, wholesale_price, min_order_qty, description, images, created_at, updated_at
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+RETURNING id, seller_id, shop_id, name, category_id, retail_price, wholesale_price, min_order_qty, stock_quantity, description, images, created_at, updated_at
 `
 
 type CreateProductParams struct {
@@ -80,6 +81,7 @@ type CreateProductParams struct {
 	RetailPrice    sql.NullString `json:"retail_price"`
 	WholesalePrice sql.NullString `json:"wholesale_price"`
 	MinOrderQty    sql.NullInt32  `json:"min_order_qty"`
+	StockQuantity  sql.NullInt32  `json:"stock_quantity"`
 	Description    sql.NullString `json:"description"`
 	Images         []string       `json:"images"`
 	CreatedAt      time.Time      `json:"created_at"`
@@ -94,6 +96,7 @@ func (q *Queries) CreateProduct(ctx context.Context, arg CreateProductParams) (P
 		arg.RetailPrice,
 		arg.WholesalePrice,
 		arg.MinOrderQty,
+		arg.StockQuantity,
 		arg.Description,
 		pq.Array(arg.Images),
 		arg.CreatedAt,
@@ -109,6 +112,7 @@ func (q *Queries) CreateProduct(ctx context.Context, arg CreateProductParams) (P
 		&i.RetailPrice,
 		&i.WholesalePrice,
 		&i.MinOrderQty,
+		&i.StockQuantity,
 		&i.Description,
 		pq.Array(&i.Images),
 		&i.CreatedAt,
@@ -128,7 +132,7 @@ func (q *Queries) DeleteProduct(ctx context.Context, id uuid.UUID) error {
 
 const getAllProducts = `-- name: GetAllProducts :many
 SELECT
-    p.id, p.seller_id, p.shop_id, p.name, p.category_id, p.retail_price, p.wholesale_price, p.min_order_qty, p.description, p.images, p.created_at, p.updated_at,
+    p.id, p.seller_id, p.shop_id, p.name, p.category_id, p.retail_price, p.wholesale_price, p.min_order_qty, p.stock_quantity, p.description, p.images, p.created_at, p.updated_at,
     c.name as category_name,
     u.name as seller_name,
     COALESCE(AVG(pr.rating), 0) as average_rating,
@@ -167,6 +171,7 @@ type GetAllProductsRow struct {
 	RetailPrice    sql.NullString `json:"retail_price"`
 	WholesalePrice sql.NullString `json:"wholesale_price"`
 	MinOrderQty    sql.NullInt32  `json:"min_order_qty"`
+	StockQuantity  sql.NullInt32  `json:"stock_quantity"`
 	Description    sql.NullString `json:"description"`
 	Images         []string       `json:"images"`
 	CreatedAt      time.Time      `json:"created_at"`
@@ -203,6 +208,7 @@ func (q *Queries) GetAllProducts(ctx context.Context, arg GetAllProductsParams) 
 			&i.RetailPrice,
 			&i.WholesalePrice,
 			&i.MinOrderQty,
+			&i.StockQuantity,
 			&i.Description,
 			pq.Array(&i.Images),
 			&i.CreatedAt,
@@ -227,7 +233,7 @@ func (q *Queries) GetAllProducts(ctx context.Context, arg GetAllProductsParams) 
 
 const getPopularProducts = `-- name: GetPopularProducts :many
 SELECT
-    p.id, p.seller_id, p.shop_id, p.name, p.category_id, p.retail_price, p.wholesale_price, p.min_order_qty, p.description, p.images, p.created_at, p.updated_at,
+    p.id, p.seller_id, p.shop_id, p.name, p.category_id, p.retail_price, p.wholesale_price, p.min_order_qty, p.stock_quantity, p.description, p.images, p.created_at, p.updated_at,
     c.name as category_name,
     u.name as seller_name,
     COUNT(pr.id)::int as review_count,
@@ -252,6 +258,7 @@ type GetPopularProductsRow struct {
 	RetailPrice    sql.NullString `json:"retail_price"`
 	WholesalePrice sql.NullString `json:"wholesale_price"`
 	MinOrderQty    sql.NullInt32  `json:"min_order_qty"`
+	StockQuantity  sql.NullInt32  `json:"stock_quantity"`
 	Description    sql.NullString `json:"description"`
 	Images         []string       `json:"images"`
 	CreatedAt      time.Time      `json:"created_at"`
@@ -280,6 +287,7 @@ func (q *Queries) GetPopularProducts(ctx context.Context, limit int32) ([]GetPop
 			&i.RetailPrice,
 			&i.WholesalePrice,
 			&i.MinOrderQty,
+			&i.StockQuantity,
 			&i.Description,
 			pq.Array(&i.Images),
 			&i.CreatedAt,
@@ -304,7 +312,7 @@ func (q *Queries) GetPopularProducts(ctx context.Context, limit int32) ([]GetPop
 
 const getProductByID = `-- name: GetProductByID :one
 SELECT
-    p.id, p.seller_id, p.shop_id, p.name, p.category_id, p.retail_price, p.wholesale_price, p.min_order_qty, p.description, p.images, p.created_at, p.updated_at,
+    p.id, p.seller_id, p.shop_id, p.name, p.category_id, p.retail_price, p.wholesale_price, p.min_order_qty, p.stock_quantity, p.description, p.images, p.created_at, p.updated_at,
     c.name as category_name,
     u.name as seller_name,
     COALESCE(AVG(pr.rating), 0) as average_rating,
@@ -326,6 +334,7 @@ type GetProductByIDRow struct {
 	RetailPrice    sql.NullString `json:"retail_price"`
 	WholesalePrice sql.NullString `json:"wholesale_price"`
 	MinOrderQty    sql.NullInt32  `json:"min_order_qty"`
+	StockQuantity  sql.NullInt32  `json:"stock_quantity"`
 	Description    sql.NullString `json:"description"`
 	Images         []string       `json:"images"`
 	CreatedAt      time.Time      `json:"created_at"`
@@ -348,6 +357,7 @@ func (q *Queries) GetProductByID(ctx context.Context, id uuid.UUID) (GetProductB
 		&i.RetailPrice,
 		&i.WholesalePrice,
 		&i.MinOrderQty,
+		&i.StockQuantity,
 		&i.Description,
 		pq.Array(&i.Images),
 		&i.CreatedAt,
@@ -460,7 +470,7 @@ func (q *Queries) GetProductStatsByCategory(ctx context.Context) ([]GetProductSt
 
 const getProductsByPriceRange = `-- name: GetProductsByPriceRange :many
 SELECT
-    p.id, p.seller_id, p.shop_id, p.name, p.category_id, p.retail_price, p.wholesale_price, p.min_order_qty, p.description, p.images, p.created_at, p.updated_at,
+    p.id, p.seller_id, p.shop_id, p.name, p.category_id, p.retail_price, p.wholesale_price, p.min_order_qty, p.stock_quantity, p.description, p.images, p.created_at, p.updated_at,
     c.name as category_name,
     u.name as seller_name
 FROM products p
@@ -487,6 +497,7 @@ type GetProductsByPriceRangeRow struct {
 	RetailPrice    sql.NullString `json:"retail_price"`
 	WholesalePrice sql.NullString `json:"wholesale_price"`
 	MinOrderQty    sql.NullInt32  `json:"min_order_qty"`
+	StockQuantity  sql.NullInt32  `json:"stock_quantity"`
 	Description    sql.NullString `json:"description"`
 	Images         []string       `json:"images"`
 	CreatedAt      time.Time      `json:"created_at"`
@@ -518,6 +529,7 @@ func (q *Queries) GetProductsByPriceRange(ctx context.Context, arg GetProductsBy
 			&i.RetailPrice,
 			&i.WholesalePrice,
 			&i.MinOrderQty,
+			&i.StockQuantity,
 			&i.Description,
 			pq.Array(&i.Images),
 			&i.CreatedAt,
@@ -540,7 +552,7 @@ func (q *Queries) GetProductsByPriceRange(ctx context.Context, arg GetProductsBy
 
 const getProductsBySeller = `-- name: GetProductsBySeller :many
 SELECT
-    p.id, p.seller_id, p.shop_id, p.name, p.category_id, p.retail_price, p.wholesale_price, p.min_order_qty, p.description, p.images, p.created_at, p.updated_at,
+    p.id, p.seller_id, p.shop_id, p.name, p.category_id, p.retail_price, p.wholesale_price, p.min_order_qty, p.stock_quantity, p.description, p.images, p.created_at, p.updated_at,
     c.name as category_name,
     COALESCE(AVG(pr.rating), 0) as average_rating,
     COUNT(pr.id)::int as review_count
@@ -568,6 +580,7 @@ type GetProductsBySellerRow struct {
 	RetailPrice    sql.NullString `json:"retail_price"`
 	WholesalePrice sql.NullString `json:"wholesale_price"`
 	MinOrderQty    sql.NullInt32  `json:"min_order_qty"`
+	StockQuantity  sql.NullInt32  `json:"stock_quantity"`
 	Description    sql.NullString `json:"description"`
 	Images         []string       `json:"images"`
 	CreatedAt      time.Time      `json:"created_at"`
@@ -595,6 +608,7 @@ func (q *Queries) GetProductsBySeller(ctx context.Context, arg GetProductsBySell
 			&i.RetailPrice,
 			&i.WholesalePrice,
 			&i.MinOrderQty,
+			&i.StockQuantity,
 			&i.Description,
 			pq.Array(&i.Images),
 			&i.CreatedAt,
@@ -618,7 +632,7 @@ func (q *Queries) GetProductsBySeller(ctx context.Context, arg GetProductsBySell
 
 const getProducutsByShop = `-- name: GetProducutsByShop :many
 SELECT
-    p.id, p.seller_id, p.shop_id, p.name, p.category_id, p.retail_price, p.wholesale_price, p.min_order_qty, p.description, p.images, p.created_at, p.updated_at,
+    p.id, p.seller_id, p.shop_id, p.name, p.category_id, p.retail_price, p.wholesale_price, p.min_order_qty, p.stock_quantity, p.description, p.images, p.created_at, p.updated_at,
     c.name as category_name,
     s.shop_name,
     COALESCE(AVG(pr.rating), 0) as average_rating,
@@ -648,6 +662,7 @@ type GetProducutsByShopRow struct {
 	RetailPrice    sql.NullString `json:"retail_price"`
 	WholesalePrice sql.NullString `json:"wholesale_price"`
 	MinOrderQty    sql.NullInt32  `json:"min_order_qty"`
+	StockQuantity  sql.NullInt32  `json:"stock_quantity"`
 	Description    sql.NullString `json:"description"`
 	Images         []string       `json:"images"`
 	CreatedAt      time.Time      `json:"created_at"`
@@ -676,6 +691,7 @@ func (q *Queries) GetProducutsByShop(ctx context.Context, arg GetProducutsByShop
 			&i.RetailPrice,
 			&i.WholesalePrice,
 			&i.MinOrderQty,
+			&i.StockQuantity,
 			&i.Description,
 			pq.Array(&i.Images),
 			&i.CreatedAt,
@@ -700,7 +716,7 @@ func (q *Queries) GetProducutsByShop(ctx context.Context, arg GetProducutsByShop
 
 const getRecentProducts = `-- name: GetRecentProducts :many
 SELECT
-    p.id, p.seller_id, p.shop_id, p.name, p.category_id, p.retail_price, p.wholesale_price, p.min_order_qty, p.description, p.images, p.created_at, p.updated_at,
+    p.id, p.seller_id, p.shop_id, p.name, p.category_id, p.retail_price, p.wholesale_price, p.min_order_qty, p.stock_quantity, p.description, p.images, p.created_at, p.updated_at,
     c.name as category_name,
     u.name as seller_name,
     COALESCE(AVG(pr.rating), 0) as average_rating,
@@ -723,6 +739,7 @@ type GetRecentProductsRow struct {
 	RetailPrice    sql.NullString `json:"retail_price"`
 	WholesalePrice sql.NullString `json:"wholesale_price"`
 	MinOrderQty    sql.NullInt32  `json:"min_order_qty"`
+	StockQuantity  sql.NullInt32  `json:"stock_quantity"`
 	Description    sql.NullString `json:"description"`
 	Images         []string       `json:"images"`
 	CreatedAt      time.Time      `json:"created_at"`
@@ -751,6 +768,7 @@ func (q *Queries) GetRecentProducts(ctx context.Context, limit int32) ([]GetRece
 			&i.RetailPrice,
 			&i.WholesalePrice,
 			&i.MinOrderQty,
+			&i.StockQuantity,
 			&i.Description,
 			pq.Array(&i.Images),
 			&i.CreatedAt,
@@ -775,7 +793,7 @@ func (q *Queries) GetRecentProducts(ctx context.Context, limit int32) ([]GetRece
 
 const getTopRatedProducts = `-- name: GetTopRatedProducts :many
 SELECT
-    p.id, p.seller_id, p.shop_id, p.name, p.category_id, p.retail_price, p.wholesale_price, p.min_order_qty, p.description, p.images, p.created_at, p.updated_at,
+    p.id, p.seller_id, p.shop_id, p.name, p.category_id, p.retail_price, p.wholesale_price, p.min_order_qty, p.stock_quantity, p.description, p.images, p.created_at, p.updated_at,
     c.name as category_name,
     u.name as seller_name,
     COALESCE(AVG(pr.rating), 0) as average_rating,
@@ -804,6 +822,7 @@ type GetTopRatedProductsRow struct {
 	RetailPrice    sql.NullString `json:"retail_price"`
 	WholesalePrice sql.NullString `json:"wholesale_price"`
 	MinOrderQty    sql.NullInt32  `json:"min_order_qty"`
+	StockQuantity  sql.NullInt32  `json:"stock_quantity"`
 	Description    sql.NullString `json:"description"`
 	Images         []string       `json:"images"`
 	CreatedAt      time.Time      `json:"created_at"`
@@ -832,6 +851,7 @@ func (q *Queries) GetTopRatedProducts(ctx context.Context, arg GetTopRatedProduc
 			&i.RetailPrice,
 			&i.WholesalePrice,
 			&i.MinOrderQty,
+			&i.StockQuantity,
 			&i.Description,
 			pq.Array(&i.Images),
 			&i.CreatedAt,
@@ -856,7 +876,7 @@ func (q *Queries) GetTopRatedProducts(ctx context.Context, arg GetTopRatedProduc
 
 const searchProductsAdvanced = `-- name: SearchProductsAdvanced :many
 SELECT
-    p.id, p.seller_id, p.shop_id, p.name, p.category_id, p.retail_price, p.wholesale_price, p.min_order_qty, p.description, p.images, p.created_at, p.updated_at,
+    p.id, p.seller_id, p.shop_id, p.name, p.category_id, p.retail_price, p.wholesale_price, p.min_order_qty, p.stock_quantity, p.description, p.images, p.created_at, p.updated_at,
     c.name as category_name,
     u.name as seller_name,
     COALESCE(AVG(pr.rating), 0) as average_rating,
@@ -909,6 +929,7 @@ type SearchProductsAdvancedRow struct {
 	RetailPrice    sql.NullString `json:"retail_price"`
 	WholesalePrice sql.NullString `json:"wholesale_price"`
 	MinOrderQty    sql.NullInt32  `json:"min_order_qty"`
+	StockQuantity  sql.NullInt32  `json:"stock_quantity"`
 	Description    sql.NullString `json:"description"`
 	Images         []string       `json:"images"`
 	CreatedAt      time.Time      `json:"created_at"`
@@ -949,6 +970,7 @@ func (q *Queries) SearchProductsAdvanced(ctx context.Context, arg SearchProducts
 			&i.RetailPrice,
 			&i.WholesalePrice,
 			&i.MinOrderQty,
+			&i.StockQuantity,
 			&i.Description,
 			pq.Array(&i.Images),
 			&i.CreatedAt,
@@ -978,9 +1000,10 @@ SET name = COALESCE($2, name),
     retail_price = COALESCE($4, retail_price),
     wholesale_price = COALESCE($5, wholesale_price),
     min_order_qty = COALESCE($6, min_order_qty),
-    description = COALESCE($7, description),
-    images = COALESCE($8, images),
-    updated_at = $9
+    stock_quantity = COALESCE($7, stock_quantity),
+    description = COALESCE($8, description),
+    images = COALESCE($9, images),
+    updated_at = $10
 WHERE id = $1
 `
 
@@ -991,6 +1014,7 @@ type UpdateProductParams struct {
 	RetailPrice    sql.NullString `json:"retail_price"`
 	WholesalePrice sql.NullString `json:"wholesale_price"`
 	MinOrderQty    sql.NullInt32  `json:"min_order_qty"`
+	StockQuantity  sql.NullInt32  `json:"stock_quantity"`
 	Description    sql.NullString `json:"description"`
 	Images         []string       `json:"images"`
 	UpdatedAt      time.Time      `json:"updated_at"`
@@ -1004,6 +1028,7 @@ func (q *Queries) UpdateProduct(ctx context.Context, arg UpdateProductParams) er
 		arg.RetailPrice,
 		arg.WholesalePrice,
 		arg.MinOrderQty,
+		arg.StockQuantity,
 		arg.Description,
 		pq.Array(arg.Images),
 		arg.UpdatedAt,

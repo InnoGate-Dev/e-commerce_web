@@ -26,12 +26,15 @@ func NewProductRepository(db *sql.DB) ProductRepository {
 func (r *productRepository) Create(ctx context.Context, product *domain.Product) error {
 	query := `
 		INSERT INTO products (id, shop_id, seller_id, name, category_id, retail_price, wholesale_price,
-		                      min_order_qty, description, images, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NOW(), NOW())
+		                      min_order_qty, stock_quantity, description, images, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, NOW(), NOW())
 		RETURNING id, created_at, updated_at
 	`
 
 	product.ID = uuid.New()
+	fmt.Printf("[ProductRepo.Create] Inserting product - ID: %s, Name: %s\n", product.ID, product.Name)
+	fmt.Printf("[ProductRepo.Create] StockQuantity: %d, Images count: %d\n", product.StockQuantity, len(product.Images))
+	
 	err := r.db.QueryRowContext(ctx, query,
 		product.ID,
 		product.ShopID,
@@ -41,14 +44,17 @@ func (r *productRepository) Create(ctx context.Context, product *domain.Product)
 		product.RetailPrice,
 		product.WholesalePrice,
 		product.MinOrderQty,
+		product.StockQuantity,
 		product.Description,
 		pq.Array(product.Images),
 	).Scan(&product.ID, &product.CreatedAt, &product.UpdatedAt)
 
 	if err != nil {
+		fmt.Printf("[ProductRepo.Create] ERROR: Failed to insert: %v\n", err)
 		return fmt.Errorf("failed to create product: %w", err)
 	}
 
+	fmt.Printf("[ProductRepo.Create] SUCCESS: Product created with ID: %s\n", product.ID)
 	return nil
 }
 
@@ -56,7 +62,7 @@ func (r *productRepository) Create(ctx context.Context, product *domain.Product)
 func (r *productRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Product, error) {
 	query := `
 		SELECT p.id, p.shop_id, p.seller_id, p.name, p.category_id, p.retail_price, p.wholesale_price,
-		       p.min_order_qty, p.description, p.images, p.created_at, p.updated_at,
+		       p.min_order_qty, p.stock_quantity, p.description, p.images, p.created_at, p.updated_at,
 		       c.name as category_name, s.shop_name, u.name as seller_name,
 		       COALESCE(AVG(pr.rating), 0) as average_rating, COUNT(DISTINCT pr.id) as review_count,
 		       COUNT(DISTINCT pm.model_id) as model_count
@@ -85,6 +91,7 @@ func (r *productRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.
 		&product.RetailPrice,
 		&product.WholesalePrice,
 		&product.MinOrderQty,
+		&product.StockQuantity,
 		&product.Description,
 		&product.Images,
 		&product.CreatedAt,
@@ -135,7 +142,7 @@ func (r *productRepository) GetAll(ctx context.Context, filter domain.ProductFil
 	// Build query with filters
 	query := `
 		SELECT p.id, p.shop_id, p.seller_id, p.name, p.category_id, p.retail_price, p.wholesale_price,
-		       p.min_order_qty, p.description, p.images, p.created_at, p.updated_at,
+		       p.min_order_qty, p.stock_quantity, p.description, p.images, p.created_at, p.updated_at,
 		       c.name as category_name, s.shop_name, u.name as seller_name,
 		       COALESCE(AVG(pr.rating), 0) as average_rating, COUNT(DISTINCT pr.id) as review_count,
 		       COUNT(DISTINCT pm.model_id) as model_count
@@ -241,6 +248,7 @@ func (r *productRepository) GetAll(ctx context.Context, filter domain.ProductFil
 			&product.RetailPrice,
 			&product.WholesalePrice,
 			&product.MinOrderQty,
+			&product.StockQuantity,
 			&product.Description,
 			&product.Images,
 			&product.CreatedAt,
@@ -374,7 +382,7 @@ func (r *productRepository) GetByShop(ctx context.Context, shopID uuid.UUID, pag
 	// Query to get products by shop
 	query := `
 		SELECT p.id, p.shop_id, p.seller_id, p.name, p.category_id, p.retail_price, p.wholesale_price,
-		       p.min_order_qty, p.description, p.images, p.created_at, p.updated_at,
+		       p.min_order_qty, p.stock_quantity, p.description, p.images, p.created_at, p.updated_at,
 		       c.name as category_name, s.shop_name,
 		       COALESCE(AVG(pr.rating), 0) as average_rating, COUNT(DISTINCT pr.id) as review_count,
 		       COUNT(DISTINCT pm.model_id) as model_count
@@ -422,6 +430,7 @@ func (r *productRepository) GetByShop(ctx context.Context, shopID uuid.UUID, pag
 			&product.RetailPrice,
 			&product.WholesalePrice,
 			&product.MinOrderQty,
+			&product.StockQuantity,
 			&product.Description,
 			&product.Images,
 			&product.CreatedAt,

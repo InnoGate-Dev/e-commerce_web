@@ -384,3 +384,74 @@ func (r *quotationRepository) GetComments(ctx context.Context, quotationID uuid.
 
 	return comments, nil
 }
+
+// CreateCommentReply adds a reply to a quotation comment
+func (r *quotationRepository) CreateCommentReply(ctx context.Context, reply *domain.QuotationCommentReply) error {
+	query := `
+		INSERT INTO quotation_comment_replies (id, comment_id, user_id, reply_text, created_at)
+		VALUES ($1, $2, $3, $4, NOW())
+		RETURNING id, created_at
+	`
+
+	reply.ID = uuid.New()
+	err := r.db.QueryRowContext(ctx, query,
+		reply.ID,
+		reply.CommentID,
+		reply.UserID,
+		reply.ReplyText,
+	).Scan(&reply.ID, &reply.CreatedAt)
+
+	if err != nil {
+		return fmt.Errorf("failed to create quotation comment reply: %w", err)
+	}
+
+	return nil
+}
+
+// GetCommentReplies gets all replies for a quotation comment
+func (r *quotationRepository) GetCommentReplies(ctx context.Context, commentID uuid.UUID) ([]*domain.QuotationCommentReply, error) {
+	query := `
+		SELECT qcr.id, qcr.comment_id, qcr.user_id, qcr.reply_text, qcr.created_at,
+		       u.name as user_name, u.profile_image as user_image
+		FROM quotation_comment_replies qcr
+		LEFT JOIN users u ON qcr.user_id = u.id
+		WHERE qcr.comment_id = $1
+		ORDER BY qcr.created_at ASC
+	`
+
+	rows, err := r.db.QueryContext(ctx, query, commentID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get quotation comment replies: %w", err)
+	}
+	defer rows.Close()
+
+	replies := []*domain.QuotationCommentReply{}
+	for rows.Next() {
+		reply := &domain.QuotationCommentReply{}
+		var userName, userImage sql.NullString
+
+		err := rows.Scan(
+			&reply.ID,
+			&reply.CommentID,
+			&reply.UserID,
+			&reply.ReplyText,
+			&reply.CreatedAt,
+			&userName,
+			&userImage,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("failed to scan reply: %w", err)
+		}
+
+		if userName.Valid {
+			reply.UserName = &userName.String
+		}
+		if userImage.Valid {
+			reply.UserImage = &userImage.String
+		}
+
+		replies = append(replies, reply)
+	}
+
+	return replies, nil
+}

@@ -132,6 +132,41 @@ func (q *Queries) CreateQuotationComment(ctx context.Context, arg CreateQuotatio
 	return i, err
 }
 
+const createQuotationCommentReply = `-- name: CreateQuotationCommentReply :one
+INSERT INTO quotation_comment_replies (
+    comment_id,
+    user_id,
+    reply_text,
+    created_at
+) VALUES ($1, $2, $3, $4)
+RETURNING id, comment_id, user_id, reply_text, created_at
+`
+
+type CreateQuotationCommentReplyParams struct {
+	CommentID uuid.NullUUID `json:"comment_id"`
+	UserID    uuid.NullUUID `json:"user_id"`
+	ReplyText string        `json:"reply_text"`
+	CreatedAt time.Time     `json:"created_at"`
+}
+
+func (q *Queries) CreateQuotationCommentReply(ctx context.Context, arg CreateQuotationCommentReplyParams) (QuotationCommentReply, error) {
+	row := q.db.QueryRowContext(ctx, createQuotationCommentReply,
+		arg.CommentID,
+		arg.UserID,
+		arg.ReplyText,
+		arg.CreatedAt,
+	)
+	var i QuotationCommentReply
+	err := row.Scan(
+		&i.ID,
+		&i.CommentID,
+		&i.UserID,
+		&i.ReplyText,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const deleteQuotation = `-- name: DeleteQuotation :exec
 DELETE FROM quotations WHERE id = $1
 `
@@ -183,6 +218,58 @@ func (q *Queries) GetQuotationByID(ctx context.Context, id uuid.UUID) (GetQuotat
 		&i.SellerName,
 	)
 	return i, err
+}
+
+const getQuotationCommentReplies = `-- name: GetQuotationCommentReplies :many
+SELECT
+    qcr.id, qcr.comment_id, qcr.user_id, qcr.reply_text, qcr.created_at,
+    u.name as user_name,
+    u.profile_image as user_image
+FROM quotation_comment_replies qcr
+LEFT JOIN users u ON qcr.user_id = u.id
+WHERE qcr.comment_id = $1
+ORDER BY qcr.created_at ASC
+`
+
+type GetQuotationCommentRepliesRow struct {
+	ID        uuid.UUID      `json:"id"`
+	CommentID uuid.NullUUID  `json:"comment_id"`
+	UserID    uuid.NullUUID  `json:"user_id"`
+	ReplyText string         `json:"reply_text"`
+	CreatedAt time.Time      `json:"created_at"`
+	UserName  sql.NullString `json:"user_name"`
+	UserImage sql.NullString `json:"user_image"`
+}
+
+func (q *Queries) GetQuotationCommentReplies(ctx context.Context, commentID uuid.NullUUID) ([]GetQuotationCommentRepliesRow, error) {
+	rows, err := q.db.QueryContext(ctx, getQuotationCommentReplies, commentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetQuotationCommentRepliesRow
+	for rows.Next() {
+		var i GetQuotationCommentRepliesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CommentID,
+			&i.UserID,
+			&i.ReplyText,
+			&i.CreatedAt,
+			&i.UserName,
+			&i.UserImage,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getQuotationComments = `-- name: GetQuotationComments :many

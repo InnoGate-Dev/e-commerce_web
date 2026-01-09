@@ -35,7 +35,7 @@ export const requirementApi = {
     return response.data;
   },
 
-  createRequirement: async (data: { name: string; description?: string; quantity?: number }) => {
+  createRequirement: async (data: { name: string; description?: string; quantity?: number; created_at?: string }) => {
     const token = getAuthToken();
     const response = await axios.post(`${API_BASE_URL}/requirements`, data, {
       headers: { Authorization: `Bearer ${token}` },
@@ -66,6 +66,31 @@ export const requirementApi = {
       { comment },
       { headers: { Authorization: `Bearer ${token}` } }
     );
+    return response.data;
+  },
+
+  getCustomerRequirements: async (page: number = 1, limit: number = 100) => {
+    const token = getAuthToken();
+    const response = await axios.get(`${API_BASE_URL}/customer/requirements`, {
+      params: { page, limit },
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return response.data;
+  },
+
+  updateRequirement: async (id: string, data: { name?: string; description?: string; quantity?: number }) => {
+    const token = getAuthToken();
+    const response = await axios.put(`${API_BASE_URL}/requirements/${id}`, data, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return response.data;
+  },
+
+  deleteRequirement: async (id: string) => {
+    const token = getAuthToken();
+    const response = await axios.delete(`${API_BASE_URL}/requirements/${id}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
     return response.data;
   },
 };

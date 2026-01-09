@@ -42,6 +42,15 @@ db-migrate: ## Run database migrations
 	@psql $(DB_URL) -f db/001_initial.sql
 	#@psql $(DB_URL) -f db/002_add_profile_image.sql
 	@psql $(DB_URL) -f db/003_fix_sessions_table.sql
+	@psql $(DB_URL) -f db/008_apply_all_pending_migrations.sql
+	@psql $(DB_URL) -f db/009_fix_shops_table_schema.sql
+	@psql $(DB_URL) -f db/010_restructure_categories.sql
+	@psql $(DB_URL) -f db/011_add_product_models_table.sql
+	@psql $(DB_URL) -f db/012_add_product_model_name.sql
+	@psql $(DB_URL) -f db/013_add_requirement_comments.sql
+	@psql $(DB_URL) -f db/014_remove_requirement_location.sql
+	@psql $(DB_URL) -f db/015_add_stock_count_to_products.sql
+	@psql $(DB_URL) -f db/016_add_stock_count_to_product_models.sql
 	@echo "Migrations completed"
 
 db-seed: ## Seed database with sample data

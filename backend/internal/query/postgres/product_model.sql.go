@@ -31,23 +31,27 @@ const createProductModel = `-- name: CreateProductModel :one
 INSERT INTO product_models (
     model_id, 
     product_id, 
+    model_name,
     model_description, 
     model_retail_price, 
-    model_whole_sale, 
+    model_whole_sale,
+    stock_quantity,
     images, 
     created_at, 
     updated_at
 ) VALUES (
-    $1, $2, $3, $4, $5, $6, NOW(), NOW()
-) RETURNING model_id, product_id, model_description, model_retail_price, model_whole_sale, images, created_at, updated_at
+    $1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW()
+) RETURNING model_id, product_id, model_name, model_description, model_retail_price, model_whole_sale, stock_quantity, images, created_at, updated_at
 `
 
 type CreateProductModelParams struct {
 	ModelID          uuid.UUID      `json:"model_id"`
 	ProductID        uuid.UUID      `json:"product_id"`
+	ModelName        sql.NullString `json:"model_name"`
 	ModelDescription sql.NullString `json:"model_description"`
 	ModelRetailPrice sql.NullString `json:"model_retail_price"`
 	ModelWholeSale   sql.NullString `json:"model_whole_sale"`
+	StockQuantity    sql.NullInt32  `json:"stock_quantity"`
 	Images           []string       `json:"images"`
 }
 
@@ -57,18 +61,22 @@ func (q *Queries) CreateProductModel(ctx context.Context, arg CreateProductModel
 	row := q.db.QueryRowContext(ctx, createProductModel,
 		arg.ModelID,
 		arg.ProductID,
+		arg.ModelName,
 		arg.ModelDescription,
 		arg.ModelRetailPrice,
 		arg.ModelWholeSale,
+		arg.StockQuantity,
 		pq.Array(arg.Images),
 	)
 	var i ProductModel
 	err := row.Scan(
 		&i.ModelID,
 		&i.ProductID,
+		&i.ModelName,
 		&i.ModelDescription,
 		&i.ModelRetailPrice,
 		&i.ModelWholeSale,
+		&i.StockQuantity,
 		pq.Array(&i.Images),
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -100,9 +108,11 @@ const getProductModelByID = `-- name: GetProductModelByID :one
 SELECT 
     model_id,
     product_id,
+    model_name,
     model_description,
     model_retail_price,
     model_whole_sale,
+    stock_quantity,
     images,
     created_at,
     updated_at
@@ -116,9 +126,11 @@ func (q *Queries) GetProductModelByID(ctx context.Context, modelID uuid.UUID) (P
 	err := row.Scan(
 		&i.ModelID,
 		&i.ProductID,
+		&i.ModelName,
 		&i.ModelDescription,
 		&i.ModelRetailPrice,
 		&i.ModelWholeSale,
+		&i.StockQuantity,
 		pq.Array(&i.Images),
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -130,9 +142,11 @@ const getProductModelsByProductID = `-- name: GetProductModelsByProductID :many
 SELECT 
     model_id,
     product_id,
+    model_name,
     model_description,
     model_retail_price,
     model_whole_sale,
+    stock_quantity,
     images,
     created_at,
     updated_at
@@ -153,9 +167,11 @@ func (q *Queries) GetProductModelsByProductID(ctx context.Context, productID uui
 		if err := rows.Scan(
 			&i.ModelID,
 			&i.ProductID,
+			&i.ModelName,
 			&i.ModelDescription,
 			&i.ModelRetailPrice,
 			&i.ModelWholeSale,
+			&i.StockQuantity,
 			pq.Array(&i.Images),
 			&i.CreatedAt,
 			&i.UpdatedAt,
@@ -176,28 +192,34 @@ func (q *Queries) GetProductModelsByProductID(ctx context.Context, productID uui
 const updateProductModel = `-- name: UpdateProductModel :exec
 UPDATE product_models
 SET 
-    model_description = COALESCE($2, model_description),
-    model_retail_price = COALESCE($3, model_retail_price),
-    model_whole_sale = COALESCE($4, model_whole_sale),
-    images = COALESCE($5, images),
+    model_name = COALESCE($2, model_name),
+    model_description = COALESCE($3, model_description),
+    model_retail_price = COALESCE($4, model_retail_price),
+    model_whole_sale = COALESCE($5, model_whole_sale),
+    stock_quantity = COALESCE($6, stock_quantity),
+    images = COALESCE($7, images),
     updated_at = NOW()
 WHERE model_id = $1
 `
 
 type UpdateProductModelParams struct {
 	ModelID          uuid.UUID      `json:"model_id"`
+	ModelName        sql.NullString `json:"model_name"`
 	ModelDescription sql.NullString `json:"model_description"`
 	ModelRetailPrice sql.NullString `json:"model_retail_price"`
 	ModelWholeSale   sql.NullString `json:"model_whole_sale"`
+	StockQuantity    sql.NullInt32  `json:"stock_quantity"`
 	Images           []string       `json:"images"`
 }
 
 func (q *Queries) UpdateProductModel(ctx context.Context, arg UpdateProductModelParams) error {
 	_, err := q.db.ExecContext(ctx, updateProductModel,
 		arg.ModelID,
+		arg.ModelName,
 		arg.ModelDescription,
 		arg.ModelRetailPrice,
 		arg.ModelWholeSale,
+		arg.StockQuantity,
 		pq.Array(arg.Images),
 	)
 	return err

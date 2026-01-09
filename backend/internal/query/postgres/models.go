@@ -47,6 +47,7 @@ type Product struct {
 	RetailPrice    sql.NullString `json:"retail_price"`
 	WholesalePrice sql.NullString `json:"wholesale_price"`
 	MinOrderQty    sql.NullInt32  `json:"min_order_qty"`
+	StockQuantity  sql.NullInt32  `json:"stock_quantity"`
 	Description    sql.NullString `json:"description"`
 	Images         []string       `json:"images"`
 	CreatedAt      time.Time      `json:"created_at"`
@@ -56,9 +57,11 @@ type Product struct {
 type ProductModel struct {
 	ModelID          uuid.UUID      `json:"model_id"`
 	ProductID        uuid.UUID      `json:"product_id"`
+	ModelName        sql.NullString `json:"model_name"`
 	ModelDescription sql.NullString `json:"model_description"`
 	ModelRetailPrice sql.NullString `json:"model_retail_price"`
 	ModelWholeSale   sql.NullString `json:"model_whole_sale"`
+	StockQuantity    sql.NullInt32  `json:"stock_quantity"`
 	Images           []string       `json:"images"`
 	CreatedAt        time.Time      `json:"created_at"`
 	UpdatedAt        time.Time      `json:"updated_at"`
@@ -94,6 +97,14 @@ type QuotationComment struct {
 	CreatedAt   time.Time      `json:"created_at"`
 }
 
+type QuotationCommentReply struct {
+	ID        uuid.UUID     `json:"id"`
+	CommentID uuid.NullUUID `json:"comment_id"`
+	UserID    uuid.NullUUID `json:"user_id"`
+	ReplyText string        `json:"reply_text"`
+	CreatedAt time.Time     `json:"created_at"`
+}
+
 type QuotationItem struct {
 	ID             uuid.UUID      `json:"id"`
 	QuotationID    uuid.UUID      `json:"quotation_id"`
@@ -122,6 +133,14 @@ type RequirementComment struct {
 	UserID        uuid.NullUUID `json:"user_id"`
 	Comment       string        `json:"comment"`
 	CreatedAt     time.Time     `json:"created_at"`
+}
+
+type RequirementCommentReply struct {
+	ID        uuid.UUID     `json:"id"`
+	CommentID uuid.NullUUID `json:"comment_id"`
+	UserID    uuid.NullUUID `json:"user_id"`
+	ReplyText string        `json:"reply_text"`
+	CreatedAt time.Time     `json:"created_at"`
 }
 
 type Session struct {

@@ -89,3 +89,22 @@ LEFT JOIN users u ON rc.user_id = u.id
 WHERE rc.requirement_id = $1
 ORDER BY rc.created_at ASC;
 
+-- name: CreateRequirementCommentReply :one
+INSERT INTO requirement_comment_replies (
+    comment_id,
+    user_id,
+    reply_text,
+    created_at
+) VALUES ($1, $2, $3, $4)
+RETURNING *;
+
+-- name: GetRequirementCommentReplies :many
+SELECT
+    rcr.*,
+    u.name as user_name,
+    u.profile_image as user_image
+FROM requirement_comment_replies rcr
+LEFT JOIN users u ON rcr.user_id = u.id
+WHERE rcr.comment_id = $1
+ORDER BY rcr.created_at ASC;
+

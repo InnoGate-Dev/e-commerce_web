@@ -3,9 +3,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import { Loader2, Plus, Trash2, Edit, X, Upload, Save } from "lucide-react";
 
@@ -16,6 +14,7 @@ interface ProductModel {
   model_description?: string;
   model_retail_price?: number;
   model_whole_sale?: number;
+  stock_quantity?: number;
   images: string[];
 }
 
@@ -40,6 +39,7 @@ export default function ProductModelsModal({ open, onOpenChange, productId, prod
   const [description, setDescription] = useState("");
   const [retailPrice, setRetailPrice] = useState("");
   const [wholesalePrice, setWholesalePrice] = useState("");
+  const [stockQty, setStockQty] = useState("0");
   const [images, setImages] = useState<File[]>([]);
   const [imagePreviews, setImagePreviews] = useState<string[]>([]);
   const [existingImages, setExistingImages] = useState<string[]>([]);
@@ -153,6 +153,7 @@ export default function ProductModelsModal({ open, onOpenChange, productId, prod
         model_description: description || undefined,
         model_retail_price: retailPrice ? parseFloat(retailPrice) : undefined,
         model_wholesale_price: wholesalePrice ? parseFloat(wholesalePrice) : undefined,
+        stock_quantity: parseInt(stockQty),
         images: imageUrls,
       };
 
@@ -205,6 +206,7 @@ export default function ProductModelsModal({ open, onOpenChange, productId, prod
     setDescription("");
     setRetailPrice("");
     setWholesalePrice("");
+    setStockQty("0");
     setImages([]);
     setImagePreviews([]);
     setExistingImages([]);
@@ -220,6 +222,7 @@ export default function ProductModelsModal({ open, onOpenChange, productId, prod
     setDescription(model.model_description || "");
     setRetailPrice(model.model_retail_price?.toString() || "");
     setWholesalePrice(model.model_whole_sale?.toString() || "");
+    setStockQty(model.stock_quantity?.toString() || "0");
     setExistingImages(model.images || []);
     setImages([]);
     setImagePreviews([]);
@@ -244,6 +247,7 @@ export default function ProductModelsModal({ open, onOpenChange, productId, prod
         model_description: description || undefined,
         model_retail_price: retailPrice ? parseFloat(retailPrice) : undefined,
         model_wholesale_price: wholesalePrice ? parseFloat(wholesalePrice) : undefined,
+        stock_quantity: parseInt(stockQty),
       };
       
       // Only include images field if user actually modified images
@@ -327,7 +331,7 @@ export default function ProductModelsModal({ open, onOpenChange, productId, prod
                     placeholder="Additional details"
                 />
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-2">
                 <div className="space-y-2">
                     <Label>Retail Price</Label>
                     <Input 
@@ -346,6 +350,15 @@ export default function ProductModelsModal({ open, onOpenChange, productId, prod
                         placeholder="Optional override"
                      />
                 </div>
+                 <div className="space-y-2">
+                    <Label>Stock Qty</Label>
+                    <Input 
+                        type="number" step="1"
+                        value={stockQty} 
+                        onChange={(e) => setStockQty(e.target.value)}
+                        placeholder="0"
+                     />
+                </div>
             </div>
          </div>
          
@@ -356,7 +369,12 @@ export default function ProductModelsModal({ open, onOpenChange, productId, prod
                 {isEditingMode && existingImages.map((src, idx) => (
                     <div key={`existing-${idx}`} className="relative w-16 h-16 border rounded">
                          <img src={src} className="w-full h-full object-cover" alt="Model" />
-                         <button onClick={() => removeExistingImage(idx)} className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full p-0.5">
+                         <button 
+                            type="button"
+                            onClick={() => removeExistingImage(idx)} 
+                            className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full p-0.5"
+                            aria-label="Remove image"
+                         >
                             <X className="h-3 w-3" />
                          </button>
                     </div>
@@ -365,15 +383,27 @@ export default function ProductModelsModal({ open, onOpenChange, productId, prod
                 {imagePreviews.map((src, idx) => (
                     <div key={`new-${idx}`} className="relative w-16 h-16 border rounded">
                          <img src={src} className="w-full h-full object-cover" alt="Preview" />
-                         <button onClick={() => removeImage(idx)} className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full p-0.5">
+                         <button 
+                            type="button"
+                            onClick={() => removeImage(idx)} 
+                            className="absolute -top-1 -right-1 bg-red-500 text-white rounded-full p-0.5"
+                            aria-label="Remove image"
+                         >
                             <X className="h-3 w-3" />
                          </button>
                     </div>
                 ))}
-                <label className="w-16 h-16 border border-dashed rounded flex items-center justify-center cursor-pointer hover:bg-muted">
+                <label className="w-16 h-16 border border-dashed rounded flex items-center justify-center cursor-pointer hover:bg-muted" aria-label="Upload images">
                     <Upload className="h-4 w-4 text-muted-foreground" />
-                        <input type="file" multiple accept="image/*" className="hidden" onChange={handleImageChange} />
-                    </label>
+                    <input 
+                        type="file" 
+                        multiple 
+                        accept="image/*" 
+                        className="hidden" 
+                        onChange={handleImageChange}
+                        aria-label="Upload model images"
+                    />
+                </label>
                 </div>
              </div>
 
@@ -395,18 +425,18 @@ export default function ProductModelsModal({ open, onOpenChange, productId, prod
                 <TableHead>Description</TableHead>
                 <TableHead>Retail Price</TableHead>
                 <TableHead>Wholesale</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead>Stock</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
                 <TableRow>
-                    <TableCell colSpan={6} className="text-center h-24">Loading models...</TableCell>
+                    <TableCell colSpan={7} className="text-center h-24">Loading models...</TableCell>
                 </TableRow>
               ) : models.length === 0 ? (
                 <TableRow>
-                    <TableCell colSpan={6} className="text-center h-24 text-muted-foreground">No models found. Add one above.</TableCell>
+                    <TableCell colSpan={7} className="text-center h-24 text-muted-foreground">No models found. Add one above.</TableCell>
                 </TableRow>
               ) : (
                 models.map((model) => (
@@ -422,6 +452,7 @@ export default function ProductModelsModal({ open, onOpenChange, productId, prod
                     <TableCell>{model.model_description || "-"}</TableCell>
                     <TableCell>{model.model_retail_price ? `$${model.model_retail_price}` : "-"}</TableCell>
                     <TableCell>{model.model_whole_sale ? `$${model.model_whole_sale}` : "-"}</TableCell>
+                    <TableCell>{model.stock_quantity ?? 0}</TableCell>
                     <TableCell className="text-right">
                         <div className="flex justify-end gap-1">
                           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleEditClick(model)}>

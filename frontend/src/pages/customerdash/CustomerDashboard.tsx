@@ -8,7 +8,6 @@ import { Toaster } from "@/components/ui/sonner";
 // Import customer dashboard sections
 import OverviewSection from "@/pages/customerdash/OverviewSection";
 import CustomerOrdersSection from "@/pages/customerdash/CustomerOrdersSection";
-import CustomerCartSection from "@/pages/customerdash/CustomerCartSection";
 import CustomerReviewsSection from "@/pages/customerdash/CustomerReviewsSection";
 import AddressBookSection from "@/pages/customerdash/AddressBookSection";
 import PaymentMethodsSection from "@/pages/customerdash/PaymentMethodsSection";
@@ -17,6 +16,7 @@ import CustomerProfileSection from "@/pages/customerdash/CustomerProfileSection"
 import AccountSecuritySection from "@/pages/customerdash/AccountSecuritySection";
 import CustomerHelpSection from "@/pages/customerdash/CustomerHelpSection";
 import ShopList from "@/components/ShopList";
+import { Wishlist1 } from "@/components/wishlist1";
 import QuotationsSection from "@/pages/userdash/QuotationsSection";
 import RequirementsSection from "@/pages/userdash/RequirementsSection";
 import NotificationsSection from "@/pages/userdash/NotificationsSection";
@@ -80,6 +80,8 @@ export default function CustomerDashboard() {
         return "Requirements";
       case "cart":
         return "Shopping Cart";
+      case "wishlist":
+        return "Cart & Wishlist";
       case "reviews":
         return "My Reviews";
       case "addresses":
@@ -126,7 +128,9 @@ export default function CustomerDashboard() {
       case "requirements":
         return <RequirementsSection />;
       case "cart":
-        return <CustomerCartSection />;
+        return <Wishlist1/>;
+      case "wishlist":
+        return <Wishlist1 />;
       case "reviews":
         return <CustomerReviewsSection />;
       case "addresses":

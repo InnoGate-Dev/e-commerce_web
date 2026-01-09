@@ -56,7 +56,7 @@ export default function AddProductModal({ open, onClose, onSuccess, shopId }: Ad
 
   const fetchCategories = async () => {
     try {
-      const token = localStorage.getItem('token');
+      const token = localStorage.getItem('authToken');
       const response = await axios.get(`${API_BASE_URL}/categories`, {
         headers: {
           Authorization: `Bearer ${token}`,
@@ -78,7 +78,7 @@ export default function AddProductModal({ open, onClose, onSuccess, shopId }: Ad
 
     try {
       setLoading(true);
-      const token = localStorage.getItem('token');
+      const token = localStorage.getItem('authToken');
       
       // Prepare product data
       const productData = {

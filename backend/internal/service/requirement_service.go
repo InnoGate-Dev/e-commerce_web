@@ -130,3 +130,22 @@ func (s *RequirementService) CreateComment(ctx context.Context, comment *domain.
 	return s.requirementRepo.CreateComment(ctx, comment)
 }
 
+func (s *RequirementService) CreateCommentReply(ctx context.Context, reply *domain.RequirementCommentReply) error {
+	if reply.ReplyText == "" {
+		return ErrInvalidInput
+	}
+
+	// Note: No validation for comment existence as repository handles it
+
+	// Validate user exists
+	_, err := s.userRepo.GetUser(ctx, reply.UserID)
+	if err != nil {
+		return ErrUserNotFound
+	}
+
+	return s.requirementRepo.CreateCommentReply(ctx, reply)
+}
+
+func (s *RequirementService) GetCommentReplies(ctx context.Context, commentID uuid.UUID) ([]*domain.RequirementCommentReply, error) {
+	return s.requirementRepo.GetCommentReplies(ctx, commentID)
+}

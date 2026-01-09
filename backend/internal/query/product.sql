@@ -6,11 +6,12 @@ INSERT INTO products (
     retail_price,
     wholesale_price,
     min_order_qty,
+    stock_quantity,
     description,
     images,
     created_at,
     updated_at
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 RETURNING *;
 
 -- name: GetProductByID :one
@@ -98,9 +99,10 @@ SET name = COALESCE($2, name),
     retail_price = COALESCE($4, retail_price),
     wholesale_price = COALESCE($5, wholesale_price),
     min_order_qty = COALESCE($6, min_order_qty),
-    description = COALESCE($7, description),
-    images = COALESCE($8, images),
-    updated_at = $9
+    stock_quantity = COALESCE($7, stock_quantity),
+    description = COALESCE($8, description),
+    images = COALESCE($9, images),
+    updated_at = $10
 WHERE id = $1;
 
 -- name: DeleteProduct :exec

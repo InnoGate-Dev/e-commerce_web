@@ -37,6 +37,8 @@ func (r *requirementRepository) Create(ctx context.Context, requirement *domain.
 		Name:        requirement.Name,
 		Description: stringPtrToNullString(requirement.Description),
 		Quantity:    quantity,
+		CreatedAt:   requirement.CreatedAt,
+		UpdatedAt:   requirement.UpdatedAt,
 	}
 
 	createdRequirement, err := r.queries.CreateRequirement(ctx, params)
@@ -141,22 +143,31 @@ func (r *requirementRepository) Update(ctx context.Context, id uuid.UUID, update
 
 	// Apply updates from map
 	for key, value := range updates {
+		fmt.Printf("DEBUG Repo: Processing key=%s, value=%v, type=%T\n", key, value, value)
 		switch key {
 		case "name":
 			if name, ok := value.(string); ok {
 				params.Name = name
+				fmt.Printf("DEBUG Repo: Updated name to %s\n", name)
 			}
 		case "description":
 			if description, ok := value.(*string); ok {
 				params.Description = stringPtrToNullString(description)
+				fmt.Printf("DEBUG Repo: Updated description to %v (NullString: %+v)\n", description, params.Description)
+			} else {
+				fmt.Printf("DEBUG Repo: Failed to assert description as *string\n")
 			}
 		case "quantity":
 			if quantity, ok := value.(*int); ok {
 				if quantity != nil {
 					params.Quantity = sql.NullInt32{Int32: int32(*quantity), Valid: true}
+					fmt.Printf("DEBUG Repo: Updated quantity to %d\n", *quantity)
 				} else {
 					params.Quantity = sql.NullInt32{Valid: false}
+					fmt.Printf("DEBUG Repo: Set quantity to NULL\n")
 				}
+			} else {
+				fmt.Printf("DEBUG Repo: Failed to assert quantity as *int\n")
 			}
 		}
 	}
@@ -301,4 +312,47 @@ func sqlcRequirementCustomerRowToDomain(row query.GetRequirementsByCustomerRow) 
 	}
 
 	return requirement
+}
+
+// CreateCommentReply adds a reply to a requirement comment
+func (r *requirementRepository) CreateCommentReply(ctx context.Context, reply *domain.RequirementCommentReply) error {
+	params := query.CreateRequirementCommentReplyParams{
+		CommentID: uuid.NullUUID{UUID: reply.CommentID, Valid: true},
+		UserID:    uuid.NullUUID{UUID: reply.UserID, Valid: true},
+		ReplyText: reply.ReplyText,
+		CreatedAt: time.Now(),
+	}
+
+	createdReply, err := r.queries.CreateRequirementCommentReply(ctx, params)
+	if err != nil {
+		return fmt.Errorf("failed to create requirement comment reply: %w", err)
+	}
+
+	reply.ID = createdReply.ID
+	reply.CreatedAt = createdReply.CreatedAt
+
+	return nil
+}
+
+// GetCommentReplies gets all replies for a requirement comment
+func (r *requirementRepository) GetCommentReplies(ctx context.Context, commentID uuid.UUID) ([]*domain.RequirementCommentReply, error) {
+	replies, err := r.queries.GetRequirementCommentReplies(ctx, uuid.NullUUID{UUID: commentID, Valid: true})
+	if err != nil {
+		return nil, fmt.Errorf("failed to get requirement comment replies: %w", err)
+	}
+
+	domainReplies := make([]*domain.RequirementCommentReply, len(replies))
+	for i, r := range replies {
+		domainReplies[i] = &domain.RequirementCommentReply{
+			ID:        r.ID,
+			CommentID: commentID,
+			UserID:    r.UserID.UUID,
+			ReplyText: r.ReplyText,
+			CreatedAt: r.CreatedAt,
+			UserName:  &r.UserName.String,
+			UserImage: &r.UserImage.String,
+		}
+	}
+
+	return domainReplies, nil
 }

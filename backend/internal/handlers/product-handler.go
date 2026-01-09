@@ -1,8 +1,10 @@
 package handlers
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 
@@ -38,14 +40,25 @@ func (h *ProductHandler) CreateProduct(w http.ResponseWriter, r *http.Request) {
 	}
 	fmt.Printf("[CreateProduct] User ID from context: %s\n", userID)
 
+	// Read body for debugging
+	bodyBytes, err := io.ReadAll(r.Body)
+	if err != nil {
+		fmt.Printf("[CreateProduct] ERROR: Failed to read request body: %v\n", err)
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
+		return
+	}
+	// Restore body for decoder
+	r.Body = io.NopCloser(bytes.NewBuffer(bodyBytes))
+	fmt.Printf("[CreateProduct] RAW BODY: %s\n", string(bodyBytes))
+
 	var req domain.CreateProductRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		fmt.Printf("[CreateProduct] ERROR: Failed to decode request body: %v\n", err)
 		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
 		return
 	}
-	fmt.Printf("[CreateProduct] Request decoded successfully: Name=%s, CategoryID=%s, Images count=%d\n",
-		req.Name, req.CategoryID, len(req.Images))
+	fmt.Printf("[CreateProduct] Request decoded successfully: Name=%s, StockQuantity=%d, CategoryID=%s, Images count=%d\n",
+		req.Name, req.StockQuantity, req.CategoryID, len(req.Images))
 
 	// Create product domain object
 	product := &domain.Product{
@@ -57,6 +70,7 @@ func (h *ProductHandler) CreateProduct(w http.ResponseWriter, r *http.Request) {
 		RetailPrice:    req.RetailPrice,
 		WholesalePrice: req.WholesalePrice,
 		MinOrderQty:    req.MinOrderQty,
+		StockQuantity:  req.StockQuantity,
 		Description:    req.Description,
 		Images:         req.Images,
 	}
@@ -78,10 +92,11 @@ func (h *ProductHandler) CreateProduct(w http.ResponseWriter, r *http.Request) {
 				ModelDescription:    modelReq.ModelDescription,
 				ModelRetailPrice:    modelReq.ModelRetailPrice,
 				ModelWholesalePrice: modelReq.ModelWholesalePrice,
+				StockQuantity:       modelReq.StockQuantity,
 				Images:              modelReq.Images,
 			}
-			fmt.Printf("[CreateProduct] Model %d: ID=%s, Name=%v, Description=%v, Images count=%d\n",
-				i, models[i].ModelID, modelReq.ModelName, modelReq.ModelDescription, len(modelReq.Images))
+			fmt.Printf("[CreateProduct] Model %d: ID=%s, Name=%v, Description=%v, StockQty=%d, Images count=%d\n",
+				i, models[i].ModelID, modelReq.ModelName, modelReq.ModelDescription, modelReq.StockQuantity, len(modelReq.Images))
 			if len(modelReq.Images) > 0 {
 				fmt.Printf("[CreateProduct] Model %d Images: %+v\n", i, modelReq.Images)
 			}
@@ -342,6 +357,9 @@ func (h *ProductHandler) UpdateProduct(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.MinOrderQty != nil {
 		updates["min_order_qty"] = *req.MinOrderQty
+	}
+	if req.StockQuantity != nil {
+		updates["stock_quantity"] = *req.StockQuantity
 	}
 	if req.Description != nil {
 		updates["description"] = *req.Description
