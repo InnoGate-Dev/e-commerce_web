@@ -153,6 +153,7 @@ func (h *ShopHandler) GetUserShops(w http.ResponseWriter, r *http.Request) {
 
 	shops, total, err := h.shopService.GetUserShops(r.Context(), userID, page, limit)
 	if err != nil {
+		log.Printf("Failed to get user shops: %v", err)
 		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to get shops")
 		return
 	}

@@ -16,6 +16,11 @@ import (
 func DebugToken(tokenString string) {
 	parts := strings.Split(tokenString, ".")
 	if len(parts) != 3 {
+		// Check if it might be an encrypted token (no dots, just a base64 string)
+		if len(parts) == 1 && len(tokenString) > 20 {
+			log.Printf("Token appears to be encrypted (custom format), skipping standard JWT structure check")
+			return
+		}
 		log.Printf("Invalid token format: expected 3 parts (header.payload.signature), got %d", len(parts))
 		return
 	}
