@@ -21,7 +21,7 @@ import {
   IconFileAi,
   IconReport,
 } from "@tabler/icons-react";
-import { Package, BarChart3, Archive, ShoppingBag, FolderTree } from "lucide-react";
+import { Package, BarChart3, ShoppingBag, FolderTree } from "lucide-react";
 import { useSellerMode } from "@/contexts/SellerModeContext";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -129,11 +129,11 @@ const data = {
       url: "/user/dashboard?section=seller-analytics",
       icon: BarChart3,
     },
-    {
-      title: "Inventory",
-      url: "/user/dashboard?section=seller-inventory",
-      icon: Archive,
-    },
+    // {
+    //   title: "Inventory",
+    //   url: "/user/dashboard?section=seller-inventory",
+    //   icon: Archive,
+    // },
   ],
   navSecondary: [
     {

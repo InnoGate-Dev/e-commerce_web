@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { requirementApi, Requirement } from "@/lib/requirementApi";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ClipboardList, TrendingUp, Plus, Pencil, Trash2 } from "lucide-react";
+import { ClipboardList, TrendingUp, Plus, Pencil, Trash2, MessageSquare } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -388,8 +388,8 @@ export default function RequirementsSection() {
 function RequirementComments({ requirementId }: { requirementId: string }) {
   const [comments, setComments] = useState<any[]>([]);
   const [newComment, setNewComment] = useState("");
-  const [isExpanded, setIsExpanded] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
 
   const fetchComments = async () => {
     try {
@@ -403,7 +403,14 @@ function RequirementComments({ requirementId }: { requirementId: string }) {
     }
   };
 
-  const handleAddComment = async () => {
+  useEffect(() => {
+    if (isOpen) {
+      fetchComments();
+    }
+  }, [isOpen]);
+
+  const handleAddComment = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     if (!newComment.trim()) return;
     try {
       await requirementApi.addRequirementComment(requirementId, newComment);
@@ -415,64 +422,58 @@ function RequirementComments({ requirementId }: { requirementId: string }) {
     }
   };
 
-  const toggleComments = () => {
-    if (!isExpanded) {
-      fetchComments();
-    }
-    setIsExpanded(!isExpanded);
-  };
-
   return (
-    <div className="space-y-2">
-      <button 
-        onClick={toggleComments}
-        className="text-sm text-blue-500 hover:underline flex items-center gap-1"
-      >
-        {isExpanded ? 'Hide Comments' : 'Show Comments'}
-      </button>
-      
-      {isExpanded && (
-        <div className="space-y-3 mt-2">
-          <div className="max-h-60 overflow-y-auto space-y-2 p-2 bg-muted/20 rounded-md">
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <DialogTrigger asChild>
+        <Button variant="outline" size="sm" className="gap-2">
+          <MessageSquare className="h-4 w-4" />
+          Comments
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-[500px]">
+        <DialogHeader>
+          <DialogTitle>Requirement Comments</DialogTitle>
+          <DialogDescription>
+            View and post comments for this product requirement.
+          </DialogDescription>
+        </DialogHeader>
+        
+        <div className="space-y-4 mt-4">
+          <div className="max-h-[300px] overflow-y-auto space-y-3 p-4 bg-muted/20 rounded-md">
             {loading ? (
-              <p className="text-xs text-center text-muted-foreground">Loading...</p>
+              <div className="flex justify-center p-4">
+                <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
+              </div>
             ) : comments.length === 0 ? (
-              <p className="text-xs text-center text-muted-foreground">No comments yet.</p>
+              <p className="text-center text-muted-foreground py-4">No comments yet. Be the first to comment!</p>
             ) : (
               comments.map((c) => (
-                <div key={c.id} className="text-sm bg-background p-2 rounded border">
+                <div key={c.id} className="bg-background p-3 rounded-lg border shadow-sm">
                   <div className="flex justify-between items-start mb-1">
-                    <span className="font-semibold text-xs">{c.user_name || 'User'}</span>
-                    <span className="text-[10px] text-muted-foreground">
+                    <span className="font-semibold text-sm">{c.user_name || 'User'}</span>
+                    <span className="text-xs text-muted-foreground">
                       {new Date(c.created_at).toLocaleString()}
                     </span>
                   </div>
-                  <p>{c.comment}</p>
+                  <p className="text-sm">{c.comment}</p>
                 </div>
               ))
             )}
           </div>
           
-          <div className="flex gap-2">
-            <input
-              type="text"
+          <form onSubmit={handleAddComment} className="flex gap-2">
+            <Input
               value={newComment}
               onChange={(e) => setNewComment(e.target.value)}
               placeholder="Add a comment..."
-              className="flex-1 text-sm border rounded px-2 py-1"
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') handleAddComment();
-              }}
+              className="flex-1"
             />
-            <button 
-              onClick={handleAddComment}
-              className="text-xs bg-primary text-primary-foreground px-3 py-1 rounded"
-            >
+            <Button type="submit" size="sm">
               Post
-            </button>
-          </div>
+            </Button>
+          </form>
         </div>
-      )}
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

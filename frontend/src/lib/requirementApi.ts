@@ -56,7 +56,9 @@ export const requirementApi = {
     const response = await axios.get(`${API_BASE_URL}/requirements/${requirementId}/comments`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    return response.data.comments;
+    // The backend returns { success: true, data: { comments: [...] } }
+    // So we need to access response.data.data.comments
+    return response.data.data?.comments || [];
   },
 
   addRequirementComment: async (requirementId: string, comment: string) => {

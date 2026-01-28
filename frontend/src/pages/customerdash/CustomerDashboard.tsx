@@ -108,8 +108,8 @@ export default function CustomerDashboard() {
         return "Shop Orders";
       case "seller-analytics":
         return "Analytics";
-      case "seller-inventory":
-        return "Inventory Management";
+      // case "seller-inventory":
+      //   return "Inventory Management";
       default:
         return "Customer Dashboard";
     }
@@ -157,8 +157,8 @@ export default function CustomerDashboard() {
         return <ShopOrdersSection />;
       case "seller-analytics":
         return <AnalyticsSection />;
-      case "seller-inventory":
-        return <InventorySection />;
+      // case "seller-inventory":
+      //   return <InventorySection />;
       default:
         return <OverviewSection />;
     }

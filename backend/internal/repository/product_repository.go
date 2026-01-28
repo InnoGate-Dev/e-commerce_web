@@ -63,7 +63,7 @@ func (r *productRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.
 	query := `
 		SELECT p.id, p.shop_id, p.seller_id, p.name, p.category_id, p.retail_price, p.wholesale_price,
 		       p.min_order_qty, p.stock_quantity, p.description, p.images, p.created_at, p.updated_at,
-		       c.name as category_name, s.shop_name, u.name as seller_name,
+		       c.name as category_name, s.name as shop_name, u.name as seller_name,
 		       COALESCE(AVG(pr.rating), 0) as average_rating, COUNT(DISTINCT pr.id) as review_count,
 		       COUNT(DISTINCT pm.model_id) as model_count
 		FROM products p
@@ -73,7 +73,7 @@ func (r *productRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.
 		LEFT JOIN product_reviews pr ON p.id = pr.product_id
 		LEFT JOIN product_models pm ON p.id = pm.product_id
 		WHERE p.id = $1
-		GROUP BY p.id, c.name, s.shop_name, u.name
+		GROUP BY p.id, c.name, s.name, u.name
 	`
 
 	product := &domain.Product{}
@@ -143,7 +143,7 @@ func (r *productRepository) GetAll(ctx context.Context, filter domain.ProductFil
 	query := `
 		SELECT p.id, p.shop_id, p.seller_id, p.name, p.category_id, p.retail_price, p.wholesale_price,
 		       p.min_order_qty, p.stock_quantity, p.description, p.images, p.created_at, p.updated_at,
-		       c.name as category_name, s.shop_name, u.name as seller_name,
+		       c.name as category_name, s.name as shop_name, u.name as seller_name,
 		       COALESCE(AVG(pr.rating), 0) as average_rating, COUNT(DISTINCT pr.id) as review_count,
 		       COUNT(DISTINCT pm.model_id) as model_count
 		FROM products p
@@ -221,7 +221,7 @@ func (r *productRepository) GetAll(ctx context.Context, filter domain.ProductFil
 	}
 
 	// Add GROUP BY and pagination
-	query += ` GROUP BY p.id, c.name, s.shop_name, u.name
+	query += ` GROUP BY p.id, c.name, s.name, u.name
 	           ORDER BY p.created_at DESC LIMIT $` + fmt.Sprintf("%d", argCount) + ` OFFSET $` + fmt.Sprintf("%d", argCount+1)
 	args = append(args, filter.Limit, offset)
 
@@ -383,7 +383,7 @@ func (r *productRepository) GetByShop(ctx context.Context, shopID uuid.UUID, pag
 	query := `
 		SELECT p.id, p.shop_id, p.seller_id, p.name, p.category_id, p.retail_price, p.wholesale_price,
 		       p.min_order_qty, p.stock_quantity, p.description, p.images, p.created_at, p.updated_at,
-		       c.name as category_name, s.shop_name,
+		       c.name as category_name, s.name as shop_name,
 		       COALESCE(AVG(pr.rating), 0) as average_rating, COUNT(DISTINCT pr.id) as review_count,
 		       COUNT(DISTINCT pm.model_id) as model_count
 		FROM products p
@@ -392,7 +392,7 @@ func (r *productRepository) GetByShop(ctx context.Context, shopID uuid.UUID, pag
 		LEFT JOIN product_reviews pr ON p.id = pr.product_id
 		LEFT JOIN product_models pm ON p.id = pm.product_id
 		WHERE p.shop_id = $1
-		GROUP BY p.id, c.name, s.shop_name
+		GROUP BY p.id, c.name, s.name
 		ORDER BY p.created_at DESC
 		LIMIT $2 OFFSET $3
 	`

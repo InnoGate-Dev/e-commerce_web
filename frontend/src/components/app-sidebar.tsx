@@ -94,11 +94,11 @@ const data = {
       url: "/dashboard?section=seller-analytics",
       icon: BarChart3,
     },
-    {
-      title: "Inventory",
-      url: "/dashboard?section=seller-inventory",
-      icon: Archive,
-    },
+    // {
+    //   title: "Inventory",
+    //   url: "/dashboard?section=seller-inventory",
+    //   icon: Archive,
+    // },
   ],
   navSecondary: [
     {

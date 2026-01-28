@@ -51,6 +51,7 @@ db-migrate: ## Run database migrations
 	@psql $(DB_URL) -f db/014_remove_requirement_location.sql
 	@psql $(DB_URL) -f db/015_add_stock_count_to_products.sql
 	@psql $(DB_URL) -f db/016_add_stock_count_to_product_models.sql
+	@psql $(DB_URL) -f db/017_fix_missing_price_columns.sql
 	@echo "Migrations completed"
 
 db-seed: ## Seed database with sample data
