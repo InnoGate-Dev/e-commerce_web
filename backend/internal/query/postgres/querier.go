@@ -36,6 +36,7 @@ type Querier interface {
 	// These queries handle CRUD operations for product_models table
 	CreateProductModel(ctx context.Context, arg CreateProductModelParams) (ProductModel, error)
 	CreateProductReview(ctx context.Context, arg CreateProductReviewParams) (ProductReview, error)
+	CreateProductReviewReply(ctx context.Context, arg CreateProductReviewReplyParams) (ProductReviewReply, error)
 	CreateQuotation(ctx context.Context, arg CreateQuotationParams) (Quotation, error)
 	CreateQuotationComment(ctx context.Context, arg CreateQuotationCommentParams) (QuotationComment, error)
 	CreateQuotationCommentReply(ctx context.Context, arg CreateQuotationCommentReplyParams) (QuotationCommentReply, error)
@@ -49,8 +50,11 @@ type Querier interface {
 	DeleteProductModel(ctx context.Context, modelID uuid.UUID) error
 	DeleteProductModelsByProductID(ctx context.Context, productID uuid.UUID) error
 	DeleteProductReview(ctx context.Context, id uuid.UUID) error
+	DeleteProductReviewReply(ctx context.Context, id uuid.UUID) error
 	DeleteQuotation(ctx context.Context, id uuid.UUID) error
+	DeleteQuotationCommentReply(ctx context.Context, id uuid.UUID) error
 	DeleteRequirement(ctx context.Context, id uuid.UUID) error
+	DeleteRequirementCommentReply(ctx context.Context, id uuid.UUID) error
 	DeleteSession(ctx context.Context, dollar_1 uuid.UUID) error
 	DeleteUserByID(ctx context.Context, id uuid.UUID) error
 	GetAllCategories(ctx context.Context, createdBy uuid.NullUUID) ([]Category, error)
@@ -75,6 +79,8 @@ type Querier interface {
 	GetProductModelByID(ctx context.Context, modelID uuid.UUID) (ProductModel, error)
 	GetProductModelsByProductID(ctx context.Context, productID uuid.UUID) ([]ProductModel, error)
 	GetProductReviewByID(ctx context.Context, id uuid.UUID) (GetProductReviewByIDRow, error)
+	GetProductReviewReplies(ctx context.Context, reviewID uuid.NullUUID) ([]GetProductReviewRepliesRow, error)
+	GetProductReviewReplyByID(ctx context.Context, id uuid.UUID) (GetProductReviewReplyByIDRow, error)
 	GetProductReviewsByCustomer(ctx context.Context, arg GetProductReviewsByCustomerParams) ([]GetProductReviewsByCustomerRow, error)
 	GetProductReviewsByProduct(ctx context.Context, arg GetProductReviewsByProductParams) ([]GetProductReviewsByProductRow, error)
 	GetProductStats(ctx context.Context) (GetProductStatsRow, error)
@@ -84,6 +90,7 @@ type Querier interface {
 	GetProducutsByShop(ctx context.Context, arg GetProducutsByShopParams) ([]GetProducutsByShopRow, error)
 	GetQuotationByID(ctx context.Context, id uuid.UUID) (GetQuotationByIDRow, error)
 	GetQuotationCommentReplies(ctx context.Context, commentID uuid.NullUUID) ([]GetQuotationCommentRepliesRow, error)
+	GetQuotationCommentReplyByID(ctx context.Context, id uuid.UUID) (GetQuotationCommentReplyByIDRow, error)
 	GetQuotationComments(ctx context.Context, quotationID uuid.NullUUID) ([]GetQuotationCommentsRow, error)
 	GetQuotationResponseTime(ctx context.Context, arg GetQuotationResponseTimeParams) ([]GetQuotationResponseTimeRow, error)
 	GetQuotationStats(ctx context.Context) (GetQuotationStatsRow, error)
@@ -97,6 +104,7 @@ type Querier interface {
 	GetRecentQuotations(ctx context.Context, limit int32) ([]GetRecentQuotationsRow, error)
 	GetRequirementByID(ctx context.Context, id uuid.UUID) (GetRequirementByIDRow, error)
 	GetRequirementCommentReplies(ctx context.Context, commentID uuid.NullUUID) ([]GetRequirementCommentRepliesRow, error)
+	GetRequirementCommentReplyByID(ctx context.Context, id uuid.UUID) (GetRequirementCommentReplyByIDRow, error)
 	GetRequirementComments(ctx context.Context, requirementID uuid.NullUUID) ([]GetRequirementCommentsRow, error)
 	GetRequirementsByCustomer(ctx context.Context, arg GetRequirementsByCustomerParams) ([]GetRequirementsByCustomerRow, error)
 	GetRevenueByPeriod(ctx context.Context, arg GetRevenueByPeriodParams) ([]GetRevenueByPeriodRow, error)
@@ -121,8 +129,11 @@ type Querier interface {
 	UpdateProduct(ctx context.Context, arg UpdateProductParams) error
 	UpdateProductModel(ctx context.Context, arg UpdateProductModelParams) error
 	UpdateProductReview(ctx context.Context, arg UpdateProductReviewParams) error
+	UpdateProductReviewReply(ctx context.Context, arg UpdateProductReviewReplyParams) error
 	UpdateQuotation(ctx context.Context, arg UpdateQuotationParams) error
+	UpdateQuotationCommentReply(ctx context.Context, arg UpdateQuotationCommentReplyParams) error
 	UpdateRequirement(ctx context.Context, arg UpdateRequirementParams) error
+	UpdateRequirementCommentReply(ctx context.Context, arg UpdateRequirementCommentReplyParams) error
 	UpdateSessionStatus(ctx context.Context, arg UpdateSessionStatusParams) error
 	UpdateUserByID(ctx context.Context, arg UpdateUserByIDParams) error
 	UpdateUserPartial(ctx context.Context, arg UpdateUserPartialParams) error

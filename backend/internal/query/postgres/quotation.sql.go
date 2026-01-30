@@ -137,9 +137,10 @@ INSERT INTO quotation_comment_replies (
     comment_id,
     user_id,
     reply_text,
-    created_at
-) VALUES ($1, $2, $3, $4)
-RETURNING id, comment_id, user_id, reply_text, created_at
+    created_at,
+    updated_at
+) VALUES ($1, $2, $3, $4, $5)
+RETURNING id, comment_id, user_id, reply_text, created_at, updated_at
 `
 
 type CreateQuotationCommentReplyParams struct {
@@ -147,6 +148,7 @@ type CreateQuotationCommentReplyParams struct {
 	UserID    uuid.NullUUID `json:"user_id"`
 	ReplyText string        `json:"reply_text"`
 	CreatedAt time.Time     `json:"created_at"`
+	UpdatedAt time.Time     `json:"updated_at"`
 }
 
 func (q *Queries) CreateQuotationCommentReply(ctx context.Context, arg CreateQuotationCommentReplyParams) (QuotationCommentReply, error) {
@@ -155,6 +157,7 @@ func (q *Queries) CreateQuotationCommentReply(ctx context.Context, arg CreateQuo
 		arg.UserID,
 		arg.ReplyText,
 		arg.CreatedAt,
+		arg.UpdatedAt,
 	)
 	var i QuotationCommentReply
 	err := row.Scan(
@@ -163,6 +166,7 @@ func (q *Queries) CreateQuotationCommentReply(ctx context.Context, arg CreateQuo
 		&i.UserID,
 		&i.ReplyText,
 		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -173,6 +177,15 @@ DELETE FROM quotations WHERE id = $1
 
 func (q *Queries) DeleteQuotation(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.ExecContext(ctx, deleteQuotation, id)
+	return err
+}
+
+const deleteQuotationCommentReply = `-- name: DeleteQuotationCommentReply :exec
+DELETE FROM quotation_comment_replies WHERE id = $1
+`
+
+func (q *Queries) DeleteQuotationCommentReply(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteQuotationCommentReply, id)
 	return err
 }
 
@@ -222,7 +235,7 @@ func (q *Queries) GetQuotationByID(ctx context.Context, id uuid.UUID) (GetQuotat
 
 const getQuotationCommentReplies = `-- name: GetQuotationCommentReplies :many
 SELECT
-    qcr.id, qcr.comment_id, qcr.user_id, qcr.reply_text, qcr.created_at,
+    qcr.id, qcr.comment_id, qcr.user_id, qcr.reply_text, qcr.created_at, qcr.updated_at,
     u.name as user_name,
     u.profile_image as user_image
 FROM quotation_comment_replies qcr
@@ -237,6 +250,7 @@ type GetQuotationCommentRepliesRow struct {
 	UserID    uuid.NullUUID  `json:"user_id"`
 	ReplyText string         `json:"reply_text"`
 	CreatedAt time.Time      `json:"created_at"`
+	UpdatedAt time.Time      `json:"updated_at"`
 	UserName  sql.NullString `json:"user_name"`
 	UserImage sql.NullString `json:"user_image"`
 }
@@ -256,6 +270,7 @@ func (q *Queries) GetQuotationCommentReplies(ctx context.Context, commentID uuid
 			&i.UserID,
 			&i.ReplyText,
 			&i.CreatedAt,
+			&i.UpdatedAt,
 			&i.UserName,
 			&i.UserImage,
 		); err != nil {
@@ -270,6 +285,43 @@ func (q *Queries) GetQuotationCommentReplies(ctx context.Context, commentID uuid
 		return nil, err
 	}
 	return items, nil
+}
+
+const getQuotationCommentReplyByID = `-- name: GetQuotationCommentReplyByID :one
+SELECT
+    qcr.id, qcr.comment_id, qcr.user_id, qcr.reply_text, qcr.created_at, qcr.updated_at,
+    u.name as user_name,
+    u.profile_image as user_image
+FROM quotation_comment_replies qcr
+LEFT JOIN users u ON qcr.user_id = u.id
+WHERE qcr.id = $1
+`
+
+type GetQuotationCommentReplyByIDRow struct {
+	ID        uuid.UUID      `json:"id"`
+	CommentID uuid.NullUUID  `json:"comment_id"`
+	UserID    uuid.NullUUID  `json:"user_id"`
+	ReplyText string         `json:"reply_text"`
+	CreatedAt time.Time      `json:"created_at"`
+	UpdatedAt time.Time      `json:"updated_at"`
+	UserName  sql.NullString `json:"user_name"`
+	UserImage sql.NullString `json:"user_image"`
+}
+
+func (q *Queries) GetQuotationCommentReplyByID(ctx context.Context, id uuid.UUID) (GetQuotationCommentReplyByIDRow, error) {
+	row := q.db.QueryRowContext(ctx, getQuotationCommentReplyByID, id)
+	var i GetQuotationCommentReplyByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.CommentID,
+		&i.UserID,
+		&i.ReplyText,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.UserName,
+		&i.UserImage,
+	)
+	return i, err
 }
 
 const getQuotationComments = `-- name: GetQuotationComments :many
@@ -901,5 +953,23 @@ func (q *Queries) UpdateQuotation(ctx context.Context, arg UpdateQuotationParams
 		arg.Status,
 		arg.UpdatedAt,
 	)
+	return err
+}
+
+const updateQuotationCommentReply = `-- name: UpdateQuotationCommentReply :exec
+UPDATE quotation_comment_replies
+SET reply_text = $2,
+    updated_at = $3
+WHERE id = $1
+`
+
+type UpdateQuotationCommentReplyParams struct {
+	ID        uuid.UUID `json:"id"`
+	ReplyText string    `json:"reply_text"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func (q *Queries) UpdateQuotationCommentReply(ctx context.Context, arg UpdateQuotationCommentReplyParams) error {
+	_, err := q.db.ExecContext(ctx, updateQuotationCommentReply, arg.ID, arg.ReplyText, arg.UpdatedAt)
 	return err
 }

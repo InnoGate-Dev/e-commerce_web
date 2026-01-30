@@ -4,7 +4,6 @@ import * as React from "react";
 import {
   IconShoppingCart,
   IconPackage,
-  IconHeart,
   IconStar,
   IconMapPin,
   IconCreditCard,
@@ -21,7 +20,7 @@ import {
   IconFileAi,
   IconReport,
 } from "@tabler/icons-react";
-import { Package, BarChart3, ShoppingBag, FolderTree } from "lucide-react";
+import { Package, ShoppingBag, FolderTree } from "lucide-react";
 import { useSellerMode } from "@/contexts/SellerModeContext";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -57,11 +56,11 @@ const data = {
       url: "/user/dashboard?section=cart",
       icon: IconShoppingCart,
     },
-    {
-      title: "Cart & Wishlist",
-      url: "/user/dashboard?section=wishlist",
-      icon: IconHeart,
-    },
+    // {
+    //   title: "Cart & Wishlist",
+    //   url: "/user/dashboard?section=wishlist",
+    //   icon: IconHeart,
+    // },
     {
       title: "My Reviews",
       url: "/user/dashboard?section=reviews",
@@ -124,11 +123,11 @@ const data = {
       url: "/user/dashboard?section=seller-orders",
       icon: ShoppingBag,
     },
-    {
-      title: "Analytics",
-      url: "/user/dashboard?section=seller-analytics",
-      icon: BarChart3,
-    },
+    // {
+    //   title: "Analytics",
+    //   url: "/user/dashboard?section=seller-analytics",
+    //   icon: BarChart3,
+    // },
     // {
     //   title: "Inventory",
     //   url: "/user/dashboard?section=seller-inventory",

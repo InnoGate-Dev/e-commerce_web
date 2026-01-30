@@ -262,4 +262,21 @@ export const authService = {
     }
     return null;
   },
+
+  forgotPassword: async (email: string): Promise<void> => {
+    // TODO: Connect to actual backend endpoint when available
+    // const url = `${backendServer}/auth/forgot-password`;
+    // await axios.post(url, { email });
+
+    // Simulating API call for UI demonstration
+    return new Promise((resolve, reject) => {
+      setTimeout(() => {
+        if (isValidEmail(email)) {
+          resolve(); 
+        } else {
+          reject(new Error("Invalid email address"));
+        }
+      }, 1500);
+    });
+  },
 };

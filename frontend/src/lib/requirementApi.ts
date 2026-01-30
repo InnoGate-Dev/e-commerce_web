@@ -25,6 +25,17 @@ export interface RequirementComment {
   user_image?: string;
 }
 
+export interface RequirementCommentReply {
+  id: string;
+  comment_id: string;
+  user_id: string;
+  reply_text: string;
+  created_at: string;
+  updated_at: string;
+  user_name?: string;
+  user_image?: string;
+}
+
 export const requirementApi = {
   getAllRequirements: async (page: number = 1, limit: number = 100) => {
     const token = getAuthToken();
@@ -93,6 +104,45 @@ export const requirementApi = {
     const response = await axios.delete(`${API_BASE_URL}/requirements/${id}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
+    return response.data;
+  },
+
+  // Requirement Comment Reply methods
+  getRequirementCommentReplies: async (commentId: string) => {
+    const token = getAuthToken();
+    const response = await axios.get(
+      `${API_BASE_URL}/requirements/comments/${commentId}/replies`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    return response.data.data?.replies || [];
+  },
+
+  addRequirementCommentReply: async (commentId: string, replyText: string) => {
+    const token = getAuthToken();
+    const response = await axios.post(
+      `${API_BASE_URL}/requirements/comments/${commentId}/replies`,
+      { reply_text: replyText },
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    return response.data;
+  },
+
+  updateRequirementCommentReply: async (replyId: string, replyText: string) => {
+    const token = getAuthToken();
+    const response = await axios.put(
+      `${API_BASE_URL}/requirements/comments/replies/${replyId}`,
+      { reply_text: replyText },
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    return response.data;
+  },
+
+  deleteRequirementCommentReply: async (replyId: string) => {
+    const token = getAuthToken();
+    const response = await axios.delete(
+      `${API_BASE_URL}/requirements/comments/replies/${replyId}`,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
     return response.data;
   },
 };

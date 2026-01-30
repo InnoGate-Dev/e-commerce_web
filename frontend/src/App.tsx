@@ -11,6 +11,7 @@ import ContactUs from "@/pages/ContactUs";
 import Explore from "@/pages/Explore";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
+import ForgotPassword from "@/pages/ForgotPassword";
 import Full_product_details from "@/pages/Full_product_details";
 import Cart from "@/pages/Cart";
 import NotFound from "@/pages/NotFound";
@@ -29,7 +30,18 @@ function Layout() {
         <Outlet />
       </main>
       <Footer />
-      <Toaster />
+    </div>
+  );
+}
+
+// Layout for Auth pages (Header only, no Footer)
+function AuthLayout() {
+  return (
+    <div className="min-h-screen flex flex-col">
+      <Header />
+      <main className="flex-1">
+        <Outlet />
+      </main>
     </div>
   );
 }
@@ -50,6 +62,13 @@ function App() {
                   </ProtectedRoute>
                 } 
               />
+
+              {/* Auth Routes (Header only, No Footer) */}
+              <Route element={<AuthLayout />}>
+                <Route path="/login" element={<Login />} />
+                <Route path="/register" element={<Register />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
+              </Route>
               
               {/* All other routes with Header and Footer */}
               <Route element={<Layout />}>
@@ -59,14 +78,13 @@ function App() {
                 <Route path="/explore" element={<Explore />} />
                 <Route path="/requirements" element={<ProductRequirements />} />
                 <Route path="/business" element={<Business />} />
-                <Route path="/login" element={<Login />} />
-                <Route path="/register" element={<Register />} />
                 <Route path="/product/:id" element={<Full_product_details />} />
                 <Route path="/productshowcase" element={<ProductShowcase />} />
                 <Route path="/cart" element={<Cart />} />
                 <Route path="*" element={<NotFound />} />
               </Route>
             </Routes>
+            <Toaster />
           </Router>
         </AuthProvider>
       </CartProvider>

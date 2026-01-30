@@ -58,6 +58,7 @@ type QuotationCommentReply struct {
 	UserID    uuid.UUID `json:"user_id" db:"user_id"`
 	ReplyText string    `json:"reply_text" db:"reply_text" validate:"required"`
 	CreatedAt time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt time.Time `json:"updated_at" db:"updated_at"`
 
 	// Joined fields
 	UserName  *string `json:"user_name,omitempty" db:"user_name"`
@@ -65,5 +66,9 @@ type QuotationCommentReply struct {
 }
 
 type CreateQuotationCommentReplyRequest struct {
+	ReplyText string `json:"reply_text" validate:"required"`
+}
+
+type UpdateQuotationCommentReplyRequest struct {
 	ReplyText string `json:"reply_text" validate:"required"`
 }

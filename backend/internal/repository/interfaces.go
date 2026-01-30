@@ -84,10 +84,15 @@ type RequirementRepository interface {
 	GetByCustomer(ctx context.Context, customerID uuid.UUID, page, limit int) ([]*domain.Requirement, int, error)
 	Update(ctx context.Context, id uuid.UUID, updates map[string]any) error
 	Delete(ctx context.Context, id uuid.UUID) error
-	CreateComment(ctx context.Context, comment *domain.RequirementComment) error
+
 	GetComments(ctx context.Context, requirementID uuid.UUID) ([]*domain.RequirementComment, error)
+	CreateComment(ctx context.Context, comment *domain.RequirementComment) error
+
 	CreateCommentReply(ctx context.Context, reply *domain.RequirementCommentReply) error
 	GetCommentReplies(ctx context.Context, commentID uuid.UUID) ([]*domain.RequirementCommentReply, error)
+	GetCommentReplyByID(ctx context.Context, replyID uuid.UUID) (*domain.RequirementCommentReply, error)
+	UpdateCommentReply(ctx context.Context, replyID uuid.UUID, replyText string) error
+	DeleteCommentReply(ctx context.Context, replyID uuid.UUID) error
 }
 
 type ShopRepository interface {

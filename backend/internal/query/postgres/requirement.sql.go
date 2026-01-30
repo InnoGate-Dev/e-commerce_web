@@ -132,9 +132,10 @@ INSERT INTO requirement_comment_replies (
     comment_id,
     user_id,
     reply_text,
-    created_at
-) VALUES ($1, $2, $3, $4)
-RETURNING id, comment_id, user_id, reply_text, created_at
+    created_at,
+    updated_at
+) VALUES ($1, $2, $3, $4, $5)
+RETURNING id, comment_id, user_id, reply_text, created_at, updated_at
 `
 
 type CreateRequirementCommentReplyParams struct {
@@ -142,6 +143,7 @@ type CreateRequirementCommentReplyParams struct {
 	UserID    uuid.NullUUID `json:"user_id"`
 	ReplyText string        `json:"reply_text"`
 	CreatedAt time.Time     `json:"created_at"`
+	UpdatedAt time.Time     `json:"updated_at"`
 }
 
 func (q *Queries) CreateRequirementCommentReply(ctx context.Context, arg CreateRequirementCommentReplyParams) (RequirementCommentReply, error) {
@@ -150,6 +152,7 @@ func (q *Queries) CreateRequirementCommentReply(ctx context.Context, arg CreateR
 		arg.UserID,
 		arg.ReplyText,
 		arg.CreatedAt,
+		arg.UpdatedAt,
 	)
 	var i RequirementCommentReply
 	err := row.Scan(
@@ -158,6 +161,7 @@ func (q *Queries) CreateRequirementCommentReply(ctx context.Context, arg CreateR
 		&i.UserID,
 		&i.ReplyText,
 		&i.CreatedAt,
+		&i.UpdatedAt,
 	)
 	return i, err
 }
@@ -168,6 +172,15 @@ DELETE FROM requirements WHERE id = $1
 
 func (q *Queries) DeleteRequirement(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.ExecContext(ctx, deleteRequirement, id)
+	return err
+}
+
+const deleteRequirementCommentReply = `-- name: DeleteRequirementCommentReply :exec
+DELETE FROM requirement_comment_replies WHERE id = $1
+`
+
+func (q *Queries) DeleteRequirementCommentReply(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteRequirementCommentReply, id)
 	return err
 }
 
@@ -267,7 +280,7 @@ func (q *Queries) GetRequirementByID(ctx context.Context, id uuid.UUID) (GetRequ
 
 const getRequirementCommentReplies = `-- name: GetRequirementCommentReplies :many
 SELECT
-    rcr.id, rcr.comment_id, rcr.user_id, rcr.reply_text, rcr.created_at,
+    rcr.id, rcr.comment_id, rcr.user_id, rcr.reply_text, rcr.created_at, rcr.updated_at,
     u.name as user_name,
     u.profile_image as user_image
 FROM requirement_comment_replies rcr
@@ -282,6 +295,7 @@ type GetRequirementCommentRepliesRow struct {
 	UserID    uuid.NullUUID  `json:"user_id"`
 	ReplyText string         `json:"reply_text"`
 	CreatedAt time.Time      `json:"created_at"`
+	UpdatedAt time.Time      `json:"updated_at"`
 	UserName  sql.NullString `json:"user_name"`
 	UserImage sql.NullString `json:"user_image"`
 }
@@ -301,6 +315,7 @@ func (q *Queries) GetRequirementCommentReplies(ctx context.Context, commentID uu
 			&i.UserID,
 			&i.ReplyText,
 			&i.CreatedAt,
+			&i.UpdatedAt,
 			&i.UserName,
 			&i.UserImage,
 		); err != nil {
@@ -315,6 +330,43 @@ func (q *Queries) GetRequirementCommentReplies(ctx context.Context, commentID uu
 		return nil, err
 	}
 	return items, nil
+}
+
+const getRequirementCommentReplyByID = `-- name: GetRequirementCommentReplyByID :one
+SELECT
+    rcr.id, rcr.comment_id, rcr.user_id, rcr.reply_text, rcr.created_at, rcr.updated_at,
+    u.name as user_name,
+    u.profile_image as user_image
+FROM requirement_comment_replies rcr
+LEFT JOIN users u ON rcr.user_id = u.id
+WHERE rcr.id = $1
+`
+
+type GetRequirementCommentReplyByIDRow struct {
+	ID        uuid.UUID      `json:"id"`
+	CommentID uuid.NullUUID  `json:"comment_id"`
+	UserID    uuid.NullUUID  `json:"user_id"`
+	ReplyText string         `json:"reply_text"`
+	CreatedAt time.Time      `json:"created_at"`
+	UpdatedAt time.Time      `json:"updated_at"`
+	UserName  sql.NullString `json:"user_name"`
+	UserImage sql.NullString `json:"user_image"`
+}
+
+func (q *Queries) GetRequirementCommentReplyByID(ctx context.Context, id uuid.UUID) (GetRequirementCommentReplyByIDRow, error) {
+	row := q.db.QueryRowContext(ctx, getRequirementCommentReplyByID, id)
+	var i GetRequirementCommentReplyByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.CommentID,
+		&i.UserID,
+		&i.ReplyText,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.UserName,
+		&i.UserImage,
+	)
+	return i, err
 }
 
 const getRequirementComments = `-- name: GetRequirementComments :many
@@ -515,5 +567,23 @@ func (q *Queries) UpdateRequirement(ctx context.Context, arg UpdateRequirementPa
 		arg.Quantity,
 		arg.UpdatedAt,
 	)
+	return err
+}
+
+const updateRequirementCommentReply = `-- name: UpdateRequirementCommentReply :exec
+UPDATE requirement_comment_replies
+SET reply_text = $2,
+    updated_at = $3
+WHERE id = $1
+`
+
+type UpdateRequirementCommentReplyParams struct {
+	ID        uuid.UUID `json:"id"`
+	ReplyText string    `json:"reply_text"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func (q *Queries) UpdateRequirementCommentReply(ctx context.Context, arg UpdateRequirementCommentReplyParams) error {
+	_, err := q.db.ExecContext(ctx, updateRequirementCommentReply, arg.ID, arg.ReplyText, arg.UpdatedAt)
 	return err
 }

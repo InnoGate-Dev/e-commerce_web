@@ -77,6 +77,15 @@ type ProductReview struct {
 	UpdatedAt  time.Time      `json:"updated_at"`
 }
 
+type ProductReviewReply struct {
+	ID        uuid.UUID     `json:"id"`
+	ReviewID  uuid.NullUUID `json:"review_id"`
+	UserID    uuid.NullUUID `json:"user_id"`
+	ReplyText string        `json:"reply_text"`
+	CreatedAt time.Time     `json:"created_at"`
+	UpdatedAt time.Time     `json:"updated_at"`
+}
+
 type Quotation struct {
 	ID         uuid.UUID      `json:"id"`
 	CustomerID uuid.NullUUID  `json:"customer_id"`
@@ -103,6 +112,7 @@ type QuotationCommentReply struct {
 	UserID    uuid.NullUUID `json:"user_id"`
 	ReplyText string        `json:"reply_text"`
 	CreatedAt time.Time     `json:"created_at"`
+	UpdatedAt time.Time     `json:"updated_at"`
 }
 
 type QuotationItem struct {
@@ -141,6 +151,7 @@ type RequirementCommentReply struct {
 	UserID    uuid.NullUUID `json:"user_id"`
 	ReplyText string        `json:"reply_text"`
 	CreatedAt time.Time     `json:"created_at"`
+	UpdatedAt time.Time     `json:"updated_at"`
 }
 
 type Session struct {

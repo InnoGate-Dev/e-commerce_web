@@ -54,6 +54,7 @@ type RequirementCommentReply struct {
 	UserID    uuid.UUID `json:"user_id" db:"user_id"`
 	ReplyText string    `json:"reply_text" db:"reply_text" validate:"required"`
 	CreatedAt time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt time.Time `json:"updated_at" db:"updated_at"`
 
 	// Joined fields
 	UserName  *string `json:"user_name,omitempty" db:"user_name"`
@@ -61,5 +62,9 @@ type RequirementCommentReply struct {
 }
 
 type CreateRequirementCommentReplyRequest struct {
+	ReplyText string `json:"reply_text" validate:"required"`
+}
+
+type UpdateRequirementCommentReplyRequest struct {
 	ReplyText string `json:"reply_text" validate:"required"`
 }

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"database/sql"
+	"ecommce-backend/internal/client"
 	"ecommce-backend/internal/domain"
 	"ecommce-backend/internal/repository"
 	"fmt"
@@ -19,9 +20,10 @@ type ProductService struct {
 	modelRepo    repository.ProductModelRepository
 	fileService  *FileService
 	db           *sql.DB
+	searchClient *client.SearchClient
 }
 
-func NewProductService(productRepo repository.ProductRepository, categoryRepo repository.CategoryRepository, userRepo repository.UserRepository, modelRepo repository.ProductModelRepository, fileService *FileService, db *sql.DB) *ProductService {
+func NewProductService(productRepo repository.ProductRepository, categoryRepo repository.CategoryRepository, userRepo repository.UserRepository, modelRepo repository.ProductModelRepository, fileService *FileService, db *sql.DB, searchClient *client.SearchClient) *ProductService {
 	return &ProductService{
 		productRepo:  productRepo,
 		categoryRepo: categoryRepo,
@@ -29,6 +31,7 @@ func NewProductService(productRepo repository.ProductRepository, categoryRepo re
 		modelRepo:    modelRepo,
 		fileService:  fileService,
 		db:           db,
+		searchClient: searchClient,
 	}
 }
 
@@ -57,7 +60,18 @@ func (s *ProductService) Create(ctx context.Context, product *domain.Product) er
 	fmt.Printf("[ProductService.Create] Images array length: %d\n", len(product.Images))
 	fmt.Printf("[ProductService.Create] Images content: %+v\n", product.Images)
 
-	return s.productRepo.Create(ctx, product)
+	if err := s.productRepo.Create(ctx, product); err != nil {
+		return err
+	}
+
+	// Index product
+	go func() {
+		if err := s.searchClient.IndexProduct(product); err != nil {
+			fmt.Printf("Failed to index product: %v\n", err)
+		}
+	}()
+
+	return nil
 }
 
 func (s *ProductService) GetByID(ctx context.Context, id uuid.UUID) (*domain.Product, error) {
@@ -188,7 +202,20 @@ func (s *ProductService) Update(ctx context.Context, id uuid.UUID, updates map[s
 
 	updates["updated_at"] = time.Now()
 
-	return s.productRepo.Update(ctx, id, updates)
+	if err := s.productRepo.Update(ctx, id, updates); err != nil {
+		return err
+	}
+
+	// Index updated product
+	go func() {
+		if updatedProduct, err := s.productRepo.GetByID(context.Background(), id); err == nil {
+			if err := s.searchClient.IndexProduct(updatedProduct); err != nil {
+				fmt.Printf("Failed to index updated product: %v\n", err)
+			}
+		}
+	}()
+
+	return nil
 }
 
 func (s *ProductService) Delete(ctx context.Context, id uuid.UUID) error {

@@ -80,8 +80,9 @@ INSERT INTO quotation_comment_replies (
     comment_id,
     user_id,
     reply_text,
-    created_at
-) VALUES ($1, $2, $3, $4)
+    created_at,
+    updated_at
+) VALUES ($1, $2, $3, $4, $5)
 RETURNING *;
 
 -- name: GetQuotationCommentReplies :many
@@ -93,6 +94,24 @@ FROM quotation_comment_replies qcr
 LEFT JOIN users u ON qcr.user_id = u.id
 WHERE qcr.comment_id = $1
 ORDER BY qcr.created_at ASC;
+
+-- name: GetQuotationCommentReplyByID :one
+SELECT
+    qcr.*,
+    u.name as user_name,
+    u.profile_image as user_image
+FROM quotation_comment_replies qcr
+LEFT JOIN users u ON qcr.user_id = u.id
+WHERE qcr.id = $1;
+
+-- name: UpdateQuotationCommentReply :exec
+UPDATE quotation_comment_replies
+SET reply_text = $2,
+    updated_at = $3
+WHERE id = $1;
+
+-- name: DeleteQuotationCommentReply :exec
+DELETE FROM quotation_comment_replies WHERE id = $1;
 
 -- name: GetQuotationStats :one
 SELECT

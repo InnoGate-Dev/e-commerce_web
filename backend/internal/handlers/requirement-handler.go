@@ -342,6 +342,8 @@ func (h *RequirementHandler) RegisterRequirementRoutes(router *mux.Router) {
 	router.HandleFunc("/requirements/{id}/comments", h.AddRequirementComment).Methods("POST")
 	router.HandleFunc("/requirements/comments/{commentId}/replies", h.GetRequirementCommentReplies).Methods("GET")
 	router.HandleFunc("/requirements/comments/{commentId}/replies", h.AddRequirementCommentReply).Methods("POST")
+	router.HandleFunc("/requirements/comments/replies/{replyId}", h.UpdateRequirementCommentReply).Methods("PUT")
+	router.HandleFunc("/requirements/comments/replies/{replyId}", h.DeleteRequirementCommentReply).Methods("DELETE")
 	router.HandleFunc("/customer/requirements", h.GetCustomerRequirements).Methods("GET")
 }
 
@@ -576,5 +578,123 @@ func (h *RequirementHandler) GetRequirementCommentReplies(w http.ResponseWriter,
 
 	sendJSONResponse(w, http.StatusOK, map[string]interface{}{
 		"replies": replies,
+	})
+}
+
+// UpdateRequirementCommentReply updates a requirement comment reply
+func (h *RequirementHandler) UpdateRequirementCommentReply(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value("user_id").(uuid.UUID)
+	if !ok {
+		sendErrorResponse(w, http.StatusUnauthorized, service.ErrUnauthorized, "Authentication required")
+		return
+	}
+
+	vars := mux.Vars(r)
+	replyIDStr, ok := vars["replyId"]
+	if !ok {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "Reply ID is required")
+		return
+	}
+
+	replyID, err := uuid.Parse(replyIDStr)
+	if err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid reply ID format")
+		return
+	}
+
+	// Get the existing reply to verify ownership
+	reply, err := h.requirementService.GetCommentReplyByID(r.Context(), replyID)
+	if err != nil {
+		switch err {
+		case service.ErrReplyNotFound:
+			sendErrorResponse(w, http.StatusNotFound, err, "Reply not found")
+		default:
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to retrieve reply")
+		}
+		return
+	}
+
+	// Check if user is the owner of the reply or an admin
+	isAdmin := r.Context().Value("user_role") == "admin"
+	if reply.UserID != userID && !isAdmin {
+		sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "You don't have permission to update this reply")
+		return
+	}
+
+	var req domain.UpdateRequirementCommentReplyRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
+		return
+	}
+
+	if err := h.requirementService.UpdateCommentReply(r.Context(), replyID, req.ReplyText); err != nil {
+		switch err {
+		case service.ErrReplyNotFound:
+			sendErrorResponse(w, http.StatusNotFound, err, "Reply not found")
+		case service.ErrInvalidInput:
+			sendErrorResponse(w, http.StatusBadRequest, err, "Reply text is required")
+		default:
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to update reply")
+		}
+		return
+	}
+
+	sendJSONResponse(w, http.StatusOK, map[string]string{
+		"message": "Reply updated successfully",
+	})
+}
+
+// DeleteRequirementCommentReply deletes a requirement comment reply
+func (h *RequirementHandler) DeleteRequirementCommentReply(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value("user_id").(uuid.UUID)
+	if !ok {
+		sendErrorResponse(w, http.StatusUnauthorized, service.ErrUnauthorized, "Authentication required")
+		return
+	}
+
+	vars := mux.Vars(r)
+	replyIDStr, ok := vars["replyId"]
+	if !ok {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "Reply ID is required")
+		return
+	}
+
+	replyID, err := uuid.Parse(replyIDStr)
+	if err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid reply ID format")
+		return
+	}
+
+	// Get the existing reply to verify ownership
+	reply, err := h.requirementService.GetCommentReplyByID(r.Context(), replyID)
+	if err != nil {
+		switch err {
+		case service.ErrReplyNotFound:
+			sendErrorResponse(w, http.StatusNotFound, err, "Reply not found")
+		default:
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to retrieve reply")
+		}
+		return
+	}
+
+	// Check if user is the owner of the reply or an admin
+	isAdmin := r.Context().Value("user_role") == "admin"
+	if reply.UserID != userID && !isAdmin {
+		sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "You don't have permission to delete this reply")
+		return
+	}
+
+	if err := h.requirementService.DeleteCommentReply(r.Context(), replyID); err != nil {
+		switch err {
+		case service.ErrReplyNotFound:
+			sendErrorResponse(w, http.StatusNotFound, err, "Reply not found")
+		default:
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to delete reply")
+		}
+		return
+	}
+
+	sendJSONResponse(w, http.StatusOK, map[string]string{
+		"message": "Reply deleted successfully",
 	})
 }

@@ -15,6 +15,7 @@ type Config struct {
 	JWT      JWTConfig
 	Email    EmailConfig
 	GCS      GCSConfig
+	SearchServiceURL string
 }
 
 type GCSConfig struct {
@@ -126,6 +127,9 @@ func LoadConfig() (*Config, error) {
 	viper.SetDefault("GCS_BUCKET_NAME", "ecom-images-sri")
 	viper.SetDefault("gcs.bucket_name", "ecom-images-sri")
 
+	viper.SetDefault("SEARCH_SERVICE_URL", "http://search-service:8081")
+	viper.SetDefault("search_service_url", "http://search-service:8081")
+
 	// Auto read from environment
 	viper.AutomaticEnv()
 
@@ -175,6 +179,7 @@ func LoadConfig() (*Config, error) {
 			BucketName:      getStringValue("GCS_BUCKET_NAME", "gcs.bucket_name"),
 			CredentialsPath: getStringValue("GCS_CREDENTIALS_PATH", "gcs.credentials_path"),
 		},
+		SearchServiceURL: getStringValue("SEARCH_SERVICE_URL", "search_service_url"),
 	}
 
 	// Validate required fields
@@ -216,4 +221,12 @@ func (c *DatabaseConfig) GetDSN() string {
 // GetRedisAddr returns Redis connection address
 func (c *RedisConfig) GetRedisAddr() string {
 	return c.Host + ":" + c.Port
+}
+
+// GetSearchServiceURL returns the search service URL
+func GetSearchServiceURL() string {
+	if val := viper.GetString("SEARCH_SERVICE_URL"); val != "" {
+		return val
+	}
+	return "http://search-service:8081"
 }

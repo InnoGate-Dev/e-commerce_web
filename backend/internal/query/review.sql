@@ -59,3 +59,41 @@ DELETE FROM product_reviews WHERE id = $1;
 SELECT COALESCE(AVG(rating), 0) as average_rating, COUNT(*) as review_count
 FROM product_reviews
 WHERE product_id = $1;
+
+-- name: CreateProductReviewReply :one
+INSERT INTO product_review_replies (
+    review_id,
+    user_id,
+    reply_text,
+    created_at,
+    updated_at
+) VALUES ($1, $2, $3, $4, $5)
+RETURNING *;
+
+-- name: GetProductReviewReplies :many
+SELECT
+    prr.*,
+    u.name as user_name,
+    u.profile_image as user_image
+FROM product_review_replies prr
+LEFT JOIN users u ON prr.user_id = u.id
+WHERE prr.review_id = $1
+ORDER BY prr.created_at ASC;
+
+-- name: GetProductReviewReplyByID :one
+SELECT
+    prr.*,
+    u.name as user_name,
+    u.profile_image as user_image
+FROM product_review_replies prr
+LEFT JOIN users u ON prr.user_id = u.id
+WHERE prr.id = $1;
+
+-- name: UpdateProductReviewReply :exec
+UPDATE product_review_replies
+SET reply_text = $2,
+    updated_at = $3
+WHERE id = $1;
+
+-- name: DeleteProductReviewReply :exec
+DELETE FROM product_review_replies WHERE id = $1;

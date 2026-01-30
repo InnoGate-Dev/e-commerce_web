@@ -356,3 +356,51 @@ func (r *requirementRepository) GetCommentReplies(ctx context.Context, commentID
 
 	return domainReplies, nil
 }
+
+// GetCommentReplyByID gets a specific requirement comment reply by ID
+func (r *requirementRepository) GetCommentReplyByID(ctx context.Context, replyID uuid.UUID) (*domain.RequirementCommentReply, error) {
+	reply, err := r.queries.GetRequirementCommentReplyByID(ctx, replyID)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("reply not found")
+		}
+		return nil, fmt.Errorf("failed to get requirement comment reply: %w", err)
+	}
+
+	return &domain.RequirementCommentReply{
+		ID:        reply.ID,
+		CommentID: reply.CommentID.UUID,
+		UserID:    reply.UserID.UUID,
+		ReplyText: reply.ReplyText,
+		CreatedAt: reply.CreatedAt,
+		UpdatedAt: reply.UpdatedAt,
+		UserName:  &reply.UserName.String,
+		UserImage: &reply.UserImage.String,
+	}, nil
+}
+
+// UpdateCommentReply updates a requirement comment reply
+func (r *requirementRepository) UpdateCommentReply(ctx context.Context, replyID uuid.UUID, replyText string) error {
+	params := query.UpdateRequirementCommentReplyParams{
+		ID:        replyID,
+		ReplyText: replyText,
+		UpdatedAt: time.Now(),
+	}
+
+	err := r.queries.UpdateRequirementCommentReply(ctx, params)
+	if err != nil {
+		return fmt.Errorf("failed to update requirement comment reply: %w", err)
+	}
+
+	return nil
+}
+
+// DeleteCommentReply deletes a requirement comment reply
+func (r *requirementRepository) DeleteCommentReply(ctx context.Context, replyID uuid.UUID) error {
+	err := r.queries.DeleteRequirementCommentReply(ctx, replyID)
+	if err != nil {
+		return fmt.Errorf("failed to delete requirement comment reply: %w", err)
+	}
+
+	return nil
+}

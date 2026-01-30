@@ -78,12 +78,60 @@ func (q *Queries) CreateProductReview(ctx context.Context, arg CreateProductRevi
 	return i, err
 }
 
+const createProductReviewReply = `-- name: CreateProductReviewReply :one
+INSERT INTO product_review_replies (
+    review_id,
+    user_id,
+    reply_text,
+    created_at,
+    updated_at
+) VALUES ($1, $2, $3, $4, $5)
+RETURNING id, review_id, user_id, reply_text, created_at, updated_at
+`
+
+type CreateProductReviewReplyParams struct {
+	ReviewID  uuid.NullUUID `json:"review_id"`
+	UserID    uuid.NullUUID `json:"user_id"`
+	ReplyText string        `json:"reply_text"`
+	CreatedAt time.Time     `json:"created_at"`
+	UpdatedAt time.Time     `json:"updated_at"`
+}
+
+func (q *Queries) CreateProductReviewReply(ctx context.Context, arg CreateProductReviewReplyParams) (ProductReviewReply, error) {
+	row := q.db.QueryRowContext(ctx, createProductReviewReply,
+		arg.ReviewID,
+		arg.UserID,
+		arg.ReplyText,
+		arg.CreatedAt,
+		arg.UpdatedAt,
+	)
+	var i ProductReviewReply
+	err := row.Scan(
+		&i.ID,
+		&i.ReviewID,
+		&i.UserID,
+		&i.ReplyText,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const deleteProductReview = `-- name: DeleteProductReview :exec
 DELETE FROM product_reviews WHERE id = $1
 `
 
 func (q *Queries) DeleteProductReview(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.ExecContext(ctx, deleteProductReview, id)
+	return err
+}
+
+const deleteProductReviewReply = `-- name: DeleteProductReviewReply :exec
+DELETE FROM product_review_replies WHERE id = $1
+`
+
+func (q *Queries) DeleteProductReviewReply(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.ExecContext(ctx, deleteProductReviewReply, id)
 	return err
 }
 
@@ -141,6 +189,97 @@ func (q *Queries) GetProductReviewByID(ctx context.Context, id uuid.UUID) (GetPr
 		&i.UpdatedAt,
 		&i.CustomerName,
 		&i.ProductName,
+	)
+	return i, err
+}
+
+const getProductReviewReplies = `-- name: GetProductReviewReplies :many
+SELECT
+    prr.id, prr.review_id, prr.user_id, prr.reply_text, prr.created_at, prr.updated_at,
+    u.name as user_name,
+    u.profile_image as user_image
+FROM product_review_replies prr
+LEFT JOIN users u ON prr.user_id = u.id
+WHERE prr.review_id = $1
+ORDER BY prr.created_at ASC
+`
+
+type GetProductReviewRepliesRow struct {
+	ID        uuid.UUID      `json:"id"`
+	ReviewID  uuid.NullUUID  `json:"review_id"`
+	UserID    uuid.NullUUID  `json:"user_id"`
+	ReplyText string         `json:"reply_text"`
+	CreatedAt time.Time      `json:"created_at"`
+	UpdatedAt time.Time      `json:"updated_at"`
+	UserName  sql.NullString `json:"user_name"`
+	UserImage sql.NullString `json:"user_image"`
+}
+
+func (q *Queries) GetProductReviewReplies(ctx context.Context, reviewID uuid.NullUUID) ([]GetProductReviewRepliesRow, error) {
+	rows, err := q.db.QueryContext(ctx, getProductReviewReplies, reviewID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetProductReviewRepliesRow
+	for rows.Next() {
+		var i GetProductReviewRepliesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ReviewID,
+			&i.UserID,
+			&i.ReplyText,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.UserName,
+			&i.UserImage,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getProductReviewReplyByID = `-- name: GetProductReviewReplyByID :one
+SELECT
+    prr.id, prr.review_id, prr.user_id, prr.reply_text, prr.created_at, prr.updated_at,
+    u.name as user_name,
+    u.profile_image as user_image
+FROM product_review_replies prr
+LEFT JOIN users u ON prr.user_id = u.id
+WHERE prr.id = $1
+`
+
+type GetProductReviewReplyByIDRow struct {
+	ID        uuid.UUID      `json:"id"`
+	ReviewID  uuid.NullUUID  `json:"review_id"`
+	UserID    uuid.NullUUID  `json:"user_id"`
+	ReplyText string         `json:"reply_text"`
+	CreatedAt time.Time      `json:"created_at"`
+	UpdatedAt time.Time      `json:"updated_at"`
+	UserName  sql.NullString `json:"user_name"`
+	UserImage sql.NullString `json:"user_image"`
+}
+
+func (q *Queries) GetProductReviewReplyByID(ctx context.Context, id uuid.UUID) (GetProductReviewReplyByIDRow, error) {
+	row := q.db.QueryRowContext(ctx, getProductReviewReplyByID, id)
+	var i GetProductReviewReplyByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.ReviewID,
+		&i.UserID,
+		&i.ReplyText,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.UserName,
+		&i.UserImage,
 	)
 	return i, err
 }
@@ -287,5 +426,23 @@ func (q *Queries) UpdateProductReview(ctx context.Context, arg UpdateProductRevi
 		arg.Comment,
 		arg.UpdatedAt,
 	)
+	return err
+}
+
+const updateProductReviewReply = `-- name: UpdateProductReviewReply :exec
+UPDATE product_review_replies
+SET reply_text = $2,
+    updated_at = $3
+WHERE id = $1
+`
+
+type UpdateProductReviewReplyParams struct {
+	ID        uuid.UUID `json:"id"`
+	ReplyText string    `json:"reply_text"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+func (q *Queries) UpdateProductReviewReply(ctx context.Context, arg UpdateProductReviewReplyParams) error {
+	_, err := q.db.ExecContext(ctx, updateProductReviewReply, arg.ID, arg.ReplyText, arg.UpdatedAt)
 	return err
 }

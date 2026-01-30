@@ -94,8 +94,9 @@ INSERT INTO requirement_comment_replies (
     comment_id,
     user_id,
     reply_text,
-    created_at
-) VALUES ($1, $2, $3, $4)
+    created_at,
+    updated_at
+) VALUES ($1, $2, $3, $4, $5)
 RETURNING *;
 
 -- name: GetRequirementCommentReplies :many
@@ -108,3 +109,20 @@ LEFT JOIN users u ON rcr.user_id = u.id
 WHERE rcr.comment_id = $1
 ORDER BY rcr.created_at ASC;
 
+-- name: GetRequirementCommentReplyByID :one
+SELECT
+    rcr.*,
+    u.name as user_name,
+    u.profile_image as user_image
+FROM requirement_comment_replies rcr
+LEFT JOIN users u ON rcr.user_id = u.id
+WHERE rcr.id = $1;
+
+-- name: UpdateRequirementCommentReply :exec
+UPDATE requirement_comment_replies
+SET reply_text = $2,
+    updated_at = $3
+WHERE id = $1;
+
+-- name: DeleteRequirementCommentReply :exec
+DELETE FROM requirement_comment_replies WHERE id = $1;

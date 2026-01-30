@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"ecommce-backend/internal/client"
 	"fmt"
 
 	"ecommce-backend/internal/domain"
@@ -17,6 +18,7 @@ type ShopService struct {
 	productRepo repository.ProductRepository
 	modelRepo   repository.ProductModelRepository
 	fileService *FileService
+	searchClient *client.SearchClient
 }
 
 // NewShopService creates a new ShopService instance
@@ -26,6 +28,7 @@ func NewShopService(
 	productRepo repository.ProductRepository,
 	modelRepo repository.ProductModelRepository,
 	fileService *FileService,
+	searchClient *client.SearchClient,
 ) *ShopService {
 	return &ShopService{
 		shopRepo:    shopRepo,
@@ -33,6 +36,7 @@ func NewShopService(
 		productRepo: productRepo,
 		modelRepo:   modelRepo,
 		fileService: fileService,
+		searchClient: searchClient,
 	}
 }
 
@@ -62,6 +66,13 @@ func (s *ShopService) CreateShop(ctx context.Context, sellerID uuid.UUID, req do
 	if err := s.shopRepo.Create(ctx, shop); err != nil {
 		return nil, fmt.Errorf("failed to create shop: %w", err)
 	}
+
+	// Index shop
+	go func() {
+		if err := s.searchClient.IndexShop(shop); err != nil {
+			fmt.Printf("Failed to index shop: %v\n", err)
+		}
+	}()
 
 	return shop, nil
 }
@@ -210,6 +221,16 @@ func (s *ShopService) UpdateShop(ctx context.Context, shopID uuid.UUID, sellerID
 	if err := s.shopRepo.Update(ctx, shopID, updates); err != nil {
 		return fmt.Errorf("failed to update shop: %w", err)
 	}
+
+	// Index updated shop
+	go func() {
+		// Create a detached context just in case
+		if updatedShop, err := s.shopRepo.GetByID(context.Background(), shopID); err == nil {
+			if err := s.searchClient.IndexShop(updatedShop); err != nil {
+				fmt.Printf("Failed to index updated shop: %v\n", err)
+			}
+		}
+	}()
 
 	return nil
 }

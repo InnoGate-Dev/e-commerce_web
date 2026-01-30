@@ -19,7 +19,7 @@ import {
   IconSettings,
   IconUsers,
 } from "@tabler/icons-react"
-import { Package, BarChart3, Archive, ShoppingBag } from "lucide-react"
+import { Package, ShoppingBag } from "lucide-react"
 import { useSellerMode } from "@/contexts/SellerModeContext"
 
 import { NavMain } from '@/components/nav-main'
@@ -89,11 +89,11 @@ const data = {
       url: "/dashboard?section=seller-orders",
       icon: ShoppingBag,
     },
-    {
-      title: "Analytics",
-      url: "/dashboard?section=seller-analytics",
-      icon: BarChart3,
-    },
+    // {
+    //   title: "Analytics",
+    //   url: "/dashboard?section=seller-analytics",
+    //   icon: BarChart3,
+    // },
     // {
     //   title: "Inventory",
     //   url: "/dashboard?section=seller-inventory",

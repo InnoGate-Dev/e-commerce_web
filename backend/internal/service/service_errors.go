@@ -13,6 +13,8 @@ var (
 	ErrOrderNotFound        = errors.New("order not found")
 	ErrReviewNotFound       = errors.New("review not found")
 	ErrRequirementNotFound  = errors.New("requirement not found")
+	ErrCommentNotFound      = errors.New("comment not found")
+	ErrReplyNotFound        = errors.New("reply not found")
 	ErrUnauthorized         = errors.New("unauthorized")
 	ErrInvalidInput         = errors.New("invalid input")
 )
