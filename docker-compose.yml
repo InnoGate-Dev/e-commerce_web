@@ -1,4 +1,4 @@
-version: "3.9"
+#version: "3.9"
 
 services:
   postgres:
@@ -10,7 +10,7 @@ services:
       POSTGRES_PASSWORD: password
       POSTGRES_DB: ecom-manager
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
@@ -20,37 +20,51 @@ services:
     restart: unless-stopped
     command: redis-server --appendonly yes
     ports:
-      - "6379:6379"
+      - "6377:6379"
     volumes:
       - redis_data:/data
 
-  meilisearch:
-    image: getmeili/meilisearch:v1.6
-    container_name: meilisearch
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: rabbitmq
     restart: unless-stopped
     environment:
-      - MEILI_MASTER_KEY=masterKey
+      - RABBITMQ_DEFAULT_USER=guest
+      - RABBITMQ_DEFAULT_PASS=guest
     ports:
-      - "7700:7700"
+      - "5672:5672"      # AMQP port
+      - "15672:15672"    # Management UI
     volumes:
-      - meilisearch_data:/meili_data
+      - rabbitmq_data:/var/lib/rabbitmq
 
-  search-service:
-    build: 
-      context: ./e-com-search
-      dockerfile: Dockerfile
-    container_name: search_service
-    restart: unless-stopped
-    environment:
-      - MEILI_HOST=http://meilisearch:7700
-      - MEILI_MASTER_KEY=masterKey
-      - SERVER_PORT=8081
-    ports:
-      - "8081:8081"
-    depends_on:
-      - meilisearch
+  # meilisearch:
+  #   image: getmeili/meilisearch:v1.6
+  #   container_name: meilisearch
+  #   restart: unless-stopped
+  #   environment:
+  #     - MEILI_MASTER_KEY=masterKey
+  #   ports:
+  #     - "7700:7700"
+  #   volumes:
+  #     - meilisearch_data:/meili_data
+
+  # search-service:
+  #   build:
+  #     context: ./e-com-search
+  #     dockerfile: Dockerfile
+  #   container_name: search_service
+  #   restart: unless-stopped
+  #   environment:
+  #     - MEILI_HOST=http://meilisearch:7700
+  #     - MEILI_MASTER_KEY=masterKey
+  #     - SERVER_PORT=8081
+  #   ports:
+  #     - "8081:8081"
+  #   depends_on:
+  #     - meilisearch
 
 volumes:
   postgres_data:
   redis_data:
-  meilisearch_data:
+  rabbitmq_data:
+  # meilisearch_data:
