@@ -16,6 +16,7 @@ type Config struct {
 	Email    EmailConfig
 	GCS      GCSConfig
 	SearchServiceURL string
+	RabbitMQURL      string
 }
 
 type GCSConfig struct {
@@ -101,8 +102,8 @@ func LoadConfig() (*Config, error) {
 
 	viper.SetDefault("DB_HOST", "localhost")
 	viper.SetDefault("database.host", "localhost")
-	viper.SetDefault("DB_PORT", "5432")
-	viper.SetDefault("database.port", "5432")
+	viper.SetDefault("DB_PORT", "5433")
+	viper.SetDefault("database.port", "5433")
 	viper.SetDefault("DB_SSLMODE", "disable")
 	viper.SetDefault("database.sslmode", "disable")
 	viper.SetDefault("DB_MAX_OPEN_CONNS", 25)
@@ -114,8 +115,8 @@ func LoadConfig() (*Config, error) {
 
 	viper.SetDefault("REDIS_HOST", "localhost")
 	viper.SetDefault("redis.host", "localhost")
-	viper.SetDefault("REDIS_PORT", "6379")
-	viper.SetDefault("redis.port", "6379")
+	viper.SetDefault("REDIS_PORT", "6377")
+	viper.SetDefault("redis.port", "6377")
 	viper.SetDefault("REDIS_DB", 0)
 	viper.SetDefault("redis.db", 0)
 
@@ -129,6 +130,9 @@ func LoadConfig() (*Config, error) {
 
 	viper.SetDefault("SEARCH_SERVICE_URL", "http://search-service:8081")
 	viper.SetDefault("search_service_url", "http://search-service:8081")
+
+	viper.SetDefault("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/")
+	viper.SetDefault("rabbitmq_url", "amqp://guest:guest@localhost:5672/")
 
 	// Auto read from environment
 	viper.AutomaticEnv()
@@ -180,6 +184,7 @@ func LoadConfig() (*Config, error) {
 			CredentialsPath: getStringValue("GCS_CREDENTIALS_PATH", "gcs.credentials_path"),
 		},
 		SearchServiceURL: getStringValue("SEARCH_SERVICE_URL", "search_service_url"),
+		RabbitMQURL:      getStringValue("RABBITMQ_URL", "rabbitmq_url"),
 	}
 
 	// Validate required fields
