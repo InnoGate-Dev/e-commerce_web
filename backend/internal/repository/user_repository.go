@@ -168,7 +168,7 @@ func (r *userRepository) GetUserByEmail(ctx context.Context, email string) (*dom
 	user, err := r.queries.GetUserByEmail(ctx, email)
 	if err != nil {
 		if err == sql.ErrNoRows {
-			return nil, fmt.Errorf("user not found")
+			return nil, domain.ErrUserNotFound
 		}
 		return nil, fmt.Errorf("failed to get user by email: %w", err)
 	}
@@ -294,7 +294,7 @@ func (r *userRepository) UserLogin(ctx context.Context, email, password string) 
 	user, err := r.queries.GetUserByEmail(ctx, email)
 	if err != nil {
 		if err == sql.ErrNoRows {
-			return nil, fmt.Errorf("invalid email or password")
+			return nil, domain.ErrUserNotFound
 		}
 		return nil, fmt.Errorf("failed to get user by email: %w", err)
 	}
@@ -302,8 +302,7 @@ func (r *userRepository) UserLogin(ctx context.Context, email, password string) 
 	// Compare the provided password with the stored hash
 	err = bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(password))
 	if err != nil {
-		// Don't reveal whether the email exists or password is wrong
-		return nil, fmt.Errorf("invalid email or password")
+		return nil, domain.ErrInvalidPassword
 	}
 
 	// Convert to domain user and return (excluding sensitive password hash)

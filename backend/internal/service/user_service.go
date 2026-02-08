@@ -12,14 +12,20 @@ import (
 
 // UserService handles user business logic
 type UserService struct {
-	userRepo repository.UserRepository
+	userRepo       repository.UserRepository
+	passwordReset  *repository.PasswordResetRepository
+	emailService   *EmailService
 }
 
-func NewUserService(userRepo repository.UserRepository) *UserService {
+
+func NewUserService(userRepo repository.UserRepository, passwordResetRepo *repository.PasswordResetRepository, emailService *EmailService) *UserService {
 	return &UserService{
-		userRepo: userRepo,
+		userRepo:      userRepo,
+		passwordReset: passwordResetRepo,
+		emailService:  emailService,
 	}
 }
+
 
 func (s *UserService) Login(ctx context.Context, email, password string) (*domain.User, error) {
 	if email == "" || password == "" {
@@ -28,7 +34,7 @@ func (s *UserService) Login(ctx context.Context, email, password string) (*domai
 
 	user, err := s.userRepo.UserLogin(ctx, email, password)
 	if err != nil {
-		return nil, ErrInvalidCredentials
+		return nil, err
 	}
 
 	return user, nil
@@ -182,4 +188,126 @@ func (s *UserService) GetRecentUsers(ctx context.Context, limit int) ([]*domain.
 		limit = 10
 	}
 	return s.userRepo.GetRecentUsers(ctx, limit)
+}
+
+// RequestPasswordReset creates a password reset token and sends reset email
+func (s *UserService) RequestPasswordReset(ctx context.Context, email string) error {
+	if email == "" {
+		return ErrInvalidInput
+	}
+
+	// Get user by email
+	user, err := s.userRepo.GetUserByEmail(ctx, email)
+	if err != nil {
+		return err
+	}
+
+	// Invalidate any existing tokens for this user
+	if err := s.passwordReset.InvalidateUserTokens(ctx, user.ID); err != nil {
+		return err
+	}
+
+	// Generate reset token (cryptographically secure random string)
+	tokenValue := uuid.New().String()
+
+	// Create token with 1 hour expiration
+	now := time.Now()
+	token := &domain.PasswordResetToken{
+		ID:        uuid.New(),
+		UserID:    user.ID,
+		Token:     tokenValue,
+		CreatedAt: now,
+		ExpiresAt: now.Add(1 * time.Hour),
+		Used:      false,
+	}
+
+	// Save token to database
+	if err := s.passwordReset.CreateToken(ctx, token); err != nil {
+		return err
+	}
+
+	// Send password reset email
+	if err := s.emailService.SendPasswordResetEmail(user.Email, user.Name, tokenValue); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// ResetPassword validates the token and updates the user's password
+func (s *UserService) ResetPassword(ctx context.Context, tokenValue, newPassword string) error {
+	if tokenValue == "" || newPassword == "" {
+		return ErrInvalidInput
+	}
+
+	// Get token from database
+	token, err := s.passwordReset.GetTokenByValue(ctx, tokenValue)
+	if err != nil {
+		return ErrInvalidInput // Don't reveal token doesn't exist
+	}
+
+	// Validate token
+	if !token.IsValid() {
+		if token.IsExpired() {
+			return ErrTokenExpired
+		}
+		return ErrTokenUsed
+	}
+
+	// Hash new password
+	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(newPassword), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+
+	// Update user password
+	if err := s.userRepo.UpdateUserPassword(ctx, token.UserID, string(hashedPassword)); err != nil {
+		return err
+	}
+
+	// Mark token as used
+	if err := s.passwordReset.MarkTokenAsUsed(ctx, token.ID); err != nil {
+		return err
+	}
+
+	return nil
+}
+
+// GoogleSignIn handles Google OAuth sign-in, creates user if doesn't exist
+func (s *UserService) GoogleSignIn(ctx context.Context, googleID, email, name, profileImage string) (*domain.User, error) {
+	if email == "" {
+		return nil, ErrInvalidInput
+	}
+
+	// Try to find existing user by email
+	user, err := s.userRepo.GetUserByEmail(ctx, email)
+	if err == nil {
+		// User exists, return the user
+		return user, nil
+	}
+
+	// User doesn't exist, create new user
+	newUser := &domain.User{
+		ID:           uuid.New(),
+		Name:         name,
+		Email:        email,
+		PasswordHash: "", // Google OAuth users don't have passwords
+		ProfileImage: &profileImage,
+		IsSeller:     false,
+		IsAdmin:      false,
+		CreatedAt:    time.Now(),
+		UpdatedAt:    time.Now(),
+	}
+
+	if err := s.userRepo.CreateUser(ctx, newUser); err != nil {
+		return nil, err
+	}
+
+	// Send welcome email
+	if err := s.emailService.SendWelcomeEmail(email, name); err != nil {
+		// Log error but don't fail the sign-in
+		// TODO: Add proper logging
+	}
+
+	return newUser, nil
 }

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"ecommce-backend/internal/rabbitmq"
 	"ecommce-backend/internal/service"
 
 	"github.com/gorilla/mux"
@@ -22,16 +23,16 @@ type HandlerContainer struct {
 }
 
 // NewHandlerContainer creates a new handler container with all dependencies
-func NewHandlerContainer(services *service.ServiceContainer) *HandlerContainer {
+func NewHandlerContainer(services *service.ServiceContainer, rabbitClient *rabbitmq.Client) *HandlerContainer {
 	return &HandlerContainer{
 		UserHandler:        NewUserHandlers(services.UserService, services.FileService),
 		CategoryHandler:    NewCategoryHandler(services.CategoryService),
-		ProductHandler:     NewProductHandler(services.ProductService, services.ShopService),
-		ShopHandler:        NewShopHandler(services.ShopService, services.FileService),
+		ProductHandler:     NewProductHandler(services.ProductService, services.ShopService, rabbitClient),
+		ShopHandler:        NewShopHandler(services.ShopService, services.FileService, rabbitClient),
 		QuotationHandler:   NewQuotationHandler(services.QuotationService),
 		OrderHandler:       NewOrderHandler(services.OrderService),
 		ReviewHandler:      NewReviewHandler(services.ReviewService),
-		RequirementHandler: NewRequirementHandler(services.RequirementService),
+		RequirementHandler: NewRequirementHandler(services.RequirementService, rabbitClient),
 		UploadHandler:      NewUploadHandler(services.FileService),
 		CartHandler:        NewCartHandlers(services.CartService),
 		ProductModelHandler: NewProductModelHandler(services.ProductModelService),
@@ -44,6 +45,8 @@ func (h *HandlerContainer) RegisterPublicRoutes(router *mux.Router) {
 	h.UserHandler.RegisterPublicRoutes(router)
 	// Register upload routes (some may be public)
 	h.UploadHandler.RegisterUploadRoutes(router)
+	// Register public requirement routes (view all requirements and individual requirements)
+	h.RequirementHandler.RegisterPublicRequirementRoutes(router)
 }
 
 // RegisterProtectedRoutes registers routes that require authentication

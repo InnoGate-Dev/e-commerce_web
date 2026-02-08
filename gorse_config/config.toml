@@ -1,0 +1,33 @@
+[master]
+port = 8086
+n_jobs = 4
+
+[server]
+default_n = 10
+auto_insert_user = true
+auto_insert_item = true
+
+[database]
+cache_store = "redis://redis:6379"
+data_store = "mysql://gorse:gorse_pass@tcp(mysql:3306)/gorse"
+
+[recommend]
+popular_window = 7
+user_neighbors = 10
+item_neighbors = 10
+decay = 0.9
+
+[recommend.collaborative]
+model_fit_period = "60m"
+model_search_period = "360m"
+enable_index = true
+enable_model = true
+
+[recommend.replacement]
+enable_replacement = false
+positive_feedback_types = ["like", "click"]
+read_feedback_types = ["read"]
+
+[recommend.usage_cap]
+user_history = 1000
+item_history = 1000

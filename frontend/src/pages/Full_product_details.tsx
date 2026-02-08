@@ -4,6 +4,7 @@ import { ProductDetail1 } from "@/components/product-detail1";
 import { Reviews1 } from "@/components/reviews1";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { RecommendationList } from "@/components/RecommendationList";
 
 const Full_product_details = () => {
   const navigate = useNavigate();
@@ -88,6 +89,8 @@ const Full_product_details = () => {
               Discover similar products that match your style
             </p>
             {/* Placeholder for related products carousel */}
+            <RecommendationList />
+            {/* 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
               {[1, 2, 3, 4].map((i) => (
                 <div
@@ -99,7 +102,8 @@ const Full_product_details = () => {
                   </span>
                 </div>
               ))}
-            </div>
+            </div> 
+            */}
           </div>
         </div>
       </div>

@@ -264,19 +264,119 @@ export const authService = {
   },
 
   forgotPassword: async (email: string): Promise<void> => {
-    // TODO: Connect to actual backend endpoint when available
-    // const url = `${backendServer}/auth/forgot-password`;
-    // await axios.post(url, { email });
+    if (!isValidEmail(email)) {
+      throw new Error("Invalid email address");
+    }
 
-    // Simulating API call for UI demonstration
-    return new Promise((resolve, reject) => {
-      setTimeout(() => {
-        if (isValidEmail(email)) {
-          resolve(); 
-        } else {
-          reject(new Error("Invalid email address"));
+    const url = `${backendServer}/auth/forgot-password`;
+    
+    try {
+      await axios.post(url, { email }, {
+        timeout: 10000,
+        headers: {
+          "Content-Type": "application/json",
+        },
+      });
+    } catch (error) {
+      if (axios.isAxiosError(error)) {
+        throw new Error(error.response?.data?.message || "Failed to send password reset email");
+      }
+      throw new Error("Network error. Please try again.");
+    }
+  },
+
+  resetPassword: async (token: string, newPassword: string): Promise<void> => {
+    if (!token || !newPassword) {
+      throw new Error("Token and new password are required");
+    }
+
+    if (newPassword.length < 6) {
+      throw new Error("Password must be at least 6 characters long");
+    }
+
+    const url = `${backendServer}/auth/reset-password`;
+    
+    try {
+await axios.post(url, { 
+        token, 
+        new_password: newPassword 
+      }, {
+        timeout: 10000,
+        headers: {
+          "Content-Type": "application/json",
+        },
+      });
+    } catch (error) {
+      if (axios.isAxiosError(error)) {
+        const errorMessage = error.response?.data?.message || "Failed to reset password";
+        throw new Error(errorMessage);
+      }
+      throw new Error("Network error. Please try again.");
+    }
+  },
+
+  googleSignIn: async (googleToken: string): Promise<LoginSuccessResponse> => {
+    if (!googleToken) {
+      throw new LoginError("Google token is required", 400);
+    }
+
+    const url = `${backendServer}/auth/google`;
+    
+    try {
+      // Note: You'll need to decode the Google JWT token on the client side
+      // or send it to backend for verification
+      // For now, we'll assume the token contains user info
+
+      const response = await axios.post<LoginResponse>(
+        url,
+        { google_token: googleToken },
+        {
+          timeout: 10000,
+          headers: {
+            "Content-Type": "application/json",
+          },
+          validateStatus: (status) => status < 500,
         }
-      }, 1500);
-    });
+      );
+
+      const responseData = response.data;
+
+      if (!responseData.success) {
+        const error = responseData.error;
+        throw new LoginError(
+          error?.message || "Google sign-in failed",
+          error?.code || 500,
+          error?.details,
+        );
+      }
+
+      if (responseData.success && responseData.data) {
+        return responseData;
+      }
+
+      throw new LoginError("Unexpected response format", 500);
+    } catch (error) {
+      if (axios.isAxiosError(error)) {
+        const axiosError = error as AxiosError;
+        if (axiosError.response) {
+          const errorData = axiosError.response.data as LoginErrorResponse;
+          throw new LoginError(
+            errorData.error?.message || "Google authentication failed",
+            errorData.error?.code || axiosError.response.status,
+            errorData.error?.details,
+          );
+        }
+      }
+
+      if (error instanceof LoginError) {
+        throw error;
+      }
+      
+      throw new LoginError(
+        "Failed to authenticate with Google",
+        500,
+        error instanceof Error ? error.message : "Unknown error",
+      );
+    }
   },
 };

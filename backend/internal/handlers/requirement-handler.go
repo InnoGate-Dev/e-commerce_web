@@ -2,11 +2,14 @@ package handlers
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 	"strconv"
 	"time"
 
 	"ecommce-backend/internal/domain"
+	"ecommce-backend/internal/middleware"
+	"ecommce-backend/internal/rabbitmq"
 	"ecommce-backend/internal/service"
 
 	"github.com/google/uuid"
@@ -16,12 +19,14 @@ import (
 // RequirementHandler handles HTTP requests for requirement operations
 type RequirementHandler struct {
 	requirementService *service.RequirementService
+	rabbitClient *rabbitmq.Client
 }
 
 // NewRequirementHandler creates a new RequirementHandler instance
-func NewRequirementHandler(requirementService *service.RequirementService) *RequirementHandler {
+func NewRequirementHandler(requirementService *service.RequirementService, rabbitClient *rabbitmq.Client) *RequirementHandler {
 	return &RequirementHandler{
 		requirementService: requirementService,
+		rabbitClient: rabbitClient,
 	}
 }
 
@@ -120,7 +125,13 @@ func (h *RequirementHandler) GetAllRequirements(w http.ResponseWriter, r *http.R
 		}
 	}
 
-	requirements, total, err := h.requirementService.GetAll(r.Context(), page, limit)
+	// Get user ID from context if available (optional)
+	var userID *uuid.UUID
+	if ctxUserID, ok := r.Context().Value("user_id").(uuid.UUID); ok {
+		userID = &ctxUserID
+	}
+
+	requirements, total, err := h.requirementService.GetAll(r.Context(), userID, page, limit)
 	if err != nil {
 		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to retrieve requirements")
 		return
@@ -331,11 +342,47 @@ func (h *RequirementHandler) DeleteRequirement(w http.ResponseWriter, r *http.Re
 	})
 }
 
-// RegisterRoutes registers requirement routes
-func (h *RequirementHandler) RegisterRequirementRoutes(router *mux.Router) {
+// GetRecommendedRequirements handles fetching requirement recommendations
+func (h *RequirementHandler) GetRecommendedRequirements(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.GetUserIDFromContext(r.Context())
+	if !ok {
+		sendErrorResponse(w, http.StatusUnauthorized, nil, "Authentication required")
+		return
+	}
+
+	limit := 10
+	if limitStr := r.URL.Query().Get("limit"); limitStr != "" {
+		if l, err := strconv.Atoi(limitStr); err == nil && l > 0 {
+			limit = l
+		}
+	}
+
+	if h.rabbitClient == nil {
+		sendErrorResponse(w, http.StatusServiceUnavailable, nil, "Recommendation service unavailable")
+		return
+	}
+
+	reqIDs, err := h.rabbitClient.GetRecommendations(userID.String(), limit, "requirement")
+	if err != nil {
+		log.Printf("Failed to get requirement recommendations: %v", err)
+		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to fetch recommendations")
+		return
+	}
+
+	sendJSONResponse(w, http.StatusOK, map[string]interface{}{
+		"recommendations": reqIDs,
+	})
+}
+
+// RegisterPublicRequirementRoutes registers public requirement routes that don't require authentication
+func (h *RequirementHandler) RegisterPublicRequirementRoutes(router *mux.Router) {
 	router.HandleFunc("/requirements", h.GetAllRequirements).Methods("GET")
-	router.HandleFunc("/requirements", h.CreateRequirement).Methods("POST")
 	router.HandleFunc("/requirements/{id}", h.GetRequirementByID).Methods("GET")
+}
+
+// RegisterRequirementRoutes registers protected requirement routes that require authentication
+func (h *RequirementHandler) RegisterRequirementRoutes(router *mux.Router) {
+	router.HandleFunc("/requirements", h.CreateRequirement).Methods("POST")
 	router.HandleFunc("/requirements/{id}", h.UpdateRequirement).Methods("PUT")
 	router.HandleFunc("/requirements/{id}", h.DeleteRequirement).Methods("DELETE")
 	router.HandleFunc("/requirements/{id}/comments", h.GetRequirementComments).Methods("GET")
@@ -345,6 +392,7 @@ func (h *RequirementHandler) RegisterRequirementRoutes(router *mux.Router) {
 	router.HandleFunc("/requirements/comments/replies/{replyId}", h.UpdateRequirementCommentReply).Methods("PUT")
 	router.HandleFunc("/requirements/comments/replies/{replyId}", h.DeleteRequirementCommentReply).Methods("DELETE")
 	router.HandleFunc("/customer/requirements", h.GetCustomerRequirements).Methods("GET")
+	router.HandleFunc("/recommendations/requirements", h.GetRecommendedRequirements).Methods("GET")
 }
 
 // AddRequirementComment adds a comment to a requirement
@@ -390,14 +438,7 @@ func (h *RequirementHandler) AddRequirementComment(w http.ResponseWriter, r *htt
 	// Requirements are public or broadcast?
 	// Based on schema `requirements` has `customer_id`. It doesn't seem to have a seller_id.
 	// So maybe any seller can comment? Or is it for admin-user communication?
-	// Let's assume for now the owner (customer) and any admin/seller can comment?
-	// Or maybe just the owner and admin.
-	// Let's check `quotation-handler.go` again regarding permissions.
-	// "Check if user is associated with this quotation or is an admin"
-	// Quotation has customer_id and seller_id.
-	// Requirement only has customer_id.
-	// If it's a "request for quotation", maybe sellers can comment to ask questions?
-	// For now, I'll allow the owner and any user with role 'seller' or 'admin'.
+	// Let's assume for now the owner and any user with role 'seller' or 'admin'.
 
 	userRole, _ := r.Context().Value("user_role").(string)
 	isOwner := requirement.CustomerID == userID

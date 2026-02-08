@@ -39,9 +39,14 @@ export interface RequirementCommentReply {
 export const requirementApi = {
   getAllRequirements: async (page: number = 1, limit: number = 100) => {
     const token = getAuthToken();
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    
     const response = await axios.get(`${API_BASE_URL}/requirements`, {
       params: { page, limit },
-      headers: { Authorization: `Bearer ${token}` },
+      headers,
     });
     return response.data;
   },
@@ -56,8 +61,13 @@ export const requirementApi = {
 
   getRequirementById: async (requirementId: string) => {
     const token = getAuthToken();
+    const headers: Record<string, string> = {};
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+
     const response = await axios.get(`${API_BASE_URL}/requirements/${requirementId}`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers,
     });
     return response.data;
   },

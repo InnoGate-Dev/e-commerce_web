@@ -107,6 +107,7 @@ type Querier interface {
 	GetRequirementCommentReplyByID(ctx context.Context, id uuid.UUID) (GetRequirementCommentReplyByIDRow, error)
 	GetRequirementComments(ctx context.Context, requirementID uuid.NullUUID) ([]GetRequirementCommentsRow, error)
 	GetRequirementsByCustomer(ctx context.Context, arg GetRequirementsByCustomerParams) ([]GetRequirementsByCustomerRow, error)
+	GetRequirementsByIDs(ctx context.Context, dollar_1 []uuid.UUID) ([]GetRequirementsByIDsRow, error)
 	GetRevenueByPeriod(ctx context.Context, arg GetRevenueByPeriodParams) ([]GetRevenueByPeriodRow, error)
 	GetSessionsByUser(ctx context.Context, userID uuid.UUID) ([]Session, error)
 	GetSubCategories(ctx context.Context, arg GetSubCategoriesParams) ([]Category, error)

@@ -3,8 +3,8 @@ package service
 import (
 	"context"
 	"database/sql"
-	"ecommce-backend/internal/client"
 	"ecommce-backend/internal/domain"
+	"ecommce-backend/internal/rabbitmq"
 	"ecommce-backend/internal/repository"
 	"fmt"
 	"time"
@@ -20,10 +20,10 @@ type ProductService struct {
 	modelRepo    repository.ProductModelRepository
 	fileService  *FileService
 	db           *sql.DB
-	searchClient *client.SearchClient
+	rabbitClient *rabbitmq.Client
 }
 
-func NewProductService(productRepo repository.ProductRepository, categoryRepo repository.CategoryRepository, userRepo repository.UserRepository, modelRepo repository.ProductModelRepository, fileService *FileService, db *sql.DB, searchClient *client.SearchClient) *ProductService {
+func NewProductService(productRepo repository.ProductRepository, categoryRepo repository.CategoryRepository, userRepo repository.UserRepository, modelRepo repository.ProductModelRepository, fileService *FileService, db *sql.DB, rabbitClient *rabbitmq.Client) *ProductService {
 	return &ProductService{
 		productRepo:  productRepo,
 		categoryRepo: categoryRepo,
@@ -31,7 +31,7 @@ func NewProductService(productRepo repository.ProductRepository, categoryRepo re
 		modelRepo:    modelRepo,
 		fileService:  fileService,
 		db:           db,
-		searchClient: searchClient,
+		rabbitClient: rabbitClient,
 	}
 }
 
@@ -66,8 +66,8 @@ func (s *ProductService) Create(ctx context.Context, product *domain.Product) er
 
 	// Index product
 	go func() {
-		if err := s.searchClient.IndexProduct(product); err != nil {
-			fmt.Printf("Failed to index product: %v\n", err)
+		if err := s.rabbitClient.PublishProductIndexEvent(product); err != nil {
+			fmt.Printf("Failed to publish product index event: %v\n", err)
 		}
 	}()
 
@@ -209,8 +209,8 @@ func (s *ProductService) Update(ctx context.Context, id uuid.UUID, updates map[s
 	// Index updated product
 	go func() {
 		if updatedProduct, err := s.productRepo.GetByID(context.Background(), id); err == nil {
-			if err := s.searchClient.IndexProduct(updatedProduct); err != nil {
-				fmt.Printf("Failed to index updated product: %v\n", err)
+			if err := s.rabbitClient.PublishProductIndexEvent(updatedProduct); err != nil {
+				fmt.Printf("Failed to publish updated product index event: %v\n", err)
 			}
 		}
 	}()
@@ -271,7 +271,18 @@ func (s *ProductService) Delete(ctx context.Context, id uuid.UUID) error {
 	}
 
 	// Delete product from database (CASCADE will automatically delete models)
-	return s.productRepo.Delete(ctx, id)
+	if err := s.productRepo.Delete(ctx, id); err != nil {
+		return err
+	}
+
+	// Publish delete event
+	go func() {
+		if err := s.rabbitClient.PublishProductDeleteEvent(id.String()); err != nil {
+			fmt.Printf("Failed to publish product delete event: %v\n", err)
+		}
+	}()
+
+	return nil
 }
 
 // GetByShop gets products by shop with pagination

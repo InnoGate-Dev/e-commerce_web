@@ -17,4 +17,6 @@ var (
 	ErrReplyNotFound        = errors.New("reply not found")
 	ErrUnauthorized         = errors.New("unauthorized")
 	ErrInvalidInput         = errors.New("invalid input")
+	ErrTokenExpired         = errors.New("password reset token has expired")
+	ErrTokenUsed            = errors.New("password reset token has already been used")
 )

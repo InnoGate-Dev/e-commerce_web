@@ -6,6 +6,7 @@ import (
 	"ecommce-backend/internal/handlers"
 	"ecommce-backend/internal/middleware"
 	"ecommce-backend/internal/pkg/database"
+	"ecommce-backend/internal/rabbitmq"
 	"ecommce-backend/internal/repository"
 	"ecommce-backend/internal/service"
 	"encoding/json"
@@ -27,6 +28,7 @@ type App struct {
 	Config      *config.Config
 	DBConn      *database.Database
 	RedisClient *database.RedisClient
+	RabbitClient *rabbitmq.Client
 	// StorageClient    *storage.Client
 	TokenBlacklist   *middleware.TokenBlacklist
 	ServiceContainer *service.ServiceContainer
@@ -78,6 +80,14 @@ func (a *App) Initialize() error {
 	if err := a.initializeRedis(); err != nil {
 		return fmt.Errorf("initializing redis: %w", err)
 	}
+
+	if err := a.initializeRabbitMQ(); err != nil {
+		log.Printf("WARNING: Failed to initialize RabbitMQ: %v. Recommendation features may be unavailable.", err)
+		// We don't return error here to allow the app to start even if RabbitMQ is down, 
+		// but typically for microservices architecture you might want to fail hard.
+		// Given user requirement "integrate", we'll log warning.
+	}
+
 	if err := a.initializeServices(); err != nil {
 		return fmt.Errorf("initializing services: %w", err)
 	}
@@ -124,6 +134,25 @@ func (a *App) initializeRedis() error {
 	return nil
 }
 
+// initializeRabbitMQ sets up the RabbitMQ connection
+func (a *App) initializeRabbitMQ() error {
+	var err error
+	
+	// Try to connect to RabbitMQ with retry logic
+	for i := 0; i < 5; i++ {
+		a.RabbitClient, err = rabbitmq.NewClient(a.Config.RabbitMQURL)
+		if err == nil {
+			log.Printf("Successfully connected to RabbitMQ at %s", a.Config.RabbitMQURL)
+			return nil
+		}
+		log.Printf("Attempt %d: Failed to connect to RabbitMQ: %v. Retrying...", i+1, err)
+		time.Sleep(2 * time.Second)
+	}
+	
+	return fmt.Errorf("failed to connect to RabbitMQ after 5 attempts: %w", err)
+}
+
+
 // initializeServices sets up all business logic services
 func (a *App) initializeServices() error {
 	// Initialize repositories
@@ -142,6 +171,7 @@ func (a *App) initializeServices() error {
 		repos.Cart,
 		repos.ProductModel,
 		a.DBConn.DB, // Pass DB connection for transactions
+		a.RabbitClient,
 	)
 
 	return nil
@@ -149,7 +179,7 @@ func (a *App) initializeServices() error {
 
 // // initializeHandlers sets up handler instances
 func (a *App) initializeHandlers() {
-	a.HandlerContainer = handlers.NewHandlerContainer(a.ServiceContainer)
+	a.HandlerContainer = handlers.NewHandlerContainer(a.ServiceContainer, a.RabbitClient)
 }
 
 // setupRouter configures the Gorilla Mux router with middleware
@@ -234,10 +264,12 @@ func (a *App) Start() error {
 	allowedOrigins := gorillaHandlers.AllowedOrigins([]string{
 		"http://localhost:8080",
 		"http://localhost:8081",
+		"http://localhost:8082",
 		"http://localhost:5173",
 		"http://localhost:3000",
 		"http://localhost:4173",
 		"http://127.0.0.1:8080",
+		"http://127.0.0.1:8082",
 		"http://127.0.0.1:5173",
 		"http://127.0.0.1:3000",
 	})
@@ -309,4 +341,7 @@ func (a *App) Cleanup() {
 		}
 	}
 
+	if a.RabbitClient != nil {
+		a.RabbitClient.Close()
+	}
 }

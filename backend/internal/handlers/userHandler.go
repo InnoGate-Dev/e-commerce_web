@@ -130,6 +130,10 @@ func (h *UserHandlers) Login(w http.ResponseWriter, r *http.Request) {
 		switch err {
 		case service.ErrInvalidInput:
 			sendErrorResponse(w, http.StatusBadRequest, err, "Email and password are required")
+		case domain.ErrUserNotFound:
+			sendErrorResponse(w, http.StatusNotFound, err, "User not found")
+		case domain.ErrInvalidPassword:
+			sendErrorResponse(w, http.StatusUnauthorized, err, "Invalid password")
 		case service.ErrInvalidCredentials:
 			sendErrorResponse(w, http.StatusUnauthorized, err, "Invalid email or password")
 		default:
@@ -656,11 +660,154 @@ func (h *UserHandlers) UploadAndUpdateProfileImage(w http.ResponseWriter, r *htt
 	sendJSONResponse(w, http.StatusOK, response)
 }
 
+// ForgotPassword handles forgot password requests
+func (h *UserHandlers) ForgotPassword(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Email string `json:"email" validate:"required,email"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
+		return
+	}
+
+	if req.Email == "" {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "Email is required")
+		return
+	}
+
+	// Request password reset (service handles everything including email sending)
+	// Request password reset (service handles everything including email sending)
+	if err := h.userService.RequestPasswordReset(r.Context(), req.Email); err != nil {
+		switch err {
+		case domain.ErrUserNotFound:
+			sendErrorResponse(w, http.StatusNotFound, err, "User with this email does not exist")
+		default:
+			log.Printf("Password reset error for email %s: %v", req.Email, err)
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to send password reset email")
+		}
+		return
+	}
+
+	// Return success message
+	sendJSONResponse(w, http.StatusOK, map[string]string{
+		"message": "Password reset link sent to your email",
+	})
+}
+
+// ResetPassword handles password reset with token
+func (h *UserHandlers) ResetPassword(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Token       string `json:"token" validate:"required"`
+		NewPassword string `json:"new_password" validate:"required,min=6"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
+		return
+	}
+
+	if req.Token == "" || req.NewPassword == "" {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "Token and new password are required")
+		return
+	}
+
+	// Reset password
+	err := h.userService.ResetPassword(r.Context(), req.Token, req.NewPassword)
+	if err != nil {
+		switch err {
+		case service.ErrInvalidInput:
+			sendErrorResponse(w, http.StatusBadRequest, err, "Invalid or expired token")
+		case service.ErrTokenExpired:
+			sendErrorResponse(w, http.StatusBadRequest, err, "Password reset link has expired. Please request a new one")
+		case service.ErrTokenUsed:
+			sendErrorResponse(w, http.StatusBadRequest, err, "Password reset link has already been used")
+		default:
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to reset password")
+		}
+		return
+	}
+
+	sendJSONResponse(w, http.StatusOK, map[string]string{
+		"message": "Password has been reset successfully. You can now login with your new password",
+	})
+}
+
+// GoogleAuth handles Google OAuth authentication
+func (h *UserHandlers) GoogleAuth(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		GoogleID     string `json:"google_id"`
+		Email        string `json:"email" validate:"required,email"`
+		Name         string `json:"name" validate:"required"`
+		ProfileImage string `json:"profile_image"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
+		return
+	}
+
+	if req.Email == "" {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "Email is required")
+		return
+	}
+
+	// Process Google sign-in (creates user if doesn't exist)
+	user, err := h.userService.GoogleSignIn(r.Context(), req.GoogleID, req.Email, req.Name, req.ProfileImage)
+	if err != nil {
+		switch err {
+		case service.ErrInvalidInput:
+			sendErrorResponse(w, http.StatusBadRequest, err, "Invalid Google authentication data")
+		default:
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to authenticate with Google")
+		}
+		return
+	}
+
+	// Get JWT secret
+	jwtSecret := config.JWTGlobalConfig.SecretKey
+	if jwtSecret == "" {
+		sendErrorResponse(w, http.StatusInternalServerError, fmt.Errorf("JWT configuration error"), "Authentication service unavailable")
+		return
+	}
+
+	// Determine user role
+	var userRole string
+	if user.IsAdmin {
+		userRole = "admin"
+	} else if user.IsSeller {
+		userRole = "seller"
+	} else {
+		userRole = "customer"
+	}
+
+	// Generate JWT token
+	token, err := middleware.GenerateToken(user.ID, user.Name, userRole, user.IsAdmin, []byte(jwtSecret), config.JWTGlobalConfig.ExpirationTime)
+	if err != nil {
+		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to generate authentication token")
+		return
+	}
+
+	// Encrypt the JWT token
+	encryptedToken, err := utils.EncryptJWT(token, []byte(jwtSecret))
+	if err != nil {
+		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to secure authentication token")
+		return
+	}
+
+	response := LoginResponse{
+		User:  toUserResponse(user),
+		Token: encryptedToken,
+	}
+
+	sendJSONResponse(w, http.StatusOK, response)
+}
+
 // RegisterPublicRoutes registers public routes that don't require authentication
 func (h *UserHandlers) RegisterPublicRoutes(router *mux.Router) {
 	// Auth routes - these are public
 	router.HandleFunc("/auth/login", h.Login).Methods("POST", "OPTIONS")
 	router.HandleFunc("/auth/register", h.CreateUser).Methods("POST", "OPTIONS")
+	router.HandleFunc("/auth/forgot-password", h.ForgotPassword).Methods("POST", "OPTIONS")
+	router.HandleFunc("/auth/reset-password", h.ResetPassword).Methods("POST", "OPTIONS")
+	router.HandleFunc("/auth/google", h.GoogleAuth).Methods("POST", "OPTIONS")
 }
 
 // UpdateUserProfileImage handles updating only the profile image

@@ -1,14 +1,15 @@
 import React, { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import { Eye, EyeOff, Mail, Lock, User, Shield } from "lucide-react";
+import { Eye, EyeOff, Mail, Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/AuthContext";
 import { LoginError } from "@/lib/auth/auth";
+import { auth, googleProvider } from "@/lib/firebase";
+import { signInWithRedirect, getRedirectResult } from "firebase/auth";
 
 const Login = () => {
-  const [userType, setUserType] = useState("customer");
   const [showPassword, setShowPassword] = useState(false);
 
   // New state variables for form input and UI feedback
@@ -44,6 +45,100 @@ const Login = () => {
       setIsLoading(false);
     }
   };
+
+  // Handle Google Sign-In
+  const handleGoogleLogin = async () => {
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      // Use redirect instead of popup to avoid COOP errors
+      await signInWithRedirect(auth, googleProvider);
+      // Note: After redirect, the user will return to this page
+      // and we need to handle the result in a useEffect
+      return; // Function returns here, actual processing happens after redirect
+    } catch (err: any) {
+      console.error(err);
+      if (err.code === 'auth/configuration-not-found') {
+        setError("Firebase configuration error. Please check your Firebase Console settings (auth domain, provider enabled).");
+      } else if (err.code === 'auth/popup-closed-by-user') {
+        setError("Sign-in cancelled.");
+      } else {
+        setError(err.message || "Google sign-in failed. Please try again.");
+      }
+      setIsLoading(false);
+    }
+  };
+
+  // Process Google Sign-In redirect result
+  React.useEffect(() => {
+    const processGoogleRedirect = async () => {
+      try {
+        console.log("Checking for Google redirect result...");
+        const result = await getRedirectResult(auth);
+        console.log("Redirect result:", result);
+        
+        if (!result) {
+          console.log("No redirect result found");
+          return; // No redirect result
+        }
+        
+        const user = result.user;
+        console.log("Google user:", user);
+
+        if (!user) {
+          throw new Error("No user data received from Google");
+        }
+        
+        setIsLoading(true);
+        console.log("Processing Google authentication...");
+        
+        // Call backend with Google user info
+        const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:18081/api'}/auth/google`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            google_id: user.providerData[0]?.uid || user.uid,
+            email: user.email,
+            name: user.displayName,
+            profile_image: user.photoURL,
+          }),
+        });
+
+        const data = await response.json();
+        console.log("Backend response:", data);
+
+        if (!data.success || !data.data) {
+          throw new Error(data.error?.message || 'Google sign-in failed');
+        }
+
+        // Store session using auth context
+        // The response should have same format as regular login
+        const { user: backendUser, token } = data.data;
+        await login(backendUser.email, ''); // Empty password since it's OAuth
+        
+        // Manually update auth context with user and token from Google sign-in
+        localStorage.setItem('authToken', token);
+        localStorage.setItem('userSession', JSON.stringify({
+          user: backendUser,
+          token,
+          expiration: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
+        }));
+
+        console.log("Authentication successful, navigating...");
+        // Navigate to dashboard
+        navigate(from, { replace: true });
+        window.location.reload(); // Reload to update auth state
+      } catch (err: any) {
+        console.error("Google redirect processing error:", err);
+        setError(err.message || "Google sign-in failed. Please try again.");
+        setIsLoading(false);
+      }
+    };
+    
+    processGoogleRedirect();
+  }, []); // Empty dependency array - only run once on mount
+
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 flex items-center justify-center p-4">
@@ -135,6 +230,7 @@ const Login = () => {
           </p>
         </div>
 
+
         {/* Social Login */}
         <div className="mt-6">
           <div className="relative">
@@ -147,9 +243,15 @@ const Login = () => {
               </span>
             </div>
           </div>
-          <div className="mt-6 justify-center text-center ">
-            <Button variant="outline" className="hover:bg-gray-50"> 
-              <svg className="w-5 h-5 mr-2" viewBox="0 0 24 24">
+          <div className="mt-6 flex justify-center">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full flex items-center justify-center gap-2 border-gray-300"
+              onClick={handleGoogleLogin}
+              disabled={isLoading}
+            >
+              <svg className="w-5 h-5" viewBox="0 0 24 24">
                 <path
                   d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
                   fill="#4285F4"
@@ -167,9 +269,8 @@ const Login = () => {
                   fill="#EA4335"
                 />
               </svg>
-              Google
+              Sign in with Google
             </Button>
-            
           </div>
         </div>
       </div>

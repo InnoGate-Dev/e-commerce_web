@@ -9,6 +9,7 @@ import (
 
 	"ecommce-backend/internal/domain"
 	"ecommce-backend/internal/middleware"
+	"ecommce-backend/internal/rabbitmq"
 	"ecommce-backend/internal/service"
 
 	"github.com/google/uuid"
@@ -19,13 +20,15 @@ import (
 type ShopHandler struct {
 	shopService *service.ShopService
 	fileService *service.FileService
+	rabbitClient *rabbitmq.Client
 }
 
 // NewShopHandler creates a new ShopHandler instance
-func NewShopHandler(shopService *service.ShopService, fileService *service.FileService) *ShopHandler {
+func NewShopHandler(shopService *service.ShopService, fileService *service.FileService, rabbitClient *rabbitmq.Client) *ShopHandler {
 	return &ShopHandler{
 		shopService: shopService,
 		fileService: fileService,
+		rabbitClient: rabbitClient,
 	}
 }
 
@@ -377,6 +380,40 @@ func (h *ShopHandler) DeleteShop(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// GetRecommendedShops handles fetching shop recommendations
+func (h *ShopHandler) GetRecommendedShops(w http.ResponseWriter, r *http.Request) {
+	userID, ok := middleware.GetUserIDFromContext(r.Context())
+	if !ok {
+		// For unauthenticated users, we might want to return popular shops instead?
+		// For now, require auth
+		sendErrorResponse(w, http.StatusUnauthorized, nil, "Authentication required")
+		return
+	}
+
+	limit := 10
+	if limitStr := r.URL.Query().Get("limit"); limitStr != "" {
+		if l, err := strconv.Atoi(limitStr); err == nil && l > 0 {
+			limit = l
+		}
+	}
+
+	if h.rabbitClient == nil {
+		sendErrorResponse(w, http.StatusServiceUnavailable, nil, "Recommendation service unavailable")
+		return
+	}
+
+	shopIDs, err := h.rabbitClient.GetRecommendations(userID.String(), limit, "shop")
+	if err != nil {
+		log.Printf("Failed to get shop recommendations: %v", err)
+		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to fetch recommendations")
+		return
+	}
+
+	sendJSONResponse(w, http.StatusOK, map[string]interface{}{
+		"recommendations": shopIDs,
+	})
+}
+
 // RegisterShopRoutes registers shop-related routes
 func (h *ShopHandler) RegisterShopRoutes(router *mux.Router) {
 	router.HandleFunc("/shops", h.CreateShop).Methods("POST", "OPTIONS")
@@ -385,4 +422,5 @@ func (h *ShopHandler) RegisterShopRoutes(router *mux.Router) {
 	router.HandleFunc("/shops/{id}", h.GetShop).Methods("GET", "OPTIONS")
 	router.HandleFunc("/shops/{id}", h.UpdateShop).Methods("PUT", "OPTIONS")
 	router.HandleFunc("/shops/{id}", h.DeleteShop).Methods("DELETE", "OPTIONS")
+	router.HandleFunc("/recommendations/shops", h.GetRecommendedShops).Methods("GET", "OPTIONS")
 }

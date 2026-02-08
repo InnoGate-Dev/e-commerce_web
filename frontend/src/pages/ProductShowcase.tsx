@@ -6,6 +6,8 @@ import {
   Star, Heart, Filter, Search, Plus, ShoppingBag, 
   MapPin, Bed, Bath, Square, Phone, Clock 
 } from 'lucide-react';
+import { RecommendationList } from '@/components/RecommendationList';
+import { ShopRecommendations } from '@/components/ShopRecommendations';
 
 const ProductShowcase = () => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -215,7 +217,7 @@ const ProductShowcase = () => {
   ];
 
   // Filter products based on search and section
-  const filteredProducts = allProducts.filter(product => {
+  const filteredProducts = allProducts.filter((product: any) => {
     const matchesSection = selectedSection === 'All' || product.section === selectedSection;
     const searchLower = searchQuery.toLowerCase();
     
@@ -497,6 +499,16 @@ const ProductShowcase = () => {
                 </Button>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Recommendations Section */}
+      <section className="py-8 bg-gray-50">
+        <div className="container mx-auto px-4">
+          <div className="space-y-12">
+            <RecommendationList />
+            <ShopRecommendations />
           </div>
         </div>
       </section>

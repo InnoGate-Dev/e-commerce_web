@@ -99,6 +99,11 @@ BEGIN
     END IF;
 END $$;
 
+-- Remove deprecated columns from users table
+ALTER TABLE users DROP COLUMN IF EXISTS role;
+ALTER TABLE users DROP COLUMN IF EXISTS is_seller_mode_active;
+ALTER TABLE users DROP COLUMN IF EXISTS business_name;
+
 -- ============================================================================
 -- MIGRATION 007: Complete cart table
 -- ============================================================================

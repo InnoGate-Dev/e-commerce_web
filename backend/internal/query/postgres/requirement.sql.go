@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/lib/pq"
 )
 
 const countAllRequirements = `-- name: CountAllRequirements :one
@@ -458,6 +459,58 @@ func (q *Queries) GetRequirementsByCustomer(ctx context.Context, arg GetRequirem
 	var items []GetRequirementsByCustomerRow
 	for rows.Next() {
 		var i GetRequirementsByCustomerRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.CustomerID,
+			&i.Name,
+			&i.Description,
+			&i.Quantity,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.CustomerName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getRequirementsByIDs = `-- name: GetRequirementsByIDs :many
+SELECT
+    r.id, r.customer_id, r.name, r.description, r.quantity, r.created_at, r.updated_at,
+    u.name as customer_name
+FROM requirements r
+LEFT JOIN users u ON r.customer_id = u.id
+WHERE r.id = ANY($1::uuid[])
+`
+
+type GetRequirementsByIDsRow struct {
+	ID           uuid.UUID      `json:"id"`
+	CustomerID   uuid.NullUUID  `json:"customer_id"`
+	Name         string         `json:"name"`
+	Description  sql.NullString `json:"description"`
+	Quantity     sql.NullInt32  `json:"quantity"`
+	CreatedAt    time.Time      `json:"created_at"`
+	UpdatedAt    time.Time      `json:"updated_at"`
+	CustomerName sql.NullString `json:"customer_name"`
+}
+
+func (q *Queries) GetRequirementsByIDs(ctx context.Context, dollar_1 []uuid.UUID) ([]GetRequirementsByIDsRow, error) {
+	rows, err := q.db.QueryContext(ctx, getRequirementsByIDs, pq.Array(dollar_1))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetRequirementsByIDsRow
+	for rows.Next() {
+		var i GetRequirementsByIDsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.CustomerID,

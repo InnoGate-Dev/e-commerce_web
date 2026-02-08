@@ -1,0 +1,63 @@
+syntax = "proto3";
+
+package search;
+
+option go_package = "./proto";
+
+service SearchService {
+  rpc IndexProduct(IndexProductRequest) returns (IndexResponse);
+  rpc IndexShop(IndexShopRequest) returns (IndexResponse);
+  rpc SearchProducts(SearchRequest) returns (SearchResponse);
+  rpc SearchShops(SearchRequest) returns (SearchResponse);
+  rpc SearchRequirements(SearchRequest) returns (SearchResponse);
+}
+
+message IndexProductRequest {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  double price = 4;
+  string category_id = 5;
+  string shop_id = 6;
+  string image_url = 7;
+}
+
+message DeleteProductRequest {
+  string id = 1;
+}
+
+message IndexShopRequest {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  string seller_id = 4;
+  string status = 5;
+}
+
+message IndexResponse {
+  bool success = 1;
+  string message = 2;
+  string task_uid = 3;
+}
+
+message SearchRequest {
+  string query = 1;
+  int32 limit = 2;
+  int32 offset = 3;
+  repeated string filters = 4;
+}
+
+message SearchResponse {
+  repeated SearchResult results = 1;
+  int64 total_hits = 2;
+  int32 processing_time_ms = 3;
+}
+
+message SearchResult {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  double price = 4; // Only populated for products
+  string image_url = 5; // Only populated for products
+  // Add other fields as necessary, using map<string, string> for flexibility if needed
+}

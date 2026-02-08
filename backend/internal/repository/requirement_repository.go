@@ -124,6 +124,28 @@ func (r *requirementRepository) GetByCustomer(ctx context.Context, customerID uu
 	return domainRequirements, int(totalCount), nil
 }
 
+// GetByIDs gets requirements by a list of IDs
+func (r *requirementRepository) GetByIDs(ctx context.Context, ids []uuid.UUID) ([]*domain.Requirement, error) {
+	if len(ids) == 0 {
+		return []*domain.Requirement{}, nil
+	}
+
+	params := make([]uuid.UUID, len(ids))
+	copy(params, ids)
+
+	requirements, err := r.queries.GetRequirementsByIDs(ctx, params)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get requirements by IDs: %w", err)
+	}
+
+	domainRequirements := make([]*domain.Requirement, len(requirements))
+	for i, requirement := range requirements {
+		domainRequirements[i] = sqlcRequirementIDsRowToDomain(requirement)
+	}
+
+	return domainRequirements, nil
+}
+
 // Update updates a requirement with partial updates
 func (r *requirementRepository) Update(ctx context.Context, id uuid.UUID, updates map[string]any) error {
 	// Get existing requirement first
@@ -403,4 +425,30 @@ func (r *requirementRepository) DeleteCommentReply(ctx context.Context, replyID 
 	}
 
 	return nil
+}
+
+// sqlcRequirementIDsRowToDomain converts sqlc GetRequirementsByIDsRow to domain Requirement
+func sqlcRequirementIDsRowToDomain(row query.GetRequirementsByIDsRow) *domain.Requirement {
+	requirement := &domain.Requirement{
+		ID:        row.ID,
+		Name:      row.Name,
+		CreatedAt: row.CreatedAt,
+		UpdatedAt: row.UpdatedAt,
+	}
+
+	if row.CustomerID.Valid {
+		requirement.CustomerID = row.CustomerID.UUID
+	}
+	if row.Description.Valid {
+		requirement.Description = &row.Description.String
+	}
+	if row.Quantity.Valid {
+		quantity := int(row.Quantity.Int32)
+		requirement.Quantity = &quantity
+	}
+	if row.CustomerName.Valid {
+		requirement.CustomerName = &row.CustomerName.String
+	}
+
+	return requirement
 }

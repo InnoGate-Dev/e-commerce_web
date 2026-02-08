@@ -3,7 +3,7 @@
 
 # Default variables
 DB_HOST ?= localhost
-DB_PORT ?= 5432
+DB_PORT ?= 5433
 DB_USER ?= dbuser
 DB_PASSWORD ?= password
 DB_NAME ?= ecom-manager
@@ -48,10 +48,14 @@ db-migrate: ## Run database migrations
 	@psql $(DB_URL) -f db/011_add_product_models_table.sql
 	@psql $(DB_URL) -f db/012_add_product_model_name.sql
 	@psql $(DB_URL) -f db/013_add_requirement_comments.sql
+	@psql $(DB_URL) -f db/014_add_comment_replies.sql
 	@psql $(DB_URL) -f db/014_remove_requirement_location.sql
 	@psql $(DB_URL) -f db/015_add_stock_count_to_products.sql
 	@psql $(DB_URL) -f db/016_add_stock_count_to_product_models.sql
 	@psql $(DB_URL) -f db/017_fix_missing_price_columns.sql
+	@psql $(DB_URL) -f db/018_add_review_replies.sql
+	@psql $(DB_URL) -f db/019_add_updated_at_to_comment_replies.sql
+	@psql $(DB_URL) -f db/020_add_password_reset_tokens.sql
 	@echo "Migrations completed"
 
 db-seed: ## Seed database with sample data

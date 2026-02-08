@@ -16,6 +16,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { RequirementRecommendations } from "@/components/RequirementRecommendations";
 
 export default function RequirementsSection() {
   const [myRequirements, setMyRequirements] = useState<Requirement[]>([]);
@@ -163,6 +164,7 @@ export default function RequirementsSection() {
 
   return (
     <div className="space-y-6">
+      <RequirementRecommendations />
       <div className="flex justify-between items-center">
         <div>
           <h2 className="text-3xl font-bold tracking-tight">Product Requirements</h2>

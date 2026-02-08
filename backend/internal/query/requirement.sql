@@ -17,6 +17,14 @@ FROM requirements r
 LEFT JOIN users u ON r.customer_id = u.id
 WHERE r.id = $1;
 
+-- name: GetRequirementsByIDs :many
+SELECT
+    r.*,
+    u.name as customer_name
+FROM requirements r
+LEFT JOIN users u ON r.customer_id = u.id
+WHERE r.id = ANY($1::uuid[]);
+
 -- name: GetAllRequirements :many
 SELECT
     r.*,

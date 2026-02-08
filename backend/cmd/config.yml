@@ -5,7 +5,7 @@ server_read_timeout: 30
 server_write_timeout: 30
 
 db_host: "localhost"
-db_port: "5432"
+db_port: "5433"
 db_user: "dbuser"
 db_password: "password"
 db_name: "ecom-manager"
@@ -15,9 +15,11 @@ db_max_idle_conns: 25
 db_max_idle_time: 15
 
 redis_host: "localhost"
-redis_port: "6379"
+redis_port: "6377"
 redis_password: ""
 redis_db: 0
+
+rabbitmq_url: "amqp://guest:guest@localhost:5672/"
 
 jwt_secret: "verysecretkey"
 jwt_expiration_time: 1440 # 24 hours in minutes

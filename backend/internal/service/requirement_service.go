@@ -4,6 +4,7 @@ import (
 	"context"
 	"ecommce-backend/internal/client"
 	"ecommce-backend/internal/domain"
+	"ecommce-backend/internal/rabbitmq"
 	"ecommce-backend/internal/repository"
 	"time"
 
@@ -15,13 +16,15 @@ type RequirementService struct {
 	requirementRepo repository.RequirementRepository
 	userRepo        repository.UserRepository
 	searchClient    *client.SearchClient
+	rabbitClient    *rabbitmq.Client
 }
 
-func NewRequirementService(requirementRepo repository.RequirementRepository, userRepo repository.UserRepository, searchClient *client.SearchClient) *RequirementService {
+func NewRequirementService(requirementRepo repository.RequirementRepository, userRepo repository.UserRepository, searchClient *client.SearchClient, rabbitClient *rabbitmq.Client) *RequirementService {
 	return &RequirementService{
 		requirementRepo: requirementRepo,
 		userRepo:        userRepo,
 		searchClient:    searchClient,
+		rabbitClient:    rabbitClient,
 	}
 }
 
@@ -63,12 +66,53 @@ func (s *RequirementService) GetByID(ctx context.Context, id uuid.UUID) (*domain
 	return requirement, nil
 }
 
-func (s *RequirementService) GetAll(ctx context.Context, page, limit int) ([]*domain.Requirement, int, error) {
+func (s *RequirementService) GetAll(ctx context.Context, userID *uuid.UUID, page, limit int) ([]*domain.Requirement, int, error) {
 	if page < 1 {
 		page = 1
 	}
 	if limit < 1 {
 		limit = 10
+	}
+
+	// Try to get recommendations
+	if s.rabbitClient != nil {
+		uidStr := ""
+		if userID != nil {
+			uidStr = userID.String()
+		}
+
+		// Get recommendation IDs
+		recIDs, err := s.rabbitClient.GetRecommendations(uidStr, limit, "requirement")
+		if err == nil && len(recIDs) > 0 {
+			var ids []uuid.UUID
+			for _, idStr := range recIDs {
+				if id, err := uuid.Parse(idStr); err == nil {
+					ids = append(ids, id)
+				}
+			}
+
+			if len(ids) > 0 {
+				reqs, err := s.requirementRepo.GetByIDs(ctx, ids)
+				if err == nil {
+					// Sort results based on the order of IDs from recommendation
+					reqMap := make(map[uuid.UUID]*domain.Requirement)
+					for _, r := range reqs {
+						reqMap[r.ID] = r
+					}
+
+					var sortedReqs []*domain.Requirement
+					for _, id := range ids {
+						if r, ok := reqMap[id]; ok {
+							sortedReqs = append(sortedReqs, r)
+						}
+					}
+
+					// Get total count for pagination info
+					_, total, _ := s.requirementRepo.GetAll(ctx, 1, 1)
+					return sortedReqs, total, nil
+				}
+			}
+		}
 	}
 
 	return s.requirementRepo.GetAll(ctx, page, limit)
