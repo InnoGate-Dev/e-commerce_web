@@ -7,6 +7,7 @@ import (
 	"ecommce-backend/internal/rabbitmq"
 	"ecommce-backend/internal/repository"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -166,38 +167,57 @@ func (s *ProductService) Update(ctx context.Context, id uuid.UUID, updates map[s
 			}
 		}
 
-		// Create a map for fast lookup of new images
-		newImagesMap := make(map[string]bool)
+		// Normalize new images: if they are signed URLs, extract the object path
+		// This is CRITICAL because frontend sends back signed URLs, but DB stores raw object paths
+		var cleanNewImages []string
 		for _, img := range newImages {
+			if strings.HasPrefix(img, "http") {
+				// It's a URL (likely signed), extract the object path
+				// We use the fileService helper for this
+				objectName := s.fileService.extractObjectNameFromGCSURL(img)
+				if objectName != "" {
+					cleanNewImages = append(cleanNewImages, objectName)
+				} else {
+					// Fallback to original if extraction fails (though it shouldn't for our GCS URLs)
+					cleanNewImages = append(cleanNewImages, img)
+				}
+			} else {
+				// It's already a path or empty
+				cleanNewImages = append(cleanNewImages, img)
+			}
+		}
+
+		// Create a map for fast lookup of new images (using cleaned paths)
+		newImagesMap := make(map[string]bool)
+		for _, img := range cleanNewImages {
 			newImagesMap[img] = true
 		}
 
 		if product.Images != nil {
 			fmt.Printf("[ProductService.Update] Checking for images to cleanup\n")
-			fmt.Printf("[ProductService.Update] Old images count: %d\n", len(product.Images))
-			fmt.Printf("[ProductService.Update] New images count: %d\n", len(newImages))
+			fmt.Printf("[ProductService.Update] Old images (raw paths): %v\n", product.Images)
+			fmt.Printf("[ProductService.Update] New images (cleaned paths): %v\n", cleanNewImages)
 			
-			for _, oldImageURL := range product.Images {
-				if oldImageURL != "" {
-					// If the old image is NOT in the new list, it has been removed and should be deleted
-					if !newImagesMap[oldImageURL] {
-						fmt.Printf("[ProductService.Update] Deleting removed image: %s\n", oldImageURL)
-						if err := s.fileService.DeleteImageFromGCS(oldImageURL); err != nil {
+			for _, oldImagePath := range product.Images {
+				if oldImagePath != "" {
+					// If the old image path is NOT in the new list, it has been removed and should be deleted
+					if !newImagesMap[oldImagePath] {
+						fmt.Printf("[ProductService.Update] Deleting removed image: %s\n", oldImagePath)
+						if err := s.fileService.DeleteImageFromGCS(oldImagePath); err != nil {
 							// Log warning but don't fail the update
-							// Image may already be deleted or may not exist (e.g., if it was a signed URL in DB)
-							fmt.Printf("[WARNING] Failed to delete old product image %s: %v (continuing with update)\n", oldImageURL, err)
+							fmt.Printf("[WARNING] Failed to delete old product image %s: %v (continuing with update)\n", oldImagePath, err)
 						} else {
-							fmt.Printf("[SUCCESS] Deleted removed product image: %s\n", oldImageURL)
+							fmt.Printf("[SUCCESS] Deleted removed product image: %s\n", oldImagePath)
 						}
 					} else {
-						fmt.Printf("[ProductService.Update] Keeping existing image: %s\n", oldImageURL)
+						fmt.Printf("[ProductService.Update] Keeping existing image: %s\n", oldImagePath)
 					}
 				}
 			}
 		}
 		
-		// Ensure we store the properly typed slice
-		updates["images"] = newImages
+		// Ensure we store the properly typed slice of CLEANED paths
+		updates["images"] = cleanNewImages
 	}
 
 	updates["updated_at"] = time.Now()

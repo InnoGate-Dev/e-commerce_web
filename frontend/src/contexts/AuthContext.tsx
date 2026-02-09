@@ -1,6 +1,12 @@
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { authService, LoginError } from '@/lib/auth/auth';
-import { logoutUser } from '@/lib/auth/logout';
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  ReactNode,
+} from "react";
+import { authService, LoginError } from "@/lib/auth/auth";
+import { logoutUser } from "@/lib/auth/logout";
 
 interface UserData {
   id: string;
@@ -45,7 +51,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
           setToken(session.token);
         }
       } catch (error) {
-        console.error('Failed to restore session:', error);
+        console.error("Failed to restore session:", error);
         // Clear invalid session
         authService.clearUserSession();
       } finally {
@@ -59,10 +65,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const login = async (email: string, password: string): Promise<void> => {
     try {
       const response = await authService.login(email, password);
-      
+
       // Store session
       authService.storeUserSession(response.data.user, response.data.token);
-      
+
       // Update state
       setUser(response.data.user);
       setToken(response.data.token);
@@ -79,12 +85,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         await logoutUser(user.id, token);
       }
     } catch (error) {
-      console.error('Logout error:', error);
+      console.error("Logout error:", error);
       // Continue with local logout even if backend fails
     } finally {
       // Always clear local session
       authService.clearUserSession();
-      
+
       // Clear state
       setUser(null);
       setToken(null);
@@ -133,9 +139,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 };
 
 export const useAuth = (): AuthContextType => {
+  console.log("useAuth called");
   const context = useContext(AuthContext);
   if (context === undefined) {
-    throw new Error('useAuth must be used within an AuthProvider');
+    throw new Error("useAuth must be used within an AuthProvider");
   }
   return context;
 };

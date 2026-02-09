@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"ecommce-backend/internal/gateway"
 	"ecommce-backend/internal/rabbitmq"
 	"ecommce-backend/internal/service"
 
@@ -23,11 +24,11 @@ type HandlerContainer struct {
 }
 
 // NewHandlerContainer creates a new handler container with all dependencies
-func NewHandlerContainer(services *service.ServiceContainer, rabbitClient *rabbitmq.Client) *HandlerContainer {
+func NewHandlerContainer(services *service.ServiceContainer, rabbitClient *rabbitmq.Client, gatewayClient *gateway.Client) *HandlerContainer {
 	return &HandlerContainer{
 		UserHandler:        NewUserHandlers(services.UserService, services.FileService),
 		CategoryHandler:    NewCategoryHandler(services.CategoryService),
-		ProductHandler:     NewProductHandler(services.ProductService, services.ShopService, rabbitClient),
+		ProductHandler:     NewProductHandler(services.ProductService, services.ShopService, rabbitClient, gatewayClient),
 		ShopHandler:        NewShopHandler(services.ShopService, services.FileService, rabbitClient),
 		QuotationHandler:   NewQuotationHandler(services.QuotationService),
 		OrderHandler:       NewOrderHandler(services.OrderService),

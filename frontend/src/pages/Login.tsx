@@ -31,7 +31,6 @@ const Login = () => {
     setError(null);
 
     try {
-      // Use the login function from AuthContext
       await login(email, password);
 
       // Navigate to the intended destination or dashboard
@@ -59,9 +58,11 @@ const Login = () => {
       return; // Function returns here, actual processing happens after redirect
     } catch (err: any) {
       console.error(err);
-      if (err.code === 'auth/configuration-not-found') {
-        setError("Firebase configuration error. Please check your Firebase Console settings (auth domain, provider enabled).");
-      } else if (err.code === 'auth/popup-closed-by-user') {
+      if (err.code === "auth/configuration-not-found") {
+        setError(
+          "Firebase configuration error. Please check your Firebase Console settings (auth domain, provider enabled).",
+        );
+      } else if (err.code === "auth/popup-closed-by-user") {
         setError("Sign-in cancelled.");
       } else {
         setError(err.message || "Google sign-in failed. Please try again.");
@@ -77,53 +78,61 @@ const Login = () => {
         console.log("Checking for Google redirect result...");
         const result = await getRedirectResult(auth);
         console.log("Redirect result:", result);
-        
+
         if (!result) {
           console.log("No redirect result found");
           return; // No redirect result
         }
-        
+
         const user = result.user;
         console.log("Google user:", user);
 
         if (!user) {
           throw new Error("No user data received from Google");
         }
-        
+
         setIsLoading(true);
         console.log("Processing Google authentication...");
-        
+
         // Call backend with Google user info
-        const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:18081/api'}/auth/google`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            google_id: user.providerData[0]?.uid || user.uid,
-            email: user.email,
-            name: user.displayName,
-            profile_image: user.photoURL,
-          }),
-        });
+        const response = await fetch(
+          `${import.meta.env.VITE_API_URL || "http://localhost:18081/api"}/auth/google`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              google_id: user.providerData[0]?.uid || user.uid,
+              email: user.email,
+              name: user.displayName,
+              profile_image: user.photoURL,
+            }),
+          },
+        );
 
         const data = await response.json();
         console.log("Backend response:", data);
 
         if (!data.success || !data.data) {
-          throw new Error(data.error?.message || 'Google sign-in failed');
+          throw new Error(data.error?.message || "Google sign-in failed");
         }
 
         // Store session using auth context
         // The response should have same format as regular login
         const { user: backendUser, token } = data.data;
-        await login(backendUser.email, ''); // Empty password since it's OAuth
-        
+        await login(backendUser.email, ""); // Empty password since it's OAuth
+
         // Manually update auth context with user and token from Google sign-in
-        localStorage.setItem('authToken', token);
-        localStorage.setItem('userSession', JSON.stringify({
-          user: backendUser,
-          token,
-          expiration: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-        }));
+        localStorage.setItem("authToken", token);
+        localStorage.setItem(
+          "userSession",
+          JSON.stringify({
+            user: backendUser,
+            token,
+            expiration: new Date(
+              Date.now() + 7 * 24 * 60 * 60 * 1000,
+            ).toISOString(),
+          }),
+        );
 
         console.log("Authentication successful, navigating...");
         // Navigate to dashboard
@@ -135,10 +144,9 @@ const Login = () => {
         setIsLoading(false);
       }
     };
-    
+
     processGoogleRedirect();
   }, []); // Empty dependency array - only run once on mount
-
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 flex items-center justify-center p-4">
@@ -229,7 +237,6 @@ const Login = () => {
             </Link>
           </p>
         </div>
-
 
         {/* Social Login */}
         <div className="mt-6">

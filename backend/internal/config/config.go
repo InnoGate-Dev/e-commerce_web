@@ -17,6 +17,7 @@ type Config struct {
 	GCS      GCSConfig
 	SearchServiceURL string
 	RabbitMQURL      string
+	APIGatewayURL    string
 }
 
 type GCSConfig struct {
@@ -128,11 +129,14 @@ func LoadConfig() (*Config, error) {
 	viper.SetDefault("GCS_BUCKET_NAME", "ecom-images-sri")
 	viper.SetDefault("gcs.bucket_name", "ecom-images-sri")
 
-	viper.SetDefault("SEARCH_SERVICE_URL", "http://search-service:8081")
-	viper.SetDefault("search_service_url", "http://search-service:8081")
+	viper.SetDefault("SEARCH_SERVICE_URL", "http://localhost:8081")
+	viper.SetDefault("search_service_url", "http://localhost:8081")
 
 	viper.SetDefault("RABBITMQ_URL", "amqp://guest:guest@localhost:5672/")
 	viper.SetDefault("rabbitmq_url", "amqp://guest:guest@localhost:5672/")
+
+	viper.SetDefault("API_GATEWAY_URL", "http://localhost:8080")
+	viper.SetDefault("api_gateway_url", "http://localhost:8080")
 
 	// Auto read from environment
 	viper.AutomaticEnv()
@@ -185,6 +189,7 @@ func LoadConfig() (*Config, error) {
 		},
 		SearchServiceURL: getStringValue("SEARCH_SERVICE_URL", "search_service_url"),
 		RabbitMQURL:      getStringValue("RABBITMQ_URL", "rabbitmq_url"),
+		APIGatewayURL:    getStringValue("API_GATEWAY_URL", "api_gateway_url"),
 	}
 
 	// Validate required fields

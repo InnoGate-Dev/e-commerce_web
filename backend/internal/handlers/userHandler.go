@@ -40,12 +40,12 @@ func NewUserHandlers(userService *service.UserService, fileService *service.File
 }
 
 type UpdateUserRequest struct {
-	Name     string `json:"name,omitempty"`
-	Email    string `json:"email,omitempty"`
-	Phone    string `json:"phone,omitempty"`
-	Address  string `json:"address,omitempty"`
-	IsSeller *bool  `json:"is_seller,omitempty"`
-	IsAdmin  *bool  `json:"is_admin,omitempty"`
+	Name         string `json:"name,omitempty"`
+	Email        string `json:"email,omitempty"`
+	Phone        string `json:"phone,omitempty"`
+	Address      string `json:"address,omitempty"`
+	IsSeller     *bool  `json:"is_seller,omitempty"`
+	IsAdmin      *bool  `json:"is_admin,omitempty"`
 	ProfileImage string `json:"profile_image,omitempty"`
 }
 
@@ -119,6 +119,7 @@ type CreateUserRequest struct {
 
 // Login handles user login
 func (h *UserHandlers) Login(w http.ResponseWriter, r *http.Request) {
+	fmt.Println("Login endpoint called")
 	var req domain.LoginRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
@@ -252,7 +253,6 @@ func (h *UserHandlers) CreateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-
 	user := &domain.User{
 		ID:           uuid.New(),
 		Name:         req.Name,
@@ -283,17 +283,15 @@ func (h *UserHandlers) CreateUser(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-//enable seller mode
+// enable seller mode
 func (h *UserHandlers) EnableSellerMode(w http.ResponseWriter, r *http.Request) {
-	
+
 }
 
-//disable seller mode
+// disable seller mode
 func (h *UserHandlers) DisableSellerMode(w http.ResponseWriter, r *http.Request) {
-	
+
 }
-
-
 
 // GetUser handles getting a user by ID
 func (h *UserHandlers) GetUser(w http.ResponseWriter, r *http.Request) {
@@ -395,7 +393,7 @@ func (h *UserHandlers) UpdateUser(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.ProfileImage != "" {
 		updates["profile_image"] = req.ProfileImage
-		
+
 		// If profile image is being updated, we should clean up the old one
 		currentUser, err := h.userService.GetUser(r.Context(), id)
 		if err == nil && currentUser.ProfileImage != nil && *currentUser.ProfileImage != "" {
@@ -479,7 +477,6 @@ func (h *UserHandlers) GetUserByEmail(w http.ResponseWriter, r *http.Request) {
 
 	sendJSONResponse(w, http.StatusOK, toUserResponse(user))
 }
-
 
 // GetUserStats handles getting user statistics
 func (h *UserHandlers) GetUserStats(w http.ResponseWriter, r *http.Request) {

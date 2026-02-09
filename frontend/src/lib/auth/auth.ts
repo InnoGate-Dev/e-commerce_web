@@ -99,7 +99,6 @@ const UserLogin = async (
 
   try {
     const url: string = `${backendServer}/auth/login`;
-
     const response = await axios.post<LoginResponse>(
       url,
       {
@@ -269,17 +268,24 @@ export const authService = {
     }
 
     const url = `${backendServer}/auth/forgot-password`;
-    
+
     try {
-      await axios.post(url, { email }, {
-        timeout: 10000,
-        headers: {
-          "Content-Type": "application/json",
+      await axios.post(
+        url,
+        { email },
+        {
+          timeout: 10000,
+          headers: {
+            "Content-Type": "application/json",
+          },
         },
-      });
+      );
     } catch (error) {
       if (axios.isAxiosError(error)) {
-        throw new Error(error.response?.data?.message || "Failed to send password reset email");
+        throw new Error(
+          error.response?.data?.message ||
+            "Failed to send password reset email",
+        );
       }
       throw new Error("Network error. Please try again.");
     }
@@ -295,20 +301,25 @@ export const authService = {
     }
 
     const url = `${backendServer}/auth/reset-password`;
-    
+
     try {
-await axios.post(url, { 
-        token, 
-        new_password: newPassword 
-      }, {
-        timeout: 10000,
-        headers: {
-          "Content-Type": "application/json",
+      await axios.post(
+        url,
+        {
+          token,
+          new_password: newPassword,
         },
-      });
+        {
+          timeout: 10000,
+          headers: {
+            "Content-Type": "application/json",
+          },
+        },
+      );
     } catch (error) {
       if (axios.isAxiosError(error)) {
-        const errorMessage = error.response?.data?.message || "Failed to reset password";
+        const errorMessage =
+          error.response?.data?.message || "Failed to reset password";
         throw new Error(errorMessage);
       }
       throw new Error("Network error. Please try again.");
@@ -321,7 +332,7 @@ await axios.post(url, {
     }
 
     const url = `${backendServer}/auth/google`;
-    
+
     try {
       // Note: You'll need to decode the Google JWT token on the client side
       // or send it to backend for verification
@@ -336,7 +347,7 @@ await axios.post(url, {
             "Content-Type": "application/json",
           },
           validateStatus: (status) => status < 500,
-        }
+        },
       );
 
       const responseData = response.data;
@@ -371,7 +382,7 @@ await axios.post(url, {
       if (error instanceof LoginError) {
         throw error;
       }
-      
+
       throw new LoginError(
         "Failed to authenticate with Google",
         500,

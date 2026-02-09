@@ -9,6 +9,7 @@ import (
 	"strconv"
 
 	"ecommce-backend/internal/domain"
+	"ecommce-backend/internal/gateway"
 	"ecommce-backend/internal/rabbitmq"
 	"ecommce-backend/internal/service"
 
@@ -21,14 +22,16 @@ type ProductHandler struct {
 	productService *service.ProductService
 	shopService    *service.ShopService
 	rabbitClient   *rabbitmq.Client
+	gatewayClient  *gateway.Client
 }
 
 // NewProductHandler creates a new ProductHandler instance
-func NewProductHandler(productService *service.ProductService, shopService *service.ShopService, rabbitClient *rabbitmq.Client) *ProductHandler {
+func NewProductHandler(productService *service.ProductService, shopService *service.ShopService, rabbitClient *rabbitmq.Client, gatewayClient *gateway.Client) *ProductHandler {
 	return &ProductHandler{
 		productService: productService,
 		shopService:    shopService,
 		rabbitClient:   rabbitClient,
+		gatewayClient:  gatewayClient,
 	}
 }
 
@@ -121,6 +124,16 @@ func (h *ProductHandler) CreateProduct(w http.ResponseWriter, r *http.Request) {
 	}
 
 	fmt.Printf("[CreateProduct] SUCCESS: Product created: %s\n", product.ID)
+
+	// Publish Create Event via Gateway
+	if h.gatewayClient != nil {
+		go func() {
+			if err := h.gatewayClient.NotifyProductCreated(product); err != nil {
+				fmt.Printf("[CreateProduct] Error notifying gateway: %v\n", err)
+			}
+		}()
+	}
+
 	// Return the created product
 	sendJSONResponse(w, http.StatusCreated, product)
 }
@@ -411,6 +424,22 @@ func (h *ProductHandler) UpdateProduct(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Publish Update Event via Gateway
+	if h.gatewayClient != nil {
+		// Ideally we fetch the full updated product to send it, OR constructing it from updates + existing
+		// Since we updated it, let's fetch it fresh to ensure accuracy
+		updatedProduct, err := h.productService.GetByID(r.Context(), id)
+		if err == nil {
+			go func() {
+				if err := h.gatewayClient.NotifyProductUpdated(updatedProduct); err != nil {
+					fmt.Printf("[UpdateProduct] Error notifying gateway: %v\n", err)
+				}
+			}()
+		} else {
+			fmt.Printf("[UpdateProduct] Error fetching updated product for notification: %v\n", err)
+		}
+	}
+
 	sendJSONResponse(w, http.StatusOK, map[string]string{
 		"message": "Product updated successfully",
 	})
@@ -515,6 +544,15 @@ func (h *ProductHandler) DeleteProduct(w http.ResponseWriter, r *http.Request) {
 			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to delete product")
 		}
 		return
+	}
+
+	// Publish Delete Event via Gateway
+	if h.gatewayClient != nil {
+		go func() {
+			if err := h.gatewayClient.NotifyProductDeleted(id.String()); err != nil {
+				fmt.Printf("[DeleteProduct] Error notifying gateway: %v\n", err)
+			}
+		}()
 	}
 
 	sendJSONResponse(w, http.StatusOK, map[string]string{

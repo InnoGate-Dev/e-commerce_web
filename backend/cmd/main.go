@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"ecommce-backend/internal/config"
+	"ecommce-backend/internal/gateway"
 	"ecommce-backend/internal/handlers"
 	"ecommce-backend/internal/middleware"
 	"ecommce-backend/internal/pkg/database"
@@ -29,6 +30,7 @@ type App struct {
 	DBConn      *database.Database
 	RedisClient *database.RedisClient
 	RabbitClient *rabbitmq.Client
+	GatewayClient *gateway.Client
 	// StorageClient    *storage.Client
 	TokenBlacklist   *middleware.TokenBlacklist
 	ServiceContainer *service.ServiceContainer
@@ -85,8 +87,11 @@ func (a *App) Initialize() error {
 		log.Printf("WARNING: Failed to initialize RabbitMQ: %v. Recommendation features may be unavailable.", err)
 		// We don't return error here to allow the app to start even if RabbitMQ is down, 
 		// but typically for microservices architecture you might want to fail hard.
+		// but typically for microservices architecture you might want to fail hard.
 		// Given user requirement "integrate", we'll log warning.
 	}
+
+	a.initializeGatewayClient()
 
 	if err := a.initializeServices(); err != nil {
 		return fmt.Errorf("initializing services: %w", err)
@@ -152,6 +157,10 @@ func (a *App) initializeRabbitMQ() error {
 	return fmt.Errorf("failed to connect to RabbitMQ after 5 attempts: %w", err)
 }
 
+func (a *App) initializeGatewayClient() {
+	a.GatewayClient = gateway.NewClient(a.Config.APIGatewayURL)
+}
+
 
 // initializeServices sets up all business logic services
 func (a *App) initializeServices() error {
@@ -179,7 +188,7 @@ func (a *App) initializeServices() error {
 
 // // initializeHandlers sets up handler instances
 func (a *App) initializeHandlers() {
-	a.HandlerContainer = handlers.NewHandlerContainer(a.ServiceContainer, a.RabbitClient)
+	a.HandlerContainer = handlers.NewHandlerContainer(a.ServiceContainer, a.RabbitClient, a.GatewayClient)
 }
 
 // setupRouter configures the Gorilla Mux router with middleware
@@ -262,16 +271,19 @@ func (a *App) Start() error {
 
 	// Configure CORS using gorilla/handlers
 	allowedOrigins := gorillaHandlers.AllowedOrigins([]string{
-		"http://localhost:8080",
-		"http://localhost:8081",
-		"http://localhost:8082",
-		"http://localhost:5173",
-		"http://localhost:3000",
-		"http://localhost:4173",
-		"http://127.0.0.1:8080",
-		"http://127.0.0.1:8082",
-		"http://127.0.0.1:5173",
-		"http://127.0.0.1:3000",
+		"*",
+		// "http://localhost:8080",
+		// "http://localhost:8081",
+		// "http://localhost:8083",
+		// "http://localhost:8082",
+		// "http://localhost:5173",
+		// "http://localhost:3000",
+		// "http://localhost:4173",
+		// "http://127.0.0.1:8080",
+		// "http://127.0.0.1:8082",
+		// "http://127.0.0.1:5173",
+		// "http://127.0.0.1:3000",
+		// "http://localhost:8083",
 	})
 	allowedMethods := gorillaHandlers.AllowedMethods([]string{
 		http.MethodGet,
