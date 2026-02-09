@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"ecommce-backend/internal/domain"
+	"ecommce-backend/internal/gateway"
 	"ecommce-backend/internal/middleware"
 	"ecommce-backend/internal/rabbitmq"
 	"ecommce-backend/internal/service"
@@ -21,14 +22,16 @@ type ShopHandler struct {
 	shopService *service.ShopService
 	fileService *service.FileService
 	rabbitClient *rabbitmq.Client
+	shopClient *gateway.ShopClient
 }
 
 // NewShopHandler creates a new ShopHandler instance
-func NewShopHandler(shopService *service.ShopService, fileService *service.FileService, rabbitClient *rabbitmq.Client) *ShopHandler {
+func NewShopHandler(shopService *service.ShopService, fileService *service.FileService, rabbitClient *rabbitmq.Client, shopClient *gateway.ShopClient) *ShopHandler {
 	return &ShopHandler{
 		shopService: shopService,
 		fileService: fileService,
 		rabbitClient: rabbitClient,
+		shopClient: shopClient,
 	}
 }
 
@@ -99,6 +102,13 @@ func (h *ShopHandler) CreateShop(w http.ResponseWriter, r *http.Request) {
 			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to create shop")
 		}
 		return
+	}
+
+	// Notify the gateway
+	if h.shopClient != nil {
+		if err := h.shopClient.NotifyShopCreated(shop); err != nil {
+			log.Printf("[WARNING] Failed to notify gateway about shop creation: %v", err)
+		}
 	}
 
 	sendJSONResponse(w, http.StatusCreated, map[string]interface{}{
@@ -339,6 +349,16 @@ func (h *ShopHandler) UpdateShop(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Notify the gateway
+	if h.shopClient != nil {
+		updatedShop, err := h.shopService.GetShop(r.Context(), id)
+		if err == nil {
+			if err := h.shopClient.NotifyShopUpdated(updatedShop); err != nil {
+				log.Printf("[WARNING] Failed to notify gateway about shop update: %v", err)
+			}
+		}
+	}
+
 	sendJSONResponse(w, http.StatusOK, map[string]string{
 		"message": "Shop updated successfully",
 	})
@@ -373,6 +393,13 @@ func (h *ShopHandler) DeleteShop(w http.ResponseWriter, r *http.Request) {
 		}
 		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to delete shop")
 		return
+	}
+
+	// Notify the gateway
+	if h.shopClient != nil {
+		if err := h.shopClient.NotifyShopDeleted(id.String()); err != nil {
+			log.Printf("[WARNING] Failed to notify gateway about shop deletion: %v", err)
+		}
 	}
 
 	sendJSONResponse(w, http.StatusOK, map[string]string{

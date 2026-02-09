@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"ecommce-backend/internal/domain"
+	"ecommce-backend/internal/gateway"
 	"ecommce-backend/internal/middleware"
 	"ecommce-backend/internal/rabbitmq"
 	"ecommce-backend/internal/service"
@@ -20,13 +21,15 @@ import (
 type RequirementHandler struct {
 	requirementService *service.RequirementService
 	rabbitClient *rabbitmq.Client
+	requirementsClient *gateway.RequirementsClient
 }
 
 // NewRequirementHandler creates a new RequirementHandler instance
-func NewRequirementHandler(requirementService *service.RequirementService, rabbitClient *rabbitmq.Client) *RequirementHandler {
+func NewRequirementHandler(requirementService *service.RequirementService, rabbitClient *rabbitmq.Client, requirementsClient *gateway.RequirementsClient) *RequirementHandler {
 	return &RequirementHandler{
 		requirementService: requirementService,
 		rabbitClient: rabbitClient,
+		requirementsClient: requirementsClient,
 	}
 }
 
@@ -72,6 +75,13 @@ func (h *RequirementHandler) CreateRequirement(w http.ResponseWriter, r *http.Re
 			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to create requirement")
 		}
 		return
+	}
+
+	// Notify the gateway
+	if h.requirementsClient != nil {
+		if err := h.requirementsClient.NotifyRequirementCreated(requirement); err != nil {
+			log.Printf("[WARNING] Failed to notify gateway about requirement creation: %v", err)
+		}
 	}
 
 	// Return the created requirement
@@ -281,6 +291,16 @@ func (h *RequirementHandler) UpdateRequirement(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// Notify the gateway
+	if h.requirementsClient != nil {
+		updatedReq, err := h.requirementService.GetByID(r.Context(), id)
+		if err == nil {
+			if err := h.requirementsClient.NotifyRequirementUpdated(updatedReq); err != nil {
+				log.Printf("[WARNING] Failed to notify gateway about requirement update: %v", err)
+			}
+		}
+	}
+
 	sendJSONResponse(w, http.StatusOK, map[string]string{
 		"message": "Requirement updated successfully",
 	})
@@ -335,6 +355,13 @@ func (h *RequirementHandler) DeleteRequirement(w http.ResponseWriter, r *http.Re
 			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to delete requirement")
 		}
 		return
+	}
+
+	// Notify the gateway
+	if h.requirementsClient != nil {
+		if err := h.requirementsClient.NotifyRequirementDeleted(id.String()); err != nil {
+			log.Printf("[WARNING] Failed to notify gateway about requirement deletion: %v", err)
+		}
 	}
 
 	sendJSONResponse(w, http.StatusOK, map[string]string{

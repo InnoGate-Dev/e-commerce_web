@@ -29,8 +29,10 @@ type App struct {
 	Config      *config.Config
 	DBConn      *database.Database
 	RedisClient *database.RedisClient
-	RabbitClient *rabbitmq.Client
-	GatewayClient *gateway.Client
+	RabbitClient    *rabbitmq.Client
+	GatewayClient   *gateway.Client
+	RequirementsClient *gateway.RequirementsClient
+	ShopClient      *gateway.ShopClient
 	// StorageClient    *storage.Client
 	TokenBlacklist   *middleware.TokenBlacklist
 	ServiceContainer *service.ServiceContainer
@@ -159,6 +161,8 @@ func (a *App) initializeRabbitMQ() error {
 
 func (a *App) initializeGatewayClient() {
 	a.GatewayClient = gateway.NewClient(a.Config.APIGatewayURL)
+	a.RequirementsClient = gateway.NewRequirementsClient(a.Config.APIGatewayURL)
+	a.ShopClient = gateway.NewShopClient(a.Config.APIGatewayURL)
 }
 
 
@@ -188,7 +192,13 @@ func (a *App) initializeServices() error {
 
 // // initializeHandlers sets up handler instances
 func (a *App) initializeHandlers() {
-	a.HandlerContainer = handlers.NewHandlerContainer(a.ServiceContainer, a.RabbitClient, a.GatewayClient)
+	a.HandlerContainer = handlers.NewHandlerContainer(
+		a.ServiceContainer, 
+		a.RabbitClient, 
+		a.GatewayClient,
+		a.RequirementsClient,
+		a.ShopClient,
+	)
 }
 
 // setupRouter configures the Gorilla Mux router with middleware

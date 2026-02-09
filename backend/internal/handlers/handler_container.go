@@ -24,16 +24,22 @@ type HandlerContainer struct {
 }
 
 // NewHandlerContainer creates a new handler container with all dependencies
-func NewHandlerContainer(services *service.ServiceContainer, rabbitClient *rabbitmq.Client, gatewayClient *gateway.Client) *HandlerContainer {
+func NewHandlerContainer(
+	services *service.ServiceContainer, 
+	rabbitClient *rabbitmq.Client, 
+	gatewayClient *gateway.Client,
+	reqClient *gateway.RequirementsClient,
+	shopClient *gateway.ShopClient,
+) *HandlerContainer {
 	return &HandlerContainer{
 		UserHandler:        NewUserHandlers(services.UserService, services.FileService),
 		CategoryHandler:    NewCategoryHandler(services.CategoryService),
 		ProductHandler:     NewProductHandler(services.ProductService, services.ShopService, rabbitClient, gatewayClient),
-		ShopHandler:        NewShopHandler(services.ShopService, services.FileService, rabbitClient),
+		ShopHandler:        NewShopHandler(services.ShopService, services.FileService, rabbitClient, shopClient),
 		QuotationHandler:   NewQuotationHandler(services.QuotationService),
 		OrderHandler:       NewOrderHandler(services.OrderService),
 		ReviewHandler:      NewReviewHandler(services.ReviewService),
-		RequirementHandler: NewRequirementHandler(services.RequirementService, rabbitClient),
+		RequirementHandler: NewRequirementHandler(services.RequirementService, rabbitClient, reqClient),
 		UploadHandler:      NewUploadHandler(services.FileService),
 		CartHandler:        NewCartHandlers(services.CartService),
 		ProductModelHandler: NewProductModelHandler(services.ProductModelService),
