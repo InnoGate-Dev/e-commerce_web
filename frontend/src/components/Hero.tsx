@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import {
   Search,
   MapPin,
@@ -6,16 +6,23 @@ import {
   Globe,
   Users,
   Shield,
-  TrendingUp,
   Package,
   Clock,
   Star,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useNavigate } from "react-router-dom";
 
 const Hero = () => {
+  const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState("");
   const [location, setLocation] = useState("LK");
+
+  const handleSearch = () => {
+    if (searchQuery.trim()) {
+      navigate(`/global-search?q=${encodeURIComponent(searchQuery)}`);
+    }
+  };
 
   const frequentlySearched = [
     "organic groceries",
@@ -66,10 +73,11 @@ const Hero = () => {
           <div className="bg-card rounded-2xl shadow-2xl p-4 mb-8 max-w-4xl">
             <div className="flex flex-col lg:flex-row gap-4">
               <div className="flex-1 flex items-center gap-3 px-4 py-2">
-                <input
+                  <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && handleSearch()}
                   placeholder="What are you looking for today?"
                   className="flex-1 bg-transparent border-0 focus:outline-none text-foreground placeholder-muted-foreground text-lg"
                 />
@@ -78,6 +86,7 @@ const Hero = () => {
               <div className="flex items-center gap-2 px-4 py-2 border-l border-border">
                 <MapPin className="w-5 h-5 text-gray-400" />
                 <select
+                  title="Select Location"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                   className="bg-transparent border-0 focus:outline-none text-foreground cursor-pointer"
@@ -98,7 +107,10 @@ const Hero = () => {
                   <Camera className="w-5 h-5 text-gray-500" />
                 </Button>
 
-                <Button className="bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70 text-primary-foreground px-8 py-3 rounded-xl text-lg font-semibold shadow-lg transition-all duration-200">
+                <Button 
+                  onClick={handleSearch}
+                  className="bg-gradient-to-r from-primary to-primary/80 hover:from-primary/90 hover:to-primary/70 text-primary-foreground px-8 py-3 rounded-xl text-lg font-semibold shadow-lg transition-all duration-200"
+                >
                   <Search className="w-5 h-5 mr-2" />
                   Search
                 </Button>
@@ -118,7 +130,10 @@ const Hero = () => {
                 <button
                   key={index}
                   className="px-4 py-2 bg-primary-foreground/10 backdrop-blur-sm border border-primary-foreground/20 rounded-full text-primary-foreground text-sm hover:bg-primary-foreground/20 transition-colors duration-200"
-                  onClick={() => setSearchQuery(term)}
+                  onClick={() => {
+                    setSearchQuery(term);
+                    navigate(`/global-search?q=${encodeURIComponent(term)}`);
+                  }}
                 >
                   {term}
                 </button>

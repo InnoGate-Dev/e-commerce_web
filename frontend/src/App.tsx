@@ -20,6 +20,7 @@ import CustomerDashboard from "@/pages/customerdash/CustomerDashboard";
 import ProductShowcase from "./pages/ProductShowcase";
 import ProductRequirements from "@/pages/ProductRequirements";
 import Business from "@/pages/Business";
+import GlobalSearch from "@/pages/GlobalSearch";
 import ProtectedRoute from "@/components/ProtectedRoute";
 
 // Layout component for pages with Header and Footer
@@ -81,6 +82,7 @@ function App() {
                 <Route path="/requirements" element={<ProductRequirements />} />
                 <Route path="/business" element={<Business />} />
                 <Route path="/product/:id" element={<Full_product_details />} />
+                <Route path="/global-search" element={<GlobalSearch />} />
                 <Route path="/productshowcase" element={<ProductShowcase />} />
                 <Route path="/cart" element={<Cart />} />
                 <Route path="*" element={<NotFound />} />
