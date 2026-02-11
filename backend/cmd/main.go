@@ -33,6 +33,7 @@ type App struct {
 	GatewayClient   *gateway.Client
 	RequirementsClient *gateway.RequirementsClient
 	ShopClient      *gateway.ShopClient
+	SearchClient    *gateway.SearchClient
 	// StorageClient    *storage.Client
 	TokenBlacklist   *middleware.TokenBlacklist
 	ServiceContainer *service.ServiceContainer
@@ -163,6 +164,7 @@ func (a *App) initializeGatewayClient() {
 	a.GatewayClient = gateway.NewClient(a.Config.APIGatewayURL)
 	a.RequirementsClient = gateway.NewRequirementsClient(a.Config.APIGatewayURL)
 	a.ShopClient = gateway.NewShopClient(a.Config.APIGatewayURL)
+	a.SearchClient = gateway.NewSearchClient(a.Config.RabbitMQURL)
 }
 
 
@@ -198,6 +200,7 @@ func (a *App) initializeHandlers() {
 		a.GatewayClient,
 		a.RequirementsClient,
 		a.ShopClient,
+		a.SearchClient,
 	)
 }
 

@@ -1,0 +1,53 @@
+syntax = "proto3";
+
+package eventNotification;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "ecommce-backend/internal/notificationpb";
+
+message ProductCreated {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  double price = 4;
+  string category_id = 5;
+  string shop_id = 6;
+  string image_url = 7;
+}
+
+message ProductUpdated {
+  string id = 1;
+  string name = 2;
+  string description = 3;
+  double price = 4;
+  string category_id = 5;
+  string shop_id = 6;
+  string image_url = 7;
+}
+
+message ProductDeleted {
+  string id = 1;
+}
+
+message EventNotification {
+  string event_id = 1;
+  string event_type = 2; // e.g. "INDEX_PRODUCT", "INDEX_SHOP"
+  map<string, string> metadata = 4;
+  google.protobuf.Timestamp timestamp = 5;
+
+  oneof payload {
+    ProductCreated product_created = 6;
+    ProductUpdated product_updated = 7;
+    ProductDeleted product_deleted = 8;
+  }
+}
+
+message EventResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+service NotificationService {
+  rpc PublishEvent(EventNotification) returns (EventResponse);
+}

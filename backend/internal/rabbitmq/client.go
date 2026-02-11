@@ -9,21 +9,24 @@ import (
 	"time"
 
 	"ecommce-backend/internal/domain"
-	pb "ecommce-backend/internal/proto"
+	notifpb "ecommce-backend/internal/notificationpb"
 
 	"github.com/streadway/amqp"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type Client struct {
+	url          string
 	conn         *amqp.Connection
 	ch           *amqp.Channel
 	msgs         <-chan amqp.Delivery
 	replyQueue   amqp.Queue
 	rpcQueueName string
 
-	mu              sync.Mutex
+	mu              sync.RWMutex
 	pendingRequests map[string]chan RecommendationResponse
+	isReady         bool
 }
 
 type RecommendationRequest struct {
@@ -40,19 +43,39 @@ type RecommendationResponse struct {
 }
 
 func NewClient(url string) (*Client, error) {
-	conn, err := amqp.Dial(url)
-	if err != nil {
-		return nil, fmt.Errorf("failed to connect to RabbitMQ: %v", err)
+	client := &Client{
+		url:             url,
+		rpcQueueName:    "recommendation_requests",
+		pendingRequests: make(map[string]chan RecommendationResponse),
 	}
 
-	ch, err := conn.Channel()
-	if err != nil {
-		conn.Close()
-		return nil, fmt.Errorf("failed to open a channel: %v", err)
+	if err := client.connect(); err != nil {
+		return nil, err
 	}
 
-	// Declare exchange for events (idempotent if already exists)
-	err = ch.ExchangeDeclare(
+	go client.handleReconnect()
+
+	return client, nil
+}
+
+func (c *Client) connect() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	var err error
+	c.conn, err = amqp.Dial(c.url)
+	if err != nil {
+		return fmt.Errorf("failed to connect to RabbitMQ: %v", err)
+	}
+
+	c.ch, err = c.conn.Channel()
+	if err != nil {
+		c.conn.Close()
+		return fmt.Errorf("failed to open a channel: %v", err)
+	}
+
+	// Declare exchange for events (idempotent)
+	err = c.ch.ExchangeDeclare(
 		"ecommerce_events", // name
 		"topic",            // type
 		true,               // durable
@@ -62,13 +85,13 @@ func NewClient(url string) (*Client, error) {
 		nil,                // arguments
 	)
 	if err != nil {
-		ch.Close()
-		conn.Close()
-		return nil, fmt.Errorf("failed to declare exchange: %v", err)
+		c.ch.Close()
+		c.conn.Close()
+		return fmt.Errorf("failed to declare exchange: %v", err)
 	}
 
-	// Declare callback queue for RPC (Exclusive to this connection)
-	q, err := ch.QueueDeclare(
+	// Declare callback queue for RPC
+	q, err := c.ch.QueueDeclare(
 		"",    // name (random)
 		false, // durable
 		false, // delete when unused
@@ -77,12 +100,12 @@ func NewClient(url string) (*Client, error) {
 		nil,   // arguments
 	)
 	if err != nil {
-		ch.Close()
-		conn.Close()
-		return nil, fmt.Errorf("failed to declare callback queue: %v", err)
+		c.ch.Close()
+		c.conn.Close()
+		return fmt.Errorf("failed to declare callback queue: %v", err)
 	}
 
-	msgs, err := ch.Consume(
+	c.msgs, err = c.ch.Consume(
 		q.Name, // queue
 		"",     // consumer
 		true,   // auto-ack
@@ -92,42 +115,73 @@ func NewClient(url string) (*Client, error) {
 		nil,    // args
 	)
 	if err != nil {
-		ch.Close()
-		conn.Close()
-		return nil, fmt.Errorf("failed to register callback consumer: %v", err)
+		c.ch.Close()
+		c.conn.Close()
+		return fmt.Errorf("failed to register callback consumer: %v", err)
 	}
 
-	client := &Client{
-		conn:            conn,
-		ch:              ch,
-		msgs:            msgs,
-		replyQueue:      q,
-		rpcQueueName:    "recommendation_requests",
-		pendingRequests: make(map[string]chan RecommendationResponse),
+	c.replyQueue = q
+	c.isReady = true
+
+	// Start background listener for responses (this one will exit when channel closes)
+	go c.listen()
+
+	log.Println("Connected to RabbitMQ")
+	return nil
+}
+
+func (c *Client) handleReconnect() {
+	for {
+		c.mu.Lock()
+		if !c.isReady || c.conn.IsClosed() {
+			c.isReady = false
+			c.mu.Unlock()
+			
+			log.Println("RabbitMQ connection lost. Attempting to reconnect...")
+			
+			for {
+				if err := c.connect(); err != nil {
+					log.Printf("Failed to reconnect: %v. Retrying in 5 seconds...", err)
+					time.Sleep(5 * time.Second)
+					continue
+				}
+				break
+			}
+		} else {
+             // If connected, we need to unlock before blocking on NotifyClose
+             // We need a mechanism to know when it closes without holding the lock
+             conn := c.conn
+             c.mu.Unlock()
+             
+             // Block until connection closes
+             notify := conn.NotifyClose(make(chan *amqp.Error))
+             <-notify
+		}
 	}
-
-	// Start background listener for responses
-	go client.listen()
-
-	return client, nil
 }
 
 func (c *Client) listen() {
+	// Consuming from c.msgs.
+    // Note: c.msgs is replaced on reconnection, but this goroutine only sees the one passed to it?
+    // Actually c.connect updates c.msgs.
+    // We should grab the channel inside the lock in connect, but here we are iterating.
+    // When the channel closes, the loop ends.
+    // Since we start a NEW go c.listen() in connect(), this is fine.
+    
+    // However, we need to be careful accessing c.pendingRequests
 	for d := range c.msgs {
 		corrId := d.CorrelationId
 		
-		c.mu.Lock()
+		c.mu.RLock()
 		ch, ok := c.pendingRequests[corrId]
-		c.mu.Unlock()
+		c.mu.RUnlock()
 
 		if ok {
 			var resp RecommendationResponse
 			if err := json.Unmarshal(d.Body, &resp); err != nil {
 				log.Printf("Failed to unmarshal response: %v", err)
-				// Consider sending error to channel
 				continue 
 			}
-			// Non-blocking send, just in case
 			select {
 			case ch <- resp:
 			default:
@@ -137,15 +191,30 @@ func (c *Client) listen() {
 			log.Printf("Received response for unknown correlation ID: %s", corrId)
 		}
 	}
+    log.Println("Stopped listening for RabbitMQ responses (channel closed)")
 }
 
 func (c *Client) Close() {
-	c.ch.Close()
-	c.conn.Close()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.ch != nil {
+		c.ch.Close()
+	}
+	if c.conn != nil {
+		c.conn.Close()
+	}
 }
 
 // PublishEvent sends a fire-and-forget event
 func (c *Client) PublishEvent(userId, itemId, eventType string) error {
+	c.mu.RLock()
+	if !c.isReady {
+		c.mu.RUnlock()
+		return fmt.Errorf("not connected to RabbitMQ")
+	}
+	ch := c.ch
+	c.mu.RUnlock()
+
 	event := map[string]interface{}{
 		"user_id":    userId,
 		"product_id": itemId,
@@ -160,7 +229,7 @@ func (c *Client) PublishEvent(userId, itemId, eventType string) error {
 
 	routingKey := fmt.Sprintf("user.%s", eventType)
 
-	return c.ch.Publish(
+	return ch.Publish(
 		"ecommerce_events", // exchange
 		routingKey,         // routing key
 		false,              // mandatory
@@ -181,6 +250,16 @@ func randomString(l int) string {
 
 // GetRecommendations sends an RPC request and waits for response or timeout
 func (c *Client) GetRecommendations(userId string, limit int, recType string) ([]string, error) {
+	c.mu.RLock()
+	if !c.isReady {
+		c.mu.RUnlock()
+		return nil, fmt.Errorf("not connected to RabbitMQ")
+	}
+	ch := c.ch
+	replyQueueName := c.replyQueue.Name
+	rpcQueueName := c.rpcQueueName
+	c.mu.RUnlock()
+
 	req := RecommendationRequest{
 		UserId: userId,
 		Limit:  limit,
@@ -206,15 +285,15 @@ func (c *Client) GetRecommendations(userId string, limit int, recType string) ([
 		c.mu.Unlock()
 	}()
 
-	err = c.ch.Publish(
+	err = ch.Publish(
 		"",             // exchange
-		c.rpcQueueName, // routing key
+		rpcQueueName,   // routing key
 		false,          // mandatory
 		false,          // immediate
 		amqp.Publishing{
 			ContentType:   "application/json",
 			CorrelationId: corrId,
-			ReplyTo:       c.replyQueue.Name,
+			ReplyTo:       replyQueueName,
 			Body:          body,
 		})
 	if err != nil {
@@ -235,6 +314,14 @@ func (c *Client) GetRecommendations(userId string, limit int, recType string) ([
 
 // PublishProductIndexEvent publishes a product indexing event to RabbitMQ
 func (c *Client) PublishProductIndexEvent(product *domain.Product) error {
+	c.mu.RLock()
+	if !c.isReady {
+		c.mu.RUnlock()
+		return fmt.Errorf("not connected to RabbitMQ")
+	}
+	ch := c.ch
+	c.mu.RUnlock()
+
 	var price float64
 	if product.RetailPrice != nil {
 		price = *product.RetailPrice
@@ -257,7 +344,7 @@ func (c *Client) PublishProductIndexEvent(product *domain.Product) error {
 		imageURL = product.Images[0]
 	}
 
-	req := &pb.IndexProductRequest{
+	req := &notifpb.ProductCreated{
 		Id:          product.ID.String(),
 		Name:        product.Name,
 		Description: description,
@@ -267,14 +354,23 @@ func (c *Client) PublishProductIndexEvent(product *domain.Product) error {
 		ImageUrl:    imageURL,
 	}
 
-	body, err := proto.Marshal(req)
+	notification := &notifpb.EventNotification{
+		EventId:   fmt.Sprintf("evt_%d", time.Now().UnixNano()),
+		EventType: "PRODUCT_CREATED",
+		Timestamp: timestamppb.Now(),
+		Payload: &notifpb.EventNotification_ProductCreated{
+			ProductCreated: req,
+		},
+	}
+
+	body, err := proto.Marshal(notification)
 	if err != nil {
 		return fmt.Errorf("failed to marshal protobuf message: %v", err)
 	}
 
 	routingKey := "product.created"
 
-	return c.ch.Publish(
+	return ch.Publish(
 		"ecommerce_events", // exchange
 		routingKey,         // routing key
 		false,              // mandatory
@@ -287,18 +383,35 @@ func (c *Client) PublishProductIndexEvent(product *domain.Product) error {
 
 // PublishProductDeleteEvent publishes a product deletion event to RabbitMQ
 func (c *Client) PublishProductDeleteEvent(productID string) error {
-	req := &pb.DeleteProductRequest{
+	c.mu.RLock()
+	if !c.isReady {
+		c.mu.RUnlock()
+		return fmt.Errorf("not connected to RabbitMQ")
+	}
+	ch := c.ch
+	c.mu.RUnlock()
+
+	req := &notifpb.ProductDeleted{
 		Id: productID,
 	}
 
-	body, err := proto.Marshal(req)
+	notification := &notifpb.EventNotification{
+		EventId:   fmt.Sprintf("evt_%d", time.Now().UnixNano()),
+		EventType: "PRODUCT_DELETED",
+		Timestamp: timestamppb.Now(),
+		Payload: &notifpb.EventNotification_ProductDeleted{
+			ProductDeleted: req,
+		},
+	}
+
+	body, err := proto.Marshal(notification)
 	if err != nil {
 		return fmt.Errorf("failed to marshal protobuf message: %v", err)
 	}
 
 	routingKey := "product.deleted"
 
-	return c.ch.Publish(
+	return ch.Publish(
 		"ecommerce_events", // exchange
 		routingKey,         // routing key
 		false,              // mandatory

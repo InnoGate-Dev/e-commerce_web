@@ -66,7 +66,8 @@ func (c *Client) NotifyProductCreated(product *domain.Product) error {
 		ShopId:      product.ShopID.String(),
 		ImageUrl:    imageUrl,
 	}
-
+	fmt.Println("Product Create Payload ===> ")
+	fmt.Println(payload)
 	return c.sendRequest(http.MethodPost, "/api/v1/products", payload)
 }
 

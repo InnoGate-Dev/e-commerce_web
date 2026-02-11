@@ -69,27 +69,7 @@ export default function EditProductModal({ open, onOpenChange, onSuccess, produc
   const [uploading, setUploading] = useState(false);
   const [isModelsModalOpen, setIsModelsModalOpen] = useState(false);
 
-  // Helper function to extract object path from GCS signed URL
-  const extractObjectPath = (url: string): string => {
-    try {
-      // If it's already a path (not a full URL), return as is
-      if (!url.startsWith('http')) {
-        return url;
-      }
-      
-      // Extract the path between bucket name and query parameters
-      // Format: https://storage.googleapis.com/bucket-name/object/path?params
-      const urlObj = new URL(url);
-      const pathParts = urlObj.pathname.split('/');
-      // Remove empty string and bucket name, keep the object path
-      const objectPath = pathParts.slice(2).join('/');
-      console.log("[EditProduct] Extracted object path:", objectPath, "from URL:", url);
-      return objectPath;
-    } catch (error) {
-      console.error("[EditProduct] Failed to extract object path from:", url, error);
-      return url; // Return original if extraction fails
-    }
-  };
+
 
   // Load product data when modal opens
   useEffect(() => {
@@ -254,13 +234,10 @@ export default function EditProductModal({ open, onOpenChange, onSuccess, produc
       console.log("[EditProduct] Images uploaded:", newUploadedUrls);
       setUploading(false);
 
-      // Extract object paths from existing images (they come as signed URLs from the API)
-      const existingImagePaths = existingImages.map(url => extractObjectPath(url));
-      console.log("[EditProduct] Existing image paths:", existingImagePaths);
-      
-      // Combine existing image paths with newly uploaded image paths
-      const allImages = [...existingImagePaths, ...newUploadedUrls];
-      console.log("[EditProduct] All images (object paths only):", allImages);
+      // Combine existing images (which might be full URLs) with newly uploaded image paths
+      // The backend handles cleaning up full URLs to object paths
+      const allImages = [...existingImages, ...newUploadedUrls];
+      console.log("[EditProduct] All images (mixed paths/URLs):", allImages);
 
       // Update product
       const payload = {
