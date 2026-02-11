@@ -84,9 +84,9 @@ const Wishlist1 = ({ items = DEFAULT_ITEMS, className }: Wishlist1Props) => {
   };
 
   const formatPrice = (price: number) => {
-    return new Intl.NumberFormat("en-US", {
+    return new Intl.NumberFormat("en-LK", {
       style: "currency",
-      currency: "USD",
+      currency: "LKR",
     }).format(price);
   };
 

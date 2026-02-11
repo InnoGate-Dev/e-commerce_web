@@ -107,9 +107,9 @@ const PRODUCT_DETAILS = {
   description:
     "This denim puffer jacket blends warmth and street style, featuring tonal blue shades for a distinctive look that's both bold and versatile. Designed for comfort in any season.",
   price: {
-    regular: 80.0,
-    sale: 69.0,
-    currency: "USD",
+    regular: 8000.0,
+    sale: 6900.0,
+    currency: "LKR",
   },
   stockQuantity: 15,
   hinges: {
@@ -451,8 +451,8 @@ const Price = ({ regular, sale, currency }: PriceProps) => {
 
   const formatCurrency = (
     value: number,
-    currency: string = "USD",
-    locale: string = "en-US",
+    currency: string = "LKR",
+    locale: string = "en-LK",
   ) => {
     return new Intl.NumberFormat(locale, {
       style: "currency",

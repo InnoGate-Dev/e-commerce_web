@@ -1,4 +1,3 @@
-import React from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Star, Clock, Plus, Heart } from 'lucide-react';
@@ -63,14 +62,14 @@ const FeaturedProducts = () => {
     }
   ];
 
-  const formatPrice = (price, id) => {
+  const formatPrice = (price: number, id: number) => {
     if (id === 4) {
-      return `$${(price / 1000)}K`;
+      return `LKR ${(price * 300 / 1000).toFixed(0)}K`; // Approximate conversion for the expensive item
     }
-    return `$${price}`;
+    return `LKR ${price.toFixed(2)}`;
   };
 
-  const handleAddToCart = (product, e) => {
+  const handleAddToCart = (product: any, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     
