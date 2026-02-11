@@ -24,10 +24,14 @@ export interface SearchResponse<T> {
 }
 
 export const searchApi = {
-  searchProducts: async (query: string): Promise<SearchResponse<ProductSearchResult>> => {
+  searchProducts: async (query: string, limit?: number): Promise<SearchResponse<ProductSearchResult>> => {
     try {
+      const params: any = { q: query };
+      if (limit) {
+        params.limit = limit;
+      }
       const response = await axios.get(`${API_BASE_URL}/v1/search`, {
-        params: { q: query }
+        params: params
       });
       console.log("search responce data => ");
       console.log(response.data);
