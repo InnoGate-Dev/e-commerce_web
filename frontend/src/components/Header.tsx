@@ -30,7 +30,7 @@ const Header = ({ fullWidth = false }: { fullWidth?: boolean }) => {
 
   const mainNavigation = [
     { name: "Home", href: "/" },
-    { name: "Explore Products", href: "/explore" },
+    { name: "Explore Products", href: "/productshowcase" },
     { name: "Product Requirements", href: "/requirements" },
     { name: "Business", href: "/business" },
   ];

@@ -8,7 +8,6 @@ import Footer from "@/components/Footer";
 import Index from "@/pages/Index";
 import AboutUs from "@/pages/AboutUs";
 import ContactUs from "@/pages/ContactUs";
-import Explore from "@/pages/Explore";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
 import ForgotPassword from "@/pages/ForgotPassword";
@@ -78,7 +77,6 @@ function App() {
                 <Route path="/" element={<Index />} />
                 <Route path="/about" element={<AboutUs />} />
                 <Route path="/contact" element={<ContactUs />} />
-                <Route path="/explore" element={<Explore />} />
                 <Route path="/requirements" element={<ProductRequirements />} />
                 <Route path="/business" element={<Business />} />
                 <Route path="/product/:id" element={<Full_product_details />} />
