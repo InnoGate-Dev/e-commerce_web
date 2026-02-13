@@ -37,6 +37,9 @@ export default function Business() {
     try {
       setLoading(true);
       const response = await shopApi.getAllShops({ limit: 100 });
+      console.log("API Response:", response);
+      console.log("Shops array:", response.shops);
+      console.log("Number of shops:", response.shops?.length || 0);
       setShops(response.shops || []);
     } catch (error) {
       console.error("Failed to fetch shops:", error);
@@ -76,6 +79,9 @@ export default function Business() {
         url: "#", 
         image: shop.banner || shop.logo || "https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&q=80&w=800&h=600",
       }));
+
+  console.log("Posts for Blog7:", posts);
+  console.log("Posts length:", posts.length);
 
   if (loading) {
     return (

@@ -95,14 +95,10 @@ export const shopApi = {
     search?: string;
     status?: string;
   }): Promise<ShopsResponse> => {
-    const token = getAuthToken();
     const response = await axios.get(`${API_BASE_URL}/shops`, {
       params,
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
     });
-    return response.data;
+    return response.data.data;
   },
 
   // Update shop
