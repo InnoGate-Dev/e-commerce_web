@@ -1,9 +1,8 @@
+import { memo } from "react";
 import { ArrowRight } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -32,12 +31,8 @@ interface Blog7Props {
   className?: string;
 }
 
-const Blog7 = ({
-  tagline = "Latest Updates",
-  heading = "Blog Posts",
-  description = "Discover the latest trends, tips, and best practices in modern web development. From UI components to design systems, stay updated with our expert insights.",
-  buttonText = "View all articles",
-  buttonUrl = "https://shadcnblocks.com",
+const Blog7 = memo(({
+
   posts = [
     {
       id: "post-1",
@@ -78,23 +73,6 @@ const Blog7 = ({
   return (
     <section className={cn("py-32", className)}>
       <div className="container mx-auto flex flex-col items-center gap-16 lg:px-16">
-        <div className="text-center">
-          <Badge variant="secondary" className="mb-6">
-            {tagline}
-          </Badge>
-          <h2 className="mb-3 text-3xl font-semibold text-pretty md:mb-4 md:text-4xl lg:mb-6 lg:max-w-3xl lg:text-5xl">
-            {heading}
-          </h2>
-          <p className="mb-8 text-muted-foreground md:text-base lg:max-w-2xl lg:text-lg">
-            {description}
-          </p>
-          <Button variant="link" className="w-full sm:w-auto" asChild>
-            <a href={buttonUrl} target="_blank">
-              {buttonText}
-              <ArrowRight className="ml-2 size-4" />
-            </a>
-          </Button>
-        </div>
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 lg:gap-8">
           {posts.map((post) => (
             <Card
@@ -110,6 +88,7 @@ const Blog7 = ({
                   <img
                     src={post.image}
                     alt={post.title}
+                    loading="lazy"
                     className="h-full w-full object-cover object-center"
                   />
                 </a>
@@ -140,6 +119,6 @@ const Blog7 = ({
       </div>
     </section>
   );
-};
+});
 
 export { Blog7 };
