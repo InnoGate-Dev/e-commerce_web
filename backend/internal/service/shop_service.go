@@ -161,6 +161,18 @@ func (s *ShopService) GetAllShops(ctx context.Context, filter domain.ShopFilter)
 	return shops, total, nil
 }
 
+func (s *ShopService) Search(ctx context.Context, query string, limit int) ([]*domain.Shop, int, error) {
+	if limit < 1 {
+		limit = 10
+	}
+	filter := domain.ShopFilter{
+		Search: &query,
+		Limit:  limit,
+		Page:   1,
+	}
+	return s.GetAllShops(ctx, filter)
+}
+
 // UpdateShop updates a shop's details
 func (s *ShopService) UpdateShop(ctx context.Context, shopID uuid.UUID, sellerID uuid.UUID, req domain.UpdateShopRequest) error {
 	// Verify shop exists and belongs to seller

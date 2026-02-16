@@ -118,6 +118,13 @@ func (s *RequirementService) GetAll(ctx context.Context, userID *uuid.UUID, page
 	return s.requirementRepo.GetAll(ctx, page, limit)
 }
 
+func (s *RequirementService) Search(ctx context.Context, query string, limit int) ([]*domain.Requirement, int, error) {
+	if limit < 1 {
+		limit = 10
+	}
+	return s.requirementRepo.Search(ctx, query, limit, 0)
+}
+
 func (s *RequirementService) GetByCustomer(ctx context.Context, customerID uuid.UUID, page, limit int) ([]*domain.Requirement, int, error) {
 	// Validate customer exists
 	_, err := s.userRepo.GetUser(ctx, customerID)

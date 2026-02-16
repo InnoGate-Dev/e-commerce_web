@@ -81,6 +81,7 @@ type RequirementRepository interface {
 	Create(ctx context.Context, requirement *domain.Requirement) error
 	GetByID(ctx context.Context, id uuid.UUID) (*domain.Requirement, error)
 	GetAll(ctx context.Context, page, limit int) ([]*domain.Requirement, int, error)
+	Search(ctx context.Context, query string, limit, offset int) ([]*domain.Requirement, int, error)
 	GetByCustomer(ctx context.Context, customerID uuid.UUID, page, limit int) ([]*domain.Requirement, int, error)
 	GetByIDs(ctx context.Context, ids []uuid.UUID) ([]*domain.Requirement, error)
 	Update(ctx context.Context, id uuid.UUID, updates map[string]any) error

@@ -46,7 +46,7 @@ func NewHandlerContainer(
 		UploadHandler:      NewUploadHandler(services.FileService),
 		CartHandler:        NewCartHandlers(services.CartService),
 		ProductModelHandler: NewProductModelHandler(services.ProductModelService),
-		SearchHandler:      NewSearchHandler(searchClient),
+		SearchHandler:      NewSearchHandler(services.ProductService, services.ShopService, services.RequirementService),
 	}
 }
 
