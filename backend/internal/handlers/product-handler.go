@@ -613,16 +613,20 @@ func (h *ProductHandler) GetRecommendations(w http.ResponseWriter, r *http.Reque
 	})
 }
 
-// RegisterRoutes registers product routes
-func (h *ProductHandler) RegisterProductRoutes(router *mux.Router) {
+// RegisterPublicProductRoutes registers public product routes
+func (h *ProductHandler) RegisterPublicProductRoutes(router *mux.Router) {
+	router.HandleFunc("/products", h.GetProducts).Methods("GET", "OPTIONS")
+	router.HandleFunc("/products/{id}", h.GetProductByID).Methods("GET", "OPTIONS")
+	router.HandleFunc("/sellers/{seller_id}/products", h.GetSellerProducts).Methods("GET", "OPTIONS")
+	router.HandleFunc("/shops/{shop_id}/products", h.GetShopProducts).Methods("GET", "OPTIONS")
+}
+
+// RegisterProtectedProductRoutes registers protected product routes
+func (h *ProductHandler) RegisterProtectedProductRoutes(router *mux.Router) {
 	router.HandleFunc("/recommendations", h.GetRecommendations).Methods("GET", "OPTIONS")
 
-	router.HandleFunc("/products", h.GetProducts).Methods("GET", "OPTIONS")
 	router.HandleFunc("/products", h.CreateProduct).Methods("POST", "OPTIONS")
-	router.HandleFunc("/products/{id}", h.GetProductByID).Methods("GET", "OPTIONS")
 	router.HandleFunc("/products/{id}", h.UpdateProduct).Methods("PUT", "OPTIONS")
 	router.HandleFunc("/products/{id}", h.DeleteProduct).Methods("DELETE", "OPTIONS")
-	router.HandleFunc("/sellers/{seller_id}/products", h.GetSellerProducts).Methods("GET", "OPTIONS")
 	router.HandleFunc("/sellers/me/shop-products", h.GetSellerShopProducts).Methods("GET", "OPTIONS")
-	router.HandleFunc("/shops/{shop_id}/products", h.GetShopProducts).Methods("GET", "OPTIONS")
 }

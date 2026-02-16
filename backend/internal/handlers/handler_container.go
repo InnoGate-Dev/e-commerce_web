@@ -62,6 +62,8 @@ func (h *HandlerContainer) RegisterPublicRoutes(router *mux.Router) {
 	h.SearchHandler.RegisterSearchRoutes(router)
 	// Register public shop routes (view all shops and individual shops)
 	h.ShopHandler.RegisterPublicShopRoutes(router)
+	// Register public product routes
+	h.ProductHandler.RegisterPublicProductRoutes(router)
 }
 
 // RegisterProtectedRoutes registers routes that require authentication
@@ -69,7 +71,7 @@ func (h *HandlerContainer) RegisterProtectedRoutes(router *mux.Router) {
 	// Register all protected routes
 	h.UserHandler.RegisterProtectedRoutes(router)
 	h.CategoryHandler.RegisterCategoryRoutes(router)
-	h.ProductHandler.RegisterProductRoutes(router)
+	h.ProductHandler.RegisterProtectedProductRoutes(router)
 	h.ShopHandler.RegisterProtectedShopRoutes(router)
 	h.QuotationHandler.RegisterQuotationRoutes(router)
 	h.OrderHandler.RegisterOrderRoutes(router)
