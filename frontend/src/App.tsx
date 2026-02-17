@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Outlet } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
 import { CartProvider } from "@/contexts/CartContext";
@@ -24,7 +25,7 @@ const ProductRequirements = lazy(() => import("@/pages/ProductRequirements"));
 const Business = lazy(() => import("@/pages/Business"));
 const GlobalSearch = lazy(() => import("@/pages/GlobalSearch"));
 
-import { lazy, Suspense } from 'react';
+
 
 // Loading fallback component
 const LoadingFallback = () => (

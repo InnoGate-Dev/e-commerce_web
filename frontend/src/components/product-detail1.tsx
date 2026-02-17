@@ -24,6 +24,7 @@ import {
   FormLabel,
 } from "@/components/ui/form";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Product } from "@/lib/productApi";
 
 type StockStatusCode = "IN_STOCK" | "OUT_OF_STOCK";
 
@@ -51,12 +52,8 @@ interface Hinges {
 
 interface ProductImagesProps {
   images: Array<{
-    srcset: string;
     src: string;
     alt: string;
-    width: number;
-    height: number;
-    sizes: string;
   }>;
 }
 
@@ -91,153 +88,75 @@ interface RadioGroupProps {
 
 interface ProductFormProps {
   hinges?: Record<FieldName, Hinges>;
-  selected: FormType;
+  selected: Partial<FormType>;
 }
 
 const MAX_STARS = 5;
 
-const PRODUCT_DETAILS = {
-  name: "Urban Chill Jacket",
-  color: "blue",
-  size: "m",
-  reviews: {
-    rate: 3.5,
-    totalReviewers: "5.8k",
-  },
-  description:
-    "This denim puffer jacket blends warmth and street style, featuring tonal blue shades for a distinctive look that's both bold and versatile. Designed for comfort in any season.",
-  price: {
-    regular: 8000.0,
-    sale: 6900.0,
-    currency: "LKR",
-  },
-  stockQuantity: 15,
-  hinges: {
-    size: {
-      label: "Select size",
-      id: "size",
-      name: "size",
-      options: [
-        {
-          id: "xs",
-          label: "xs",
-          value: "xs",
-          stockInfo: {
-            stockStatusCode: "OUT_OF_STOCK",
-          },
-        },
-        {
-          id: "s",
-          label: "s",
-          value: "s",
-          stockInfo: {
-            stockStatusCode: "OUT_OF_STOCK",
-          },
-        },
-        {
-          id: "m",
-          label: "m",
-          value: "m",
-          stockInfo: {
-            stockStatusCode: "IN_STOCK",
-          },
-        },
-        {
-          id: "l",
-          label: "l",
-          value: "l",
-          stockInfo: {
-            stockStatusCode: "IN_STOCK",
-          },
-        },
-        {
-          id: "xl",
-          label: "xl",
-          value: "xl",
-          stockInfo: {
-            stockStatusCode: "IN_STOCK",
-          },
-        },
-      ],
-    },
-  } as Record<FieldName, Hinges>,
-  images: [
-    {
-      srcset:
-        "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/ecommerce/clothes/pexels-cottonbro-6764033-3.jpg 1920w, https://deifkwefumgah.cloudfront.net/shadcnblocks/block/ecommerce/clothes/pexels-cottonbro-6764033-2.jpg 1280w, https://deifkwefumgah.cloudfront.net/shadcnblocks/block/ecommerce/clothes/pexels-cottonbro-6764033-1.jpg 640w",
-      src: "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/ecommerce/clothes/pexels-cottonbro-6764033-3.jpg",
-      alt: "",
-      width: 1920,
-      height: 2880,
-      sizes: "(min-width: 1920px) 1920px, (min-width: 1280px) 1280px, 100vw",
-    },
-    {
-      srcset:
-        "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/ecommerce/clothes/pexels-cottonbro-6764699-3.jpg 1920w, https://deifkwefumgah.cloudfront.net/shadcnblocks/block/ecommerce/clothes/pexels-cottonbro-6764699-2.jpg 1280w, https://deifkwefumgah.cloudfront.net/shadcnblocks/block/ecommerce/clothes/pexels-cottonbro-6764699-2.jpg 640w",
-      src: "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/ecommerce/clothes/pexels-cottonbro-6764699-3.jpg",
-      alt: "",
-      width: 1920,
-      height: 2880,
-      sizes: "(min-width: 1920px) 1920px, (min-width: 1280px) 1280px, 100vw",
-    },
-    {
-      srcset:
-        "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/ecommerce/clothes/pexels-cottonbro-6764036-3.jpg 1920w, https://deifkwefumgah.cloudfront.net/shadcnblocks/block/ecommerce/clothes/pexels-cottonbro-6764036-2.jpg 1280w, https://deifkwefumgah.cloudfront.net/shadcnblocks/block/ecommerce/clothes/pexels-cottonbro-6764036-1.jpg 640w",
-      src: "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/ecommerce/clothes/pexels-cottonbro-6764036-3.jpg",
-      alt: "",
-      width: 1920,
-      height: 2880,
-      sizes: "(min-width: 1920px) 1920px, (min-width: 1280px) 1280px, 100vw",
-    },
-    {
-      srcset:
-        "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/ecommerce/clothes/pexels-cottonbro-6764040-3.jpg 1920w, https://deifkwefumgah.cloudfront.net/shadcnblocks/block/ecommerce/clothes/pexels-cottonbro-6764040-2.jpg 1280w, https://deifkwefumgah.cloudfront.net/shadcnblocks/block/ecommerce/clothes/pexels-cottonbro-6764040-1.jpg 640w",
-      src: "https://deifkwefumgah.cloudfront.net/shadcnblocks/block/ecommerce/clothes/pexels-cottonbro-6764040-3.jpg",
-      alt: "",
-      width: 1920,
-      height: 2880,
-      sizes: "(min-width: 1920px) 1920px, (min-width: 1280px) 1280px, 100vw",
-    },
-  ],
-};
-
 interface ProductDetail1Props {
   className?: string;
+  product?: Product;
 }
 
-const ProductDetail1 = ({ className }: ProductDetail1Props) => {
+const ProductDetail1 = ({ className, product }: ProductDetail1Props) => {
+    if (!product) return null;
+
+    // Default images if none provided
+    const displayImages = product.images && product.images.length > 0 
+        ? product.images.map(img => ({ src: img, alt: product.name }))
+        : [{ src: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=800&q=80", alt: product.name }];
+
+    // Mock hinges for now as backend doesn't seem to have variant info yet
+    // In a real scenario, this would come from product.variants or similar
+    const hinges: Record<FieldName, Hinges> = {
+        size: {
+            label: "Select size",
+            id: "size",
+            name: "size",
+            options: [
+                { id: "s", label: "s", value: "s", stockInfo: { stockStatusCode: "IN_STOCK" } },
+                { id: "m", label: "m", value: "m", stockInfo: { stockStatusCode: "IN_STOCK" } },
+                { id: "l", label: "l", value: "l", stockInfo: { stockStatusCode: "IN_STOCK" } },
+            ]
+        }
+    };
+
   return (
     <section className={cn("py-32", className)}>
       <div className="container">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-2 lg:gap-12">
           <div>
-            <ProductImages images={PRODUCT_DETAILS.images} />
+            <ProductImages images={displayImages} />
           </div>
           <div className="space-y-6">
             <div className="space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div className="flex-1">
                   <h1 className="text-4xl font-bold tracking-tight lg:text-5xl">
-                    {PRODUCT_DETAILS.name}
+                    {product.name}
                   </h1>
                   <div className="mt-3 flex flex-wrap items-center gap-4">
                     <Reviews
-                      rate={PRODUCT_DETAILS.reviews.rate}
-                      totalReviewers={PRODUCT_DETAILS.reviews.totalReviewers}
+                      rate={product.average_rating || 0}
+                      totalReviewers={product.review_count ? `${product.review_count}` : "0"}
                     />
-                    <Badge variant={PRODUCT_DETAILS.stockQuantity > 0 ? "secondary" : "destructive"}>
+                    <Badge variant={product.stock_quantity > 0 ? "secondary" : "destructive"}>
                       <CircleCheck className="mr-1 h-3 w-3" />
-                      {PRODUCT_DETAILS.stockQuantity > 0 
-                        ? `${PRODUCT_DETAILS.stockQuantity} in stock` 
+                      {product.stock_quantity > 0 
+                        ? `${product.stock_quantity} in stock` 
                         : "Out of Stock"}
                     </Badge>
                   </div>
                 </div>
-                <Price {...PRODUCT_DETAILS.price} />
+                <Price 
+                    regular={product.retail_price || 0} 
+                    sale={undefined} // Assuming no sale price structure in Product yet
+                    currency="USD" // Or generic currency
+                />
               </div>
 
               <p className="text-muted-foreground">
-                {PRODUCT_DETAILS.description}
+                {product.description}
               </p>
             </div>
 
@@ -245,41 +164,28 @@ const ProductDetail1 = ({ className }: ProductDetail1Props) => {
               Buy Now
             </Button>
 
-            <ProductForm
-              hinges={PRODUCT_DETAILS.hinges}
+            {/* Only show form if we actually had variants */}
+             {/* <ProductForm
+              hinges={hinges}
               selected={{
-                size: PRODUCT_DETAILS.size,
-                color: PRODUCT_DETAILS.color,
                 quantity: 1,
               }}
-            />
+            /> */}
 
             <ProductInfo
               info={[
                 {
-                  label: "Material",
-                  value: "100% Premium Denim",
+                  label: "Category",
+                  value: product.category_name || "General",
                 },
                 {
-                  label: "Style",
-                  value: "Puffer Jacket",
+                  label: "Shop",
+                  value: product.shop_name || "Unknown",
                 },
                 {
-                  label: "Season",
-                  value: "All Season",
-                },
-                {
-                  label: "Care",
-                  value: "Machine Washable",
-                },
-                {
-                  label: "Origin",
-                  value: "Made in Italy",
-                },
-                {
-                  label: "Fit",
-                  value: "Regular Fit",
-                },
+                    label: "Seller",
+                    value: product.seller_name || "Unknown", 
+                }
               ]}
             />
           </div>
@@ -331,11 +237,8 @@ const ProductImages = ({ images }: ProductImagesProps) => {
           >
             <AspectRatio ratio={1} className="overflow-hidden rounded-lg">
               <img
-                srcSet={img.srcset}
+                src={img.src}
                 alt={img.alt}
-                width={img.width}
-                height={img.height}
-                sizes={img.sizes}
                 className="block size-full object-cover object-center"
               />
             </AspectRatio>
@@ -447,7 +350,7 @@ const ProductForm = ({ hinges, selected }: ProductFormProps) => {
 };
 
 const Price = ({ regular, sale, currency }: PriceProps) => {
-  if (!regular || !currency) return;
+  // if (!regular || !currency) return; // Allow 0 price
 
   const formatCurrency = (
     value: number,

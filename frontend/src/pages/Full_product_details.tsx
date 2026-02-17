@@ -1,13 +1,58 @@
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams, useLocation } from "react-router-dom";
 import { ArrowLeft, Home, ChevronRight } from "lucide-react";
 import { ProductDetail1 } from "@/components/product-detail1";
 import { Reviews1 } from "@/components/reviews1";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { RecommendationList } from "@/components/RecommendationList";
+import { useEffect, useState } from "react";
+import { productApi, Product } from "@/lib/productApi";
 
 const Full_product_details = () => {
   const navigate = useNavigate();
+  const { id } = useParams<{ id: string }>();
+  const location = useLocation();
+  const [product, setProduct] = useState<Product | null>((location.state as any)?.product || null);
+  const [loading, setLoading] = useState(!product && !!id);
+
+  useEffect(() => {
+    const fetchProduct = async () => {
+        if (!id) return;
+        
+        // If we already have product data from navigation state, we might still want to refresh it
+        // or just use it. For now, if we don't have it, fetch it.
+        if (!product) {
+            setLoading(true);
+            try {
+                const fetchedProduct = await productApi.getProduct(id);
+                setProduct(fetchedProduct);
+            } catch (error) {
+                console.error("Failed to fetch product", error);
+            } finally {
+                setLoading(false);
+            }
+        }
+    };
+
+    fetchProduct();
+  }, [id, product]);
+
+  if (loading) {
+      return (
+          <div className="min-h-screen flex justify-center items-center">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+          </div>
+      );
+  }
+
+  if (!product) {
+      return (
+          <div className="min-h-screen flex flex-col justify-center items-center">
+              <h2 className="text-2xl font-bold mb-4">Product not found</h2>
+              <Button onClick={() => navigate('/productshowcase')}>Back to Products</Button>
+          </div>
+      );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5">
@@ -30,13 +75,13 @@ const Full_product_details = () => {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => navigate("/explore")}
+                onClick={() => navigate("/productshowcase")}
                 className="gap-2 hover:bg-primary/10"
               >
-                Explore
+                Products
               </Button>
               <ChevronRight className="h-4 w-4 text-muted-foreground" />
-              <span className="text-muted-foreground font-medium">Product Details</span>
+              <span className="text-muted-foreground font-medium truncate max-w-[200px]">{product.name}</span>
             </nav>
 
             {/* Back Button */}
@@ -58,7 +103,7 @@ const Full_product_details = () => {
         <div className="absolute top-0 left-0 w-96 h-96 bg-primary/5 rounded-full blur-3xl -z-10" />
         <div className="absolute bottom-0 right-0 w-96 h-96 bg-primary/5 rounded-full blur-3xl -z-10" />
         
-        <ProductDetail1 className="py-12 md:py-16" />
+        <ProductDetail1 className="py-12 md:py-16" product={product} />
       </div>
 
       {/* Separator with Gradient */}
@@ -90,20 +135,6 @@ const Full_product_details = () => {
             </p>
             {/* Placeholder for related products carousel */}
             <RecommendationList />
-            {/* 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              {[1, 2, 3, 4].map((i) => (
-                <div
-                  key={i}
-                  className="aspect-square bg-card border-2 border-dashed border-border rounded-lg flex items-center justify-center"
-                >
-                  <span className="text-sm text-muted-foreground">
-                    Related Product {i}
-                  </span>
-                </div>
-              ))}
-            </div> 
-            */}
           </div>
         </div>
       </div>

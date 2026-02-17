@@ -167,16 +167,24 @@ const ProductShowcase = () => {
     const price = product.retail_price || product.price || 0;
     const originalPrice = product.original_price || product.wholesale_price; // Just a guess for "original"
     
+    const handleCardClick = () => {
+        navigate(`/product/${product.id}`, { state: { product } });
+    };
+
     if (isFashion) {
       return (
-        <Card key={product.id} className="overflow-hidden hover:shadow-xl transition-all duration-300 group border-0 shadow-md animate-fade-scale">
+        <Card 
+            key={product.id} 
+            className="overflow-hidden hover:shadow-xl transition-all duration-300 group border-0 shadow-md animate-fade-scale cursor-pointer"
+            onClick={handleCardClick}
+        >
           <div className="relative h-64">
             <LazyImage 
               src={imageUrl} 
               alt={product.name}
               className="group-hover:scale-105 transition-transform duration-300"
             />
-            <div className="absolute top-3 right-3 bg-white rounded-full p-2 shadow-md hover:bg-gray-50 transition-colors">
+            <div className="absolute top-3 right-3 bg-white rounded-full p-2 shadow-md hover:bg-gray-50 transition-colors" onClick={(e) => e.stopPropagation()}>
               <Heart className="w-4 h-4 text-gray-600" />
             </div>
           </div>
@@ -206,7 +214,10 @@ const ProductShowcase = () => {
                   <span className="text-sm text-gray-400 line-through">${originalPrice}</span>
                 )}
               </div>
-              <Button className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white">
+              <Button className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white" onClick={(e) => {
+                  e.stopPropagation();
+                  // Add to cart logic here
+              }}>
                 <ShoppingBag className="w-4 h-4 mr-1" />
                 Add
               </Button>
@@ -218,7 +229,11 @@ const ProductShowcase = () => {
 
     if (isProperty) {
       return (
-        <Card key={product.id} className="overflow-hidden hover:shadow-xl transition-all duration-300 group border-0 shadow-md animate-fade-scale">
+        <Card 
+            key={product.id} 
+            className="overflow-hidden hover:shadow-xl transition-all duration-300 group border-0 shadow-md animate-fade-scale cursor-pointer"
+            onClick={handleCardClick}
+        >
           <div className="relative h-48">
             <LazyImage 
               src={imageUrl} 
@@ -228,7 +243,7 @@ const ProductShowcase = () => {
             <div className="absolute top-3 left-3 flex gap-2">
               <span className="bg-indigo-600 text-white text-xs px-2 py-1 rounded-full font-medium">For Sale</span>
             </div>
-            <button className="absolute top-3 right-3 bg-white rounded-full p-2 shadow-md hover:bg-gray-50 transition-colors">
+            <button className="absolute top-3 right-3 bg-white rounded-full p-2 shadow-md hover:bg-gray-50 transition-colors" onClick={(e) => e.stopPropagation()}>
               <Heart className="w-4 h-4 text-gray-600" />
             </button>
             <div className="absolute bottom-3 left-3 bg-white rounded-lg px-3 py-1">
@@ -257,7 +272,10 @@ const ProductShowcase = () => {
                 <div>
                   <p className="text-sm font-medium text-gray-900 truncate">{product.seller_name || 'Agent'}</p>
                 </div>
-                <Button className="bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white">
+                <Button className="bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white" onClick={(e) => {
+                    e.stopPropagation();
+                    // Contact logic here
+                }}>
                   <Phone className="w-4 h-4 mr-1" />
                   Contact
                 </Button>
@@ -270,7 +288,11 @@ const ProductShowcase = () => {
 
     if (isRestaurant) {
       return (
-        <Card key={product.id} className="overflow-hidden hover:shadow-xl transition-all duration-300 group border-0 shadow-md animate-fade-scale">
+        <Card 
+            key={product.id} 
+            className="overflow-hidden hover:shadow-xl transition-all duration-300 group border-0 shadow-md animate-fade-scale cursor-pointer"
+            onClick={handleCardClick}
+        >
           <div className="relative h-48">
             <LazyImage 
               src={imageUrl} 
@@ -303,7 +325,10 @@ const ProductShowcase = () => {
               <div className="flex items-center gap-2">
                 <span className="text-sm text-gray-600">Delivery available</span>
               </div>
-              <Button className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white">
+              <Button className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white" onClick={(e) => {
+                  e.stopPropagation();
+                  // Order logic here
+              }}>
                 Order Now
               </Button>
             </div>
@@ -314,7 +339,11 @@ const ProductShowcase = () => {
 
     // Default / Groceries
     return (
-        <Card key={product.id} className="overflow-hidden hover:shadow-xl transition-all duration-300 group border-0 shadow-md bg-white animate-fade-scale">
+        <Card 
+            key={product.id} 
+            className="overflow-hidden hover:shadow-xl transition-all duration-300 group border-0 shadow-md bg-white animate-fade-scale cursor-pointer"
+            onClick={handleCardClick}
+        >
           <div className="relative h-48">
             <LazyImage 
               src={imageUrl} 
@@ -324,7 +353,7 @@ const ProductShowcase = () => {
             <div className="absolute top-3 left-3 flex flex-col gap-2">
                {/* Optional badges could go here if we had data for them */}
             </div>
-            <button className="absolute top-3 right-3 bg-white bg-opacity-90 rounded-full p-2 shadow-md hover:bg-opacity-100 transition-all">
+            <button className="absolute top-3 right-3 bg-white bg-opacity-90 rounded-full p-2 shadow-md hover:bg-opacity-100 transition-all" onClick={(e) => e.stopPropagation()}>
               <Heart className="w-4 h-4 text-gray-600 hover:text-red-500" />
             </button>
           </div>
@@ -357,7 +386,10 @@ const ProductShowcase = () => {
                 </div>
                 <span className="text-xs text-gray-500">per unit</span>
               </div>
-              <Button className="bg-gradient-to-r from-green-600 to-blue-600 hover:from-green-700 hover:to-blue-700 text-white px-4 py-2 rounded-lg transition-all duration-200 shadow-md hover:shadow-lg">
+              <Button className="bg-gradient-to-r from-green-600 to-blue-600 hover:from-green-700 hover:to-blue-700 text-white px-4 py-2 rounded-lg transition-all duration-200 shadow-md hover:shadow-lg" onClick={(e) => {
+                  e.stopPropagation();
+                  // Add logic here
+              }}>
                 <Plus className="w-4 h-4 mr-1" />
                 Add
               </Button>
