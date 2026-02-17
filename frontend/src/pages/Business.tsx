@@ -48,14 +48,7 @@ export default function Business() {
     }
   };
 
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-  };
+
 
   // Map shops or search results to Blog7 post format
   const posts = searchResults 
@@ -75,8 +68,8 @@ export default function Business() {
         summary: shop.description || "No description provided.",
         label: "Business",
         author: shop.seller_name || "Verified Seller",
-        published: formatDate(shop.created_at),
-        url: "#", 
+        published: "View Profile", 
+        url: `/business/${shop.id}`, 
         image: shop.banner || shop.logo || "https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&q=80&w=800&h=600",
       }));
 

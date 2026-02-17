@@ -78,11 +78,11 @@ INSERT INTO product_reviews (id, product_id, customer_id, rating, comment, creat
 ('20000006-6666-6666-6666-666666666666', '1000000b-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'cccccccc-cccc-cccc-cccc-cccccccccccc', 4, 'Good yoga mat, non-slip surface works well.', NOW() - INTERVAL '2 days', NOW() - INTERVAL '2 days');
 
 -- Insert sample requirements
-INSERT INTO requirements (id, customer_id, name, description, quantity, created_at, updated_at) VALUES
-('30000001-1111-1111-1111-111111111111', '77777777-7777-7777-7777-777777777777', 'Bulk Office Chairs', 'Looking for ergonomic office chairs for our new office space in New York. Need good back support and adjustable height.', 50, NOW() - INTERVAL '15 days', NOW() - INTERVAL '1 day'),
-('30000002-2222-2222-2222-222222222222', '88888888-8888-8888-8888-888888888888', 'Custom T-Shirts', 'Need custom printed t-shirts for company event in Los Angeles. Various sizes and colors.', 200, NOW() - INTERVAL '12 days', NOW() - INTERVAL '2 days'),
-('30000003-3333-3333-3333-333333333333', '99999999-9999-9999-9999-999999999999', 'Organic Skincare Products', 'Looking for organic, cruelty-free skincare products for retail store in Chicago.', NULL, NOW() - INTERVAL '8 days', NOW() - INTERVAL '3 days'),
-('30000004-4444-4444-4444-444444444444', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Fitness Equipment', 'Need gym equipment for home setup in Houston: dumbbells, bench, resistance bands.', 1, NOW() - INTERVAL '5 days', NOW() - INTERVAL '4 days');
+INSERT INTO requirements (id, customer_id, name, description, quantity, priority, created_at, updated_at) VALUES
+('30000001-1111-1111-1111-111111111111', '77777777-7777-7777-7777-777777777777', 'Bulk Office Chairs', 'Looking for ergonomic office chairs for our new office space in New York. Need good back support and adjustable height.', 50, 'high', NOW() - INTERVAL '15 days', NOW() - INTERVAL '1 day'),
+('30000002-2222-2222-2222-222222222222', '88888888-8888-8888-8888-888888888888', 'Custom T-Shirts', 'Need custom printed t-shirts for company event in Los Angeles. Various sizes and colors.', 200, 'medium', NOW() - INTERVAL '12 days', NOW() - INTERVAL '2 days'),
+('30000003-3333-3333-3333-333333333333', '99999999-9999-9999-9999-999999999999', 'Organic Skincare Products', 'Looking for organic, cruelty-free skincare products for retail store in Chicago.', NULL, 'low', NOW() - INTERVAL '8 days', NOW() - INTERVAL '3 days'),
+('30000004-4444-4444-4444-444444444444', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Fitness Equipment', 'Need gym equipment for home setup in Houston: dumbbells, bench, resistance bands.', 1, 'medium', NOW() - INTERVAL '5 days', NOW() - INTERVAL '4 days');
 
 -- Insert sample quotations
 INSERT INTO quotations (id, customer_id, seller_id, location, quo_type, total_price, status, created_at, updated_at) VALUES

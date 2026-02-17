@@ -61,6 +61,7 @@ func (h *RequirementHandler) CreateRequirement(w http.ResponseWriter, r *http.Re
 		Name:        req.Name,
 		Description: req.Description,
 		Quantity:    req.Quantity,
+		Priority:    req.Priority,
 		CreatedAt:   createdAt,
 		UpdatedAt:   time.Now(),
 	}
@@ -269,6 +270,9 @@ func (h *RequirementHandler) UpdateRequirement(w http.ResponseWriter, r *http.Re
 	}
 	if req.Description != nil {
 		updates["description"] = req.Description
+	}
+	if req.Priority != nil {
+		updates["priority"] = *req.Priority
 	}
 	if req.Quantity != nil {
 		updates["quantity"] = req.Quantity

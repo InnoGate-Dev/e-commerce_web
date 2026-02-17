@@ -50,6 +50,7 @@ export interface Requirement {
   name: string;
   description?: string;
   quantity?: number;
+  priority: 'low' | 'medium' | 'high';
   created_at: string;
   updated_at: string;
   customer_name?: string;
@@ -97,7 +98,7 @@ export const requirementApi = {
     }
   },
 
-  createRequirement: async (data: { name: string; description?: string; quantity?: number; created_at?: string }) => {
+  createRequirement: async (data: { name: string; description?: string; quantity?: number; priority?: 'low' | 'medium' | 'high'; created_at?: string }) => {
     try {
       const response = await apiClient.post('/requirements', data);
       // Clear cache when new data is added
@@ -180,7 +181,7 @@ export const requirementApi = {
     }
   },
 
-  updateRequirement: async (id: string, data: { name?: string; description?: string; quantity?: number }) => {
+  updateRequirement: async (id: string, data: { name?: string; description?: string; quantity?: number; priority?: 'low' | 'medium' | 'high' }) => {
     try {
       const response = await apiClient.put(`/requirements/${id}`, data);
       // Clear relevant caches

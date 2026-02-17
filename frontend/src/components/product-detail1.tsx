@@ -151,7 +151,7 @@ const ProductDetail1 = ({ className, product }: ProductDetail1Props) => {
                 <Price 
                     regular={product.retail_price || 0} 
                     sale={undefined} // Assuming no sale price structure in Product yet
-                    currency="USD" // Or generic currency
+                    currency="LKR" // Or generic currency
                 />
               </div>
 

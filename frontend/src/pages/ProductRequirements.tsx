@@ -1,3 +1,4 @@
+"use client";
 import { useState, useMemo, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { requirementApi } from "@/lib/requirementApi";
@@ -7,6 +8,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog";
 
 // Simple debounce function
 const useDebounce = (value: string, delay: number) => {
@@ -32,6 +40,8 @@ export default function ProductRequirements() {
   const [sortBy, setSortBy] = useState("latest");
   const [filterCategory, setFilterCategory] = useState("all");
   const [showFilters, setShowFilters] = useState(false);
+  const [selectedRequirement, setSelectedRequirement] = useState<any>(null);
+  const [isDialogOpen, setIsDialogOpen] = useState(false);
   
   // Search state
   const [isSearching, setIsSearching] = useState(false);
@@ -48,7 +58,7 @@ export default function ProductRequirements() {
     queryFn: async () => {
       // Fetch 100 items to keep search working client-side, 
       // but we will only render a few at a time.
-      const response = await requirementApi.getAllRequirements(1, 100);
+      const response = await requirementApi.getAllRequirements(1, 12);
       return response.data?.requirements || [];
     },
     staleTime: 1000 * 60 * 5, // 5 minutes
@@ -286,29 +296,24 @@ export default function ProductRequirements() {
     };
 
     return (
-      <Card className="group overflow-hidden border-0 shadow-lg hover:shadow-2xl transition-all duration-500 bg-white rounded-2xl hover:-translate-y-2">
-        <div className="relative">
-          <div className="absolute inset-0 bg-gradient-to-t from-black/0 via-transparent to-black/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-          <img 
-            src={post.image} 
-            alt={post.title} 
-            className="w-full h-48 object-cover group-hover:scale-110 transition-transform duration-700" 
-            loading="lazy"
-          />
-          
+      <Card 
+        className="group overflow-hidden border-0 shadow-lg hover:shadow-2xl transition-all duration-500 bg-white rounded-2xl hover:-translate-y-2 cursor-pointer"
+        onClick={() => {
+          setSelectedRequirement(post);
+          setIsDialogOpen(true);
+        }}
+      >
+        <div className="relative pt-6 px-6">
           {/* Priority Badge */}
-          <div className="absolute top-4 left-4">
+          <div className="flex justify-between items-start mb-4">
             <span className={cn(
               "inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium border backdrop-blur-sm",
               getPriorityColor(post.priority)
             )}>
               {post.priority.charAt(0).toUpperCase() + post.priority.slice(1)} Priority
             </span>
-          </div>
 
-          {/* Category Badge */}
-          <div className="absolute top-4 right-4">
-            <span className="bg-white/90 backdrop-blur-sm text-gray-700 px-3 py-1.5 rounded-full text-xs font-medium border border-white/20">
+            <span className="bg-gray-100 text-gray-700 px-3 py-1.5 rounded-full text-xs font-medium border border-gray-200">
               {post.category}
             </span>
           </div>
@@ -345,7 +350,7 @@ export default function ProductRequirements() {
             </div>
             
             <Button className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white px-4 py-2 rounded-xl transition-all duration-200 shadow-lg hover:shadow-xl hover:scale-105">
-              <ArrowRight className="w-4 h-4" />
+              View Details
             </Button>
           </div>
         </CardContent>
@@ -619,6 +624,80 @@ export default function ProductRequirements() {
           )}
         </div>
       </section>
+
+
+      {/* Requirement Details Dialog */}
+      <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
+          {selectedRequirement && (
+            <>
+              <DialogHeader>
+                <div className="flex items-center gap-2 mb-2">
+                  <span className={cn(
+                    "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border",
+                    selectedRequirement.priority === 'high' ? 'bg-red-100 text-red-700 border-red-200' :
+                    selectedRequirement.priority === 'medium' ? 'bg-yellow-100 text-yellow-700 border-yellow-200' :
+                    'bg-green-100 text-green-700 border-green-200'
+                  )}>
+                    {selectedRequirement.priority.charAt(0).toUpperCase() + selectedRequirement.priority.slice(1)} Priority
+                  </span>
+                  <span className="bg-gray-100 text-gray-700 px-2.5 py-0.5 rounded-full text-xs font-medium border border-gray-200">
+                    {selectedRequirement.category}
+                  </span>
+                </div>
+                <DialogTitle className="text-2xl font-bold text-gray-900">
+                  {selectedRequirement.title}
+                </DialogTitle>
+                <div className="flex items-center gap-4 text-sm text-gray-500 mt-2">
+                  <div className="flex items-center gap-1">
+                    <User className="w-4 h-4" />
+                    <span>{selectedRequirement.author}</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <Clock className="w-4 h-4" />
+                    <span>{selectedRequirement.published}</span>
+                  </div>
+                </div>
+              </DialogHeader>
+              
+              <div className="py-4 space-y-4">
+                <div>
+                  <h4 className="font-semibold text-gray-900 mb-2">Description</h4>
+                  <p className="text-gray-600 whitespace-pre-wrap">
+                    {selectedRequirement.summary}
+                  </p>
+                </div>
+                
+                <div className="grid grid-cols-2 gap-4 bg-gray-50 p-4 rounded-xl">
+                  <div>
+                    <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Quantity</span>
+                    <div className="flex items-center gap-2 mt-1">
+                      <Package className="w-4 h-4 text-blue-600" />
+                      <span className="font-medium text-gray-900">{selectedRequirement.label}</span>
+                    </div>
+                  </div>
+                  <div>
+                    <span className="text-xs font-medium text-gray-500 uppercase tracking-wider">Posted Date</span>
+                    <div className="flex items-center gap-2 mt-1">
+                      <Clock className="w-4 h-4 text-purple-600" />
+                      <span className="font-medium text-gray-900">{selectedRequirement.published}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3 mt-4 pt-4 border-t">
+                <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
+                  Close
+                </Button>
+                <Button className="bg-gradient-to-r from-blue-600 to-purple-600 text-white">
+                  Contact Buyer
+                </Button>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

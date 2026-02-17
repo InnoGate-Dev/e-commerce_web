@@ -12,6 +12,7 @@ type Requirement struct {
 	Name        string    `json:"name" db:"name" validate:"required"`
 	Description *string   `json:"description,omitempty" db:"description"`
 	Quantity    *int      `json:"quantity,omitempty" db:"quantity"`
+	Priority    string    `json:"priority" db:"priority"`
 	CreatedAt   time.Time `json:"created_at" db:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at" db:"updated_at"`
 
@@ -23,6 +24,7 @@ type CreateRequirementRequest struct {
 	Name        string     `json:"name" validate:"required"`
 	Description *string    `json:"description,omitempty"`
 	Quantity    *int       `json:"quantity,omitempty" validate:"omitempty,gt=0"`
+	Priority    string     `json:"priority" validate:"oneof=low medium high"`
 	CreatedAt   *time.Time `json:"created_at,omitempty"`
 }
 
@@ -30,6 +32,7 @@ type UpdateRequirementRequest struct {
 	Name        *string `json:"name,omitempty"`
 	Description *string `json:"description,omitempty"`
 	Quantity    *int    `json:"quantity,omitempty" validate:"omitempty,gt=0"`
+	Priority    *string `json:"priority,omitempty" validate:"omitempty,oneof=low medium high"`
 }
 
 type RequirementComment struct {

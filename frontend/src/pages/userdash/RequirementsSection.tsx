@@ -16,6 +16,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { RequirementRecommendations } from "@/components/RequirementRecommendations";
 
 export default function RequirementsSection() {
@@ -30,6 +37,7 @@ export default function RequirementsSection() {
     name: "",
     description: "",
     quantity: "",
+    priority: "medium" as "low" | "medium" | "high",
   });
   const [creating, setCreating] = useState(false);
 
@@ -63,11 +71,12 @@ export default function RequirementsSection() {
             name: formData.name,
             description: formData.description,
             quantity: formData.quantity ? parseInt(formData.quantity) : undefined,
+            priority: formData.priority,
             created_at: new Date().toISOString(),
         });
         toast.success("Requirement posted successfully");
         setIsCreateOpen(false);
-        setFormData({ name: "", description: "", quantity: "" });
+        setFormData({ name: "", description: "", quantity: "", priority: "medium" });
         fetchMyRequirements();
     } catch (error) {
         console.error("Failed to create requirement:", error);
@@ -83,6 +92,7 @@ export default function RequirementsSection() {
       name: req.name,
       description: req.description || "",
       quantity: req.quantity ? req.quantity.toString() : "",
+      priority: req.priority || "medium",
     });
     setIsEditOpen(true);
   };
@@ -97,6 +107,7 @@ export default function RequirementsSection() {
         name: formData.name,
         description: formData.description,
         quantity: formData.quantity ? parseInt(formData.quantity) : undefined,
+        priority: formData.priority,
       });
       toast.success("Requirement updated successfully");
       setIsEditOpen(false);
@@ -176,7 +187,7 @@ export default function RequirementsSection() {
           setIsCreateOpen(open);
           if (open) {
             // Reset form data when opening create dialog
-            setFormData({ name: "", description: "", quantity: "" });
+            setFormData({ name: "", description: "", quantity: "", priority: "medium" });
           }
         }}>
           <DialogTrigger asChild>
@@ -214,6 +225,24 @@ export default function RequirementsSection() {
                 />
               </div>
               <div className="space-y-2">
+                <Label htmlFor="priority">Priority</Label>
+                <Select
+                  value={formData.priority}
+                  onValueChange={(value: "low" | "medium" | "high") => 
+                    setFormData({ ...formData, priority: value })
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select priority" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="low">Low</SelectItem>
+                    <SelectItem value="medium">Medium</SelectItem>
+                    <SelectItem value="high">High</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
                 <Label htmlFor="description">Description (Detailed)</Label>
                 <Textarea
                   id="description"
@@ -240,7 +269,7 @@ export default function RequirementsSection() {
           setIsEditOpen(open);
           if (!open) {
             // Reset form data when closing edit dialog
-            setFormData({ name: "", description: "", quantity: "" });
+            setFormData({ name: "", description: "", quantity: "", priority: "medium" });
             setSelectedRequirement(null);
           }
         }}>
@@ -269,6 +298,24 @@ export default function RequirementsSection() {
                   value={formData.quantity}
                   onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
                 />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-priority">Priority</Label>
+                <Select
+                  value={formData.priority}
+                  onValueChange={(value: "low" | "medium" | "high") => 
+                    setFormData({ ...formData, priority: value })
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select priority" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="low">Low</SelectItem>
+                    <SelectItem value="medium">Medium</SelectItem>
+                    <SelectItem value="high">High</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="edit-description">Description</Label>
@@ -363,6 +410,16 @@ export default function RequirementsSection() {
                       {requirement.quantity && (
                         <Badge variant="secondary">Qty: {requirement.quantity}</Badge>
                       )}
+                      <Badge variant={
+                        requirement.priority === 'high' ? 'destructive' :
+                        requirement.priority === 'medium' ? 'default' :
+                        'secondary'
+                      } className={
+                        requirement.priority === 'medium' ? 'bg-yellow-500 hover:bg-yellow-600' : 
+                        requirement.priority === 'low' ? 'bg-green-500 hover:bg-green-600' : ''
+                      }>
+                        {requirement.priority ? requirement.priority.charAt(0).toUpperCase() + requirement.priority.slice(1) : 'Medium'}
+                      </Badge>
                       <Button variant="ghost" size="icon" onClick={() => handleEditClick(requirement)}>
                         <Pencil className="h-4 w-4" />
                       </Button>

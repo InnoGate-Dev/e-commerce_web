@@ -76,7 +76,6 @@ const Blog7 = memo(({
                 <CardFooter>
                   <a
                     href={post.url}
-                    target="_blank"
                     className="flex items-center text-foreground hover:underline"
                   >
                     Read more

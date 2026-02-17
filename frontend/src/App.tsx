@@ -23,6 +23,7 @@ const CustomerDashboard = lazy(() => import("@/pages/customerdash/CustomerDashbo
 const ProductShowcase = lazy(() => import("./pages/ProductShowcase"));
 const ProductRequirements = lazy(() => import("@/pages/ProductRequirements"));
 const Business = lazy(() => import("@/pages/Business"));
+const BusinessProfile = lazy(() => import("@/pages/BusinessProfile"));
 const GlobalSearch = lazy(() => import("@/pages/GlobalSearch"));
 
 
@@ -123,6 +124,11 @@ function App() {
                 <Route path="/business" element={
                   <Suspense fallback={<LoadingFallback />}>
                     <Business />
+                  </Suspense>
+                } />
+                <Route path="/business/:id" element={
+                  <Suspense fallback={<LoadingFallback />}>
+                    <BusinessProfile />
                   </Suspense>
                 } />
                 <Route path="/product/:id" element={
