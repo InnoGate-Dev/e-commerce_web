@@ -74,47 +74,6 @@ func (s *RequirementService) GetAll(ctx context.Context, userID *uuid.UUID, page
 		limit = 10
 	}
 
-	// Try to get recommendations
-	if s.rabbitClient != nil {
-		uidStr := ""
-		if userID != nil {
-			uidStr = userID.String()
-		}
-
-		// Get recommendation IDs
-		recIDs, err := s.rabbitClient.GetRecommendations(uidStr, limit, "requirement")
-		if err == nil && len(recIDs) > 0 {
-			var ids []uuid.UUID
-			for _, idStr := range recIDs {
-				if id, err := uuid.Parse(idStr); err == nil {
-					ids = append(ids, id)
-				}
-			}
-
-			if len(ids) > 0 {
-				reqs, err := s.requirementRepo.GetByIDs(ctx, ids)
-				if err == nil {
-					// Sort results based on the order of IDs from recommendation
-					reqMap := make(map[uuid.UUID]*domain.Requirement)
-					for _, r := range reqs {
-						reqMap[r.ID] = r
-					}
-
-					var sortedReqs []*domain.Requirement
-					for _, id := range ids {
-						if r, ok := reqMap[id]; ok {
-							sortedReqs = append(sortedReqs, r)
-						}
-					}
-
-					// Get total count for pagination info
-					_, total, _ := s.requirementRepo.GetAll(ctx, 1, 1)
-					return sortedReqs, total, nil
-				}
-			}
-		}
-	}
-
 	return s.requirementRepo.GetAll(ctx, page, limit)
 }
 

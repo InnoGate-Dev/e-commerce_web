@@ -78,7 +78,7 @@ export default function BusinessProfile() {
       <div className="h-64 md:h-80 w-full relative">
         <LazyImage
           src={shop.banner || "https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&q=80&w=1200"}
-          alt="Cover"
+          alt={`${shop.shop_name} Banner`}
           className="w-full h-full object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
@@ -189,7 +189,7 @@ export default function BusinessProfile() {
                               </div>
                             </div>
                             <div className="mt-2 flex items-center justify-between">
-                              <span className="font-bold text-lg">${product.retail_price}</span>
+                              <span className="font-bold text-lg">LKR {product.retail_price}</span>
                               <Button size="sm" variant="secondary" className="h-8 w-8 p-0 rounded-full">
                                 <Share2 className="w-4 h-4" />
                               </Button>

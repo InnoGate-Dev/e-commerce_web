@@ -137,7 +137,7 @@ export const requirementApi = {
 
     try {
       const response = await apiClient.get(`/requirements/${requirementId}/comments`);
-      const comments = response.data.data?.comments || [];
+      const comments = response.data?.comments || [];
       setCache(cacheKey, comments);
       return comments;
     } catch (error) {

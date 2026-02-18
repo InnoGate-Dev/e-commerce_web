@@ -300,7 +300,7 @@ func (c *Client) GetRecommendations(userId string, limit int, recType string) ([
 		return nil, fmt.Errorf("failed to publish request: %v", err)
 	}
 
-	timeout := 5 * time.Second
+	timeout := 1 * time.Second
 	select {
 	case res := <-respCh:
 		if !res.Success {
