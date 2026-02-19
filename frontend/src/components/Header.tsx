@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Menu, X, User, Search, ChevronDown, Globe, LogOut, LayoutDashboard, ShoppingCart } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { cartApi } from "@/lib/cartApi";
+import { CART_UPDATED_EVENT } from "@/lib/cartEvents";
 
 const Header = ({ fullWidth = false }: { fullWidth?: boolean }) => {
   const [isMenuOpen, setIsMenuOpen] = React.useState(false);
@@ -42,7 +43,14 @@ const Header = ({ fullWidth = false }: { fullWidth?: boolean }) => {
         setCartItemCount(0);
       }
     };
+
     fetchCartCount();
+
+    window.addEventListener(CART_UPDATED_EVENT, fetchCartCount);
+
+    return () => {
+      window.removeEventListener(CART_UPDATED_EVENT, fetchCartCount);
+    };
   }, [isAuthenticated]);
 
   const mainNavigation = [

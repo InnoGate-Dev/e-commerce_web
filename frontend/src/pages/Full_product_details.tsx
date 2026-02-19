@@ -13,6 +13,9 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { cartApi } from "@/lib/cartApi";
+import { toast } from "@/components/ui/sonner";
+import { triggerCartUpdate } from '@/lib/cartEvents';
 
 const Full_product_details = () => {
   const navigate = useNavigate();
@@ -34,7 +37,17 @@ const Full_product_details = () => {
     const data = await reviewApi.getProductReviews(productId);
     if (data?.reviews) setReviews(data.reviews);
   };
-
+  const handleAddToCart = async () => {
+    if (!product) return;
+    try {
+      await cartApi.addToCart(product.id.toString(), 1);
+      triggerCartUpdate();
+      toast.success(`${product.name} added to cart`);
+    } catch (error) {
+      console.error("Failed to add to cart:", error);
+      toast.error("Failed to add to cart");
+    }
+  };
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -157,7 +170,11 @@ const Full_product_details = () => {
         <div className="absolute top-0 left-0 w-96 h-96 bg-primary/5 rounded-full blur-3xl -z-10" />
         <div className="absolute bottom-0 right-0 w-96 h-96 bg-primary/5 rounded-full blur-3xl -z-10" />
         
-        <ProductDetail1 className="py-12 md:py-16" product={product} />
+        <ProductDetail1 
+          className="py-12 md:py-16" 
+          product={product} 
+          onAddToCart={handleAddToCart}
+        />
       </div>
 
       {/* Separator with Gradient */}

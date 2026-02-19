@@ -96,9 +96,10 @@ const MAX_STARS = 5;
 interface ProductDetail1Props {
   className?: string;
   product?: Product;
+  onAddToCart?: () => void;
 }
 
-const ProductDetail1 = ({ className, product }: ProductDetail1Props) => {
+const ProductDetail1 = ({ className, product, onAddToCart }: ProductDetail1Props) => {
     if (!product) return null;
 
     // Default images if none provided
@@ -160,7 +161,7 @@ const ProductDetail1 = ({ className, product }: ProductDetail1Props) => {
               </p>
             </div>
             <div className="flex gap-4"> 
-              <Button size="lg" className="">
+              <Button size="lg" className="" onClick={onAddToCart}>
               Add to Cart
             </Button>
             <Button size="lg" className="">

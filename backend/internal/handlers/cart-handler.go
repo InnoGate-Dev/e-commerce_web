@@ -198,7 +198,7 @@ func (h *CartHandlers) ClearCart(w http.ResponseWriter, r *http.Request) {
 func (h *CartHandlers) RegisterProtectedRoutes(router *mux.Router) {
 	router.HandleFunc("/cart", h.AddToCart).Methods("POST", "OPTIONS")
 	router.HandleFunc("/cart", h.GetCart).Methods("GET", "OPTIONS")
+	router.HandleFunc("/cart/clear", h.ClearCart).Methods("DELETE", "OPTIONS")
 	router.HandleFunc("/cart/{id}", h.UpdateCartItem).Methods("PUT", "OPTIONS")
 	router.HandleFunc("/cart/{id}", h.RemoveFromCart).Methods("DELETE", "OPTIONS")
-	router.HandleFunc("/cart/clear", h.ClearCart).Methods("DELETE", "OPTIONS")
 }

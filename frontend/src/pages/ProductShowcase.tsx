@@ -12,6 +12,7 @@ import { toast } from "sonner"
 import { useNavigate } from 'react-router-dom';
 import LazyImage from '@/components/ui/LazyImage';
 import { cartApi } from '@/lib/cartApi';
+import { triggerCartUpdate } from '@/lib/cartEvents';
 
 // Simple debounce function
 const useDebounce = (value: string, delay: number) => {
@@ -176,6 +177,7 @@ const ProductShowcase = () => {
         e.stopPropagation();
         try {
             await cartApi.addToCart(product.id.toString(), 1);
+            triggerCartUpdate();
             toast.success(`${product.name} added to cart`);
         } catch (error) {
             console.error("Failed to add to cart:", error);

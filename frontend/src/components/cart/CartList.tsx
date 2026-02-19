@@ -8,6 +8,7 @@ import { Separator } from "@/components/ui/separator";
 import { Trash2, Minus, Plus, ShoppingBag } from "lucide-react";
 import LazyImage from "@/components/ui/LazyImage";
 import { Link } from "react-router-dom";
+import { triggerCartUpdate } from "@/lib/cartEvents";
 
 export function CartList() {
   const { user } = useAuth();
@@ -43,6 +44,7 @@ export function CartList() {
     try {
       await cartApi.updateCartItem(cartItemId, newQuantity);
       fetchCart(); // Refresh cart to get updated totals
+      triggerCartUpdate();
     } catch (error) {
       console.error("Failed to update quantity:", error);
       toast.error("Failed to update quantity");
@@ -55,6 +57,7 @@ export function CartList() {
       setItems(items.filter(item => item.id !== cartItemId));
       // Re-calculate total locally or refetch
       fetchCart();
+      triggerCartUpdate();
       toast.success("Item removed from cart");
     } catch (error) {
       console.error("Failed to remove item:", error);
@@ -67,6 +70,7 @@ export function CartList() {
       await cartApi.clearCart();
       setItems([]);
       setTotalPrice(0);
+      triggerCartUpdate();
       toast.success("Cart cleared");
     } catch (error) {
       console.error("Failed to clear cart:", error);

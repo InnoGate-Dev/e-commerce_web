@@ -4,6 +4,7 @@ import { Star, Clock, Plus, Heart } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { cartApi } from '@/lib/cartApi';
 import { toast } from 'sonner';
+import { triggerCartUpdate } from '@/lib/cartEvents';
 
 const FeaturedProducts = () => {
   const products = [
@@ -75,6 +76,7 @@ const FeaturedProducts = () => {
     
     try {
       await cartApi.addToCart(product.id.toString(), 1);
+      triggerCartUpdate();
       toast.success(`${product.name} added to cart`);
     } catch (error) {
       console.error("Failed to add to cart:", error);
