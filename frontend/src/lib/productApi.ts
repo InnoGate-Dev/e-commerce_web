@@ -59,7 +59,8 @@ export const productApi = {
             const response = await axios.get(`${API_BASE_URL}/products/${id}`, {
                 headers,
             });
-            return response.data;
+            // Backend returns { success: true, data: Product }
+            return response.data?.data ?? response.data;
         } catch (error) {
             console.error(`Failed to fetch product ${id}`, error);
             return null;

@@ -27,12 +27,14 @@ interface Reviews1Props {
 }
 
 const Reviews1 = ({
-  reviews,
+  reviews = [],
   title = "Customer Reviews",
   className,
 }: Reviews1Props) => {
   const averageRating =
-    reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length;
+    reviews.length > 0
+      ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length
+      : 0;
 
   return (
     <section className={cn("py-16 md:py-24", className)}>
@@ -64,55 +66,44 @@ const Reviews1 = ({
                   {/* Rating & Title */}
                   <div>
                     <Rating rate={review.rating} className="[&_svg]:size-4" />
+                    <h3 className="mt-2 font-medium">{review.title}</h3>
+                  </div>
+
+                  {/* Content */}
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    {review.content}
+                  </p>
+
+                  {/* Author */}
+                  <div className="flex items-center gap-3">
+                    <Avatar className="size-8">
+                      <AvatarImage
+                        src={review.author.avatar}
+                        alt={review.author.name}
+                      />
+                      <AvatarFallback className="text-xs">
+                        {review.author.name
+                          .split(" ")
+                          .map((n) => n[0])
+                          .join("")}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="flex items-center gap-2 text-sm">
+                      <span className="font-medium">{review.author.name}</span>
+                      {review.verified && (
+                        <span className="flex items-center gap-1 text-emerald-600">
+                          <BadgeCheck className="size-4" />
+                          <span className="text-xs">Verified Purchase</span>
+                        </span>
+                      )}
+                      <span className="text-muted-foreground">·</span>
+                      <span className="text-muted-foreground">{review.date}</span>
+                    </div>
                   </div>
                 </div>
               </div>
             ))
           )}
-          {reviews.map((review, index) => (
-            <div key={review.id}>
-              {index > 0 && <Separator className="my-6" />}
-              <div className="space-y-3">
-                {/* Rating & Title */}
-                <div>
-                  <Rating rate={review.rating} className="[&_svg]:size-4" />
-                  <h3 className="mt-2 font-medium">{review.title}</h3>
-                </div>
-
-                {/* Content */}
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  {review.content}
-                </p>
-
-                {/* Author */}
-                <div className="flex items-center gap-3">
-                  <Avatar className="size-8">
-                    <AvatarImage
-                      src={review.author.avatar}
-                      alt={review.author.name}
-                    />
-                    <AvatarFallback className="text-xs">
-                      {review.author.name
-                        .split(" ")
-                        .map((n) => n[0])
-                        .join("")}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="flex items-center gap-2 text-sm">
-                    <span className="font-medium">{review.author.name}</span>
-                    {review.verified && (
-                      <span className="flex items-center gap-1 text-emerald-600">
-                        <BadgeCheck className="size-4" />
-                        <span className="text-xs">Verified Purchase</span>
-                      </span>
-                    )}
-                    <span className="text-muted-foreground">·</span>
-                    <span className="text-muted-foreground">{review.date}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))}
         </div>
       </div>
     </section>

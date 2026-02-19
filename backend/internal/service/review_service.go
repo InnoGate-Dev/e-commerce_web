@@ -37,9 +37,14 @@ func (s *ReviewService) Create(ctx context.Context, review *domain.ProductReview
 	}
 
 	// Validate product exists
-	_, err = s.productRepo.GetByID(ctx, review.ProductID)
+	product, err := s.productRepo.GetByID(ctx, review.ProductID)
 	if err != nil {
 		return ErrProductNotFound
+	}
+
+	// Prevent the product owner from reviewing their own product
+	if product.SellerID == review.CustomerID {
+		return ErrProductOwner
 	}
 
 	// Set timestamp

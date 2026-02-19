@@ -33,13 +33,6 @@ func (h *ReviewHandler) CreateReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Check if user is a customer
-	userRole, ok := r.Context().Value("user_role").(string)
-	if !ok || userRole != "customer" {
-		sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "Only customers can create reviews")
-		return
-	}
-
 	vars := mux.Vars(r)
 	productIDStr, ok := vars["product_id"]
 	if !ok {
@@ -76,6 +69,8 @@ func (h *ReviewHandler) CreateReview(w http.ResponseWriter, r *http.Request) {
 			sendErrorResponse(w, http.StatusBadRequest, err, "User not found")
 		case service.ErrProductNotFound:
 			sendErrorResponse(w, http.StatusBadRequest, err, "Product not found")
+		case service.ErrProductOwner:
+			sendErrorResponse(w, http.StatusForbidden, err, "Product owners cannot review their own products")
 		default:
 			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to create review")
 		}

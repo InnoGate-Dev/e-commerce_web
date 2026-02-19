@@ -55,7 +55,8 @@ export const reviewApi = {
                 `${API_BASED_URL}/products/${productId}/reviews`,
                 { params: { page, limit } }
             );
-            return response.data;
+            // Backend returns { success, data: ReviewsResponse }
+            return response.data?.data ?? response.data;
         } catch (error) {
             console.error(`Failed to fetch reviews for product ${productId}`, error);
             return null;
@@ -84,11 +85,13 @@ export const reviewApi = {
     ): Promise<ProductReview | null> => {
         try {
             const token = getAuthToken();
+            console.log(data);
             const response = await axios.post(
                 `${API_BASED_URL}/products/${productId}/reviews`,
                 data,
                 { headers: { Authorization: `Bearer ${token}` } }
             );
+            
             return response.data;
         } catch (error) {
             console.error(`Failed to create review for product ${productId}`, error);

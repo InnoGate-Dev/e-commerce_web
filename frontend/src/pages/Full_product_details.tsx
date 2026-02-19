@@ -18,13 +18,17 @@ const Full_product_details = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
-  const [product, setProduct] = useState<Product | null>((location.state as any)?.product || null);
-  const [loading, setLoading] = useState(!product && !!id);
+  const [product, setProduct] = useState<Product | null>(null);
+  const [loading, setLoading] = useState(true);
   const [reviews, setReviews] = useState<ProductReview[]>([]);
   const [reviewComment, setReviewComment] = useState("");
   const [reviewRating, setReviewRating] = useState(5);
   const [hoverRating, setHoverRating] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+
+  // Determine if the current user is the product owner (sellers can't review their own product)
+  const currentUserId = authService.getUserSession()?.user?.id;
+  const isProductOwner = !!(product && currentUserId && product.seller_id === currentUserId);
 
   const fetchReviews = async (productId: string) => {
     const data = await reviewApi.getProductReviews(productId);
@@ -53,24 +57,38 @@ const Full_product_details = () => {
     }
     setSubmitting(false);
   };
-  useEffect(() => {
-    const fetchProduct = async () => {
-        if (!id) return;
-        if (!product) {
-            setLoading(true);
-            try {
-                const fetchedProduct = await productApi.getProduct(id);
-                setProduct(fetchedProduct);
-            } catch (error) {
-                console.error("Failed to fetch product", error);
-            } finally {
-                setLoading(false);
-            }
-        }
-        await fetchReviews(id);
-    };
 
-    fetchProduct();
+  // Re-run every time the product ID changes (e.g. clicking a recommendation)
+  useEffect(() => {
+    if (!id) return;
+
+    // Reset state for the new product
+    setReviews([]);
+    setReviewComment("");
+    setReviewRating(5);
+
+    const stateProduct = (location.state as any)?.product as Product | undefined;
+
+    // Use location.state product only if it matches the current id
+    if (stateProduct && stateProduct.id === id) {
+      setProduct(stateProduct);
+      setLoading(false);
+      fetchReviews(id);
+    } else {
+      setProduct(null);
+      setLoading(true);
+      const fetchProduct = async () => {
+        try {
+          const fetchedProduct = await productApi.getProduct(id);
+          setProduct(fetchedProduct);
+        } catch (error) {
+          console.error("Failed to fetch product", error);
+        } finally {
+          setLoading(false);
+        }
+      };
+      fetchProduct().then(() => fetchReviews(id));
+    }
   }, [id]);
 
   if (loading) {
@@ -155,71 +173,81 @@ const Full_product_details = () => {
       </div>
 
       <div className="container max-w-3xl mx-auto px-4 mb-12">
-        <Card className="shadow-lg border-primary/10 bg-card/50 backdrop-blur-sm">
-          <CardHeader className="text-center">
-            <CardTitle className="text-2xl font-bold tracking-tight">Share Your Experience</CardTitle>
-            <p className="text-sm text-muted-foreground italic">Your feedback helps others make better choices</p>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmitReview} className="space-y-6">
-              <div className="space-y-4">
-                <div className="flex flex-col items-center gap-3">
-                  <Label className="text-base font-semibold">Your Rating</Label>
-                  <div className="flex items-center gap-1 group">
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <button
-                        key={star}
-                        type="button"
-                        onClick={() => setReviewRating(star)}
-                        onMouseEnter={() => setHoverRating(star)}
-                        onMouseLeave={() => setHoverRating(0)}
-                        className="transition-transform hover:scale-110 focus:outline-none"
-                      >
-                        <Star
-                          className={cn(
-                            "h-8 w-8 transition-colors",
-                            (hoverRating || reviewRating) >= star
-                              ? "fill-yellow-400 stroke-yellow-400"
-                              : "fill-muted/20 stroke-muted-foreground/30 hover:stroke-yellow-400"
-                          )}
-                        />
-                      </button>
-                    ))}
+        {isProductOwner ? (
+          <Card className="shadow-lg border-primary/10 bg-card/50 backdrop-blur-sm">
+            <CardContent className="py-8 text-center">
+              <p className="text-muted-foreground text-sm">
+                You are the owner of this product and cannot submit a review for it.
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          <Card className="shadow-lg border-primary/10 bg-card/50 backdrop-blur-sm">
+            <CardHeader className="text-center">
+              <CardTitle className="text-2xl font-bold tracking-tight">Share Your Experience</CardTitle>
+              <p className="text-sm text-muted-foreground italic">Your feedback helps others make better choices</p>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleSubmitReview} className="space-y-6">
+                <div className="space-y-4">
+                  <div className="flex flex-col items-center gap-3">
+                    <Label className="text-base font-semibold">Your Rating</Label>
+                    <div className="flex items-center gap-1 group">
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          key={star}
+                          type="button"
+                          onClick={() => setReviewRating(star)}
+                          onMouseEnter={() => setHoverRating(star)}
+                          onMouseLeave={() => setHoverRating(0)}
+                          className="transition-transform hover:scale-110 focus:outline-none"
+                        >
+                          <Star
+                            className={cn(
+                              "h-8 w-8 transition-colors",
+                              (hoverRating || reviewRating) >= star
+                                ? "fill-yellow-400 stroke-yellow-400"
+                                : "fill-muted/20 stroke-muted-foreground/30 hover:stroke-yellow-400"
+                            )}
+                          />
+                        </button>
+                      ))}
+                    </div>
+                    <span className="text-sm font-medium text-muted-foreground animate-in fade-in slide-in-from-top-1">
+                      {reviewRating > 0 ? `${reviewRating} out of 5 stars` : "Select a rating"}
+                    </span>
                   </div>
-                  <span className="text-sm font-medium text-muted-foreground animate-in fade-in slide-in-from-top-1">
-                    {reviewRating > 0 ? `${reviewRating} out of 5 stars` : "Select a rating"}
-                  </span>
-                </div>
 
-                <div className="flex flex-col gap-2">
-                  <Label htmlFor="review-comment" className="text-base font-semibold">
-                    Detailed Review
-                  </Label>
-                  <Textarea
-                    id="review-comment"
-                    placeholder="Tell us what you liked or disliked about this product..."
-                    value={reviewComment}
-                    onChange={(e) => setReviewComment(e.target.value)}
-                    className="min-h-[120px] resize-none border-primary/20 focus-visible:ring-primary shadow-inner"
-                  />
-                  <p className="text-xs text-muted-foreground text-right italic">
-                    {reviewComment.length} characters
-                  </p>
+                  <div className="flex flex-col gap-2">
+                    <Label htmlFor="review-comment" className="text-base font-semibold">
+                      Detailed Review
+                    </Label>
+                    <Textarea
+                      id="review-comment"
+                      placeholder="Tell us what you liked or disliked about this product..."
+                      value={reviewComment}
+                      onChange={(e) => setReviewComment(e.target.value)}
+                      className="min-h-[120px] resize-none border-primary/20 focus-visible:ring-primary shadow-inner"
+                    />
+                    <p className="text-xs text-muted-foreground text-right italic">
+                      {reviewComment.length} characters
+                    </p>
+                  </div>
                 </div>
-              </div>
-              
-              <div className="flex justify-center pt-2">
-                <Button
-                  type="submit"
-                  disabled={submitting || reviewRating === 0}
-                  className="w-full sm:w-auto px-12 py-6 text-lg font-semibold bg-primary hover:bg-primary/90 shadow-md hover:shadow-lg transition-all"
-                >
-                  {submitting ? "Submitting..." : "Submit My Review"}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
+                
+                <div className="flex justify-center pt-2">
+                  <Button
+                    type="submit"
+                    disabled={submitting || reviewRating === 0}
+                    className="w-full sm:w-auto px-12 py-6 text-lg font-semibold bg-primary hover:bg-primary/90 shadow-md hover:shadow-lg transition-all"
+                  >
+                    {submitting ? "Submitting..." : "Submit My Review"}
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+        )}
       </div>
 
       {/* Reviews Section */}
@@ -250,7 +278,7 @@ const Full_product_details = () => {
               Discover similar products that match your style
             </p>
             {/* Placeholder for related products carousel */}
-            <RecommendationList />
+            <RecommendationList currentProductId={product.id} />
           </div>
         </div>
       </div>

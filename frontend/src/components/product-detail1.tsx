@@ -159,9 +159,17 @@ const ProductDetail1 = ({ className, product }: ProductDetail1Props) => {
                 {product.description}
               </p>
             </div>
-
-            <Button size="lg" className="w-full">
+            <div className="flex gap-4"> 
+              <Button size="lg" className="">
+              Add to Cart
+            </Button>
+            <Button size="lg" className="">
               Buy Now
+            </Button>
+            </div>
+            
+            <Button size="lg" className="">
+              Request Quotation
             </Button>
 
             {/* Only show form if we actually had variants */}

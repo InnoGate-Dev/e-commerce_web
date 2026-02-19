@@ -98,25 +98,12 @@ export default function BusinessProfile() {
               </div>
               
               <h1 className="text-2xl font-bold text-gray-900 mb-1">{shop.shop_name}</h1>
-              <div className="flex items-center gap-1 text-blue-600 mb-4 bg-blue-50 px-2 py-1 rounded-full text-xs font-medium">
-                <Star className="w-3 h-3 fill-current" />
-                <span>Verified Seller</span>
-              </div>
-
               <div className="w-full space-y-3 text-left">
                 {shop.description && (
                   <p className="text-gray-600 text-sm">{shop.description}</p>
                 )}
                 
                 <div className="pt-4 border-t border-gray-100 space-y-2">
-                  <div className="flex items-center text-gray-500 text-sm">
-                    <MapPin className="w-4 h-4 mr-2" />
-                    <span>Location unavailable</span> {/* Placeholder */}
-                  </div>
-                  <div className="flex items-center text-gray-500 text-sm">
-                    <Mail className="w-4 h-4 mr-2" />
-                    <span>{shop.seller_email || "Email hidden"}</span>
-                  </div>
                   <div className="flex items-center text-gray-500 text-sm">
                     <Calendar className="w-4 h-4 mr-2" />
                     <span>Joined {formatDate(shop.created_at)}</span>
@@ -128,13 +115,8 @@ export default function BusinessProfile() {
                 </div>
 
                 <div className="pt-4 flex gap-2">
-                   <Button className="flex-1" onClick={() => toast.success("Followed!")}>Follow</Button>
-                   <Button variant="outline" size="icon">
-                     <Share2 className="w-4 h-4" />
-                   </Button>
-                   <Button variant="outline" size="icon">
-                     <MessageCircle className="w-4 h-4" />
-                   </Button>
+                   <Button className="flex-1" onClick={() => toast.success("Followed!")}>Request Quotations</Button>
+            
                 </div>
               </div>
             </div>
