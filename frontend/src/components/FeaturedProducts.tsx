@@ -2,10 +2,10 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Star, Clock, Plus, Heart } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { useCart } from '@/contexts/CartContext';
+import { cartApi } from '@/lib/cartApi';
+import { toast } from 'sonner';
 
 const FeaturedProducts = () => {
-  const { addToCart } = useCart();
   const products = [
     {
       id: 1,
@@ -69,17 +69,17 @@ const FeaturedProducts = () => {
     return `LKR ${price.toFixed(2)}`;
   };
 
-  const handleAddToCart = (product: any, e: React.MouseEvent) => {
+  const handleAddToCart = async (product: any, e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
     
-    addToCart({
-      id: product.id,
-      name: product.name,
-      price: product.price,
-      image: product.image,
-      category: product.category
-    });
+    try {
+      await cartApi.addToCart(product.id.toString(), 1);
+      toast.success(`${product.name} added to cart`);
+    } catch (error) {
+      console.error("Failed to add to cart:", error);
+      toast.error("Failed to add to cart");
+    }
   };
 
   return (

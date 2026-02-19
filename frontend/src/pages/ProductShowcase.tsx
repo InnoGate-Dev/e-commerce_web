@@ -11,6 +11,7 @@ import { productApi } from '@/lib/productApi';
 import { toast } from "sonner"
 import { useNavigate } from 'react-router-dom';
 import LazyImage from '@/components/ui/LazyImage';
+import { cartApi } from '@/lib/cartApi';
 
 // Simple debounce function
 const useDebounce = (value: string, delay: number) => {
@@ -171,6 +172,17 @@ const ProductShowcase = () => {
         navigate(`/product/${product.id}`, { state: { product } });
     };
 
+    const handleAddToCart = async (e: React.MouseEvent) => {
+        e.stopPropagation();
+        try {
+            await cartApi.addToCart(product.id.toString(), 1);
+            toast.success(`${product.name} added to cart`);
+        } catch (error) {
+            console.error("Failed to add to cart:", error);
+            toast.error("Failed to add to cart");
+        }
+    };
+
     if (isFashion) {
       return (
         <Card 
@@ -184,9 +196,7 @@ const ProductShowcase = () => {
               alt={product.name}
               className="group-hover:scale-105 transition-transform duration-300"
             />
-            <div className="absolute top-3 right-3 bg-white rounded-full p-2 shadow-md hover:bg-gray-50 transition-colors" onClick={(e) => e.stopPropagation()}>
-              <Heart className="w-4 h-4 text-gray-600" />
-            </div>
+            
           </div>
           
           <CardContent className="p-4">
@@ -209,15 +219,12 @@ const ProductShowcase = () => {
 
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="text-xl font-bold text-gray-900">${price}</span>
+                <span className="text-xl font-bold text-gray-900">LKR {price}</span>
                  {originalPrice && originalPrice > price && (
-                  <span className="text-sm text-gray-400 line-through">${originalPrice}</span>
+                  <span className="text-sm text-gray-400 line-through">LKR {originalPrice}</span>
                 )}
               </div>
-              <Button className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white" onClick={(e) => {
-                  e.stopPropagation();
-                  // Add to cart logic here
-              }}>
+              <Button className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white" onClick={handleAddToCart}>
                 <ShoppingBag className="w-4 h-4 mr-1" />
                 Add
               </Button>
@@ -248,7 +255,7 @@ const ProductShowcase = () => {
             </button>
             <div className="absolute bottom-3 left-3 bg-white rounded-lg px-3 py-1">
               <span className="text-lg font-bold text-indigo-600">
-                ${price.toLocaleString()}
+                LKR {price.toLocaleString()}
               </span>
             </div>
           </div>
@@ -326,8 +333,8 @@ const ProductShowcase = () => {
                 <span className="text-sm text-gray-600">Delivery available</span>
               </div>
               <Button className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white" onClick={(e) => {
-                  e.stopPropagation();
-                  // Order logic here
+                  e.stopPropagation(); // Order logic could also be add to cart or direct order
+                  handleAddToCart(e);
               }}>
                 Order Now
               </Button>
@@ -379,17 +386,14 @@ const ProductShowcase = () => {
             <div className="flex items-center justify-between">
               <div className="flex flex-col">
                 <div className="flex items-center gap-2">
-                  <span className="text-xl font-bold text-gray-900">${price}</span>
+                  <span className="text-xl font-bold text-gray-900">LKR {price}</span>
                   {originalPrice && originalPrice > price && (
-                    <span className="text-sm text-gray-400 line-through">${originalPrice}</span>
+                    <span className="text-sm text-gray-400 line-through">LKR {originalPrice}</span>
                   )}
                 </div>
                 <span className="text-xs text-gray-500">per unit</span>
               </div>
-              <Button className="bg-gradient-to-r from-green-600 to-blue-600 hover:from-green-700 hover:to-blue-700 text-white px-4 py-2 rounded-lg transition-all duration-200 shadow-md hover:shadow-lg" onClick={(e) => {
-                  e.stopPropagation();
-                  // Add logic here
-              }}>
+              <Button className="bg-gradient-to-r from-green-600 to-blue-600 hover:from-green-700 hover:to-blue-700 text-white px-4 py-2 rounded-lg transition-all duration-200 shadow-md hover:shadow-lg" onClick={handleAddToCart}>
                 <Plus className="w-4 h-4 mr-1" />
                 Add
               </Button>
@@ -464,7 +468,7 @@ const ProductShowcase = () => {
                                     </div>
                                     <div className="text-right">
                                         <span className="font-bold text-blue-600 text-sm">
-                                            ${suggestion.price || '0.00'}
+                                            LKR {suggestion.price || '0.00'}
                                         </span>
                                     </div>
                                 </div>

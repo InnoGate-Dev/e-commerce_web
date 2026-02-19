@@ -1,7 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Outlet } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
-import { CartProvider } from "@/contexts/CartContext";
 import { SellerModeProvider } from "@/contexts/SellerModeContext";
 import { AuthProvider } from "@/contexts/AuthContext";
 import Header from "@/components/Header";
@@ -63,8 +62,7 @@ function AuthLayout() {
 function App() {
   return (
     <SellerModeProvider>
-      <CartProvider>
-        <AuthProvider>
+      <AuthProvider>
           <Router>
             <Routes>
               {/* Protected Dashboard Route */}
@@ -156,8 +154,7 @@ function App() {
             </Routes>
             <Toaster />
           </Router>
-        </AuthProvider>
-      </CartProvider>
+      </AuthProvider>
     </SellerModeProvider>
   );
 }

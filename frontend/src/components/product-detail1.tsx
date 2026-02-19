@@ -108,7 +108,7 @@ const ProductDetail1 = ({ className, product }: ProductDetail1Props) => {
 
     // Mock hinges for now as backend doesn't seem to have variant info yet
     // In a real scenario, this would come from product.variants or similar
-    const hinges: Record<FieldName, Hinges> = {
+    const hinges: Partial<Record<FieldName, Hinges>> = {
         size: {
             label: "Select size",
             id: "size",

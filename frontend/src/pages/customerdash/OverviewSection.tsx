@@ -1,4 +1,6 @@
-import { useCart } from "@/contexts/CartContext";
+import React, { useEffect, useState } from "react";
+import { cartApi } from "@/lib/cartApi";
+import { useAuth } from "@/contexts/AuthContext";
 import {
   Card,
   CardContent,
@@ -19,8 +21,26 @@ import {
 import { useNavigate } from "react-router-dom";
 
 export default function OverviewSection() {
-  const { getTotalItems, getTotalPrice } = useCart();
+  const { isAuthenticated } = useAuth();
+  const [cartTotals, setCartTotals] = useState({ totalItems: 0, totalPrice: 0 });
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const fetchCartTotals = async () => {
+      if (isAuthenticated) {
+        try {
+          const data = await cartApi.getCart();
+          setCartTotals({
+            totalItems: data.total_items || 0,
+            totalPrice: data.total_price || 0,
+          });
+        } catch (error) {
+          console.error("Failed to fetch cart totals:", error);
+        }
+      }
+    };
+    fetchCartTotals();
+  }, [isAuthenticated]);
 
   // Mock data for demonstration
   const stats = {
@@ -87,9 +107,9 @@ export default function OverviewSection() {
             <ShoppingCart className="h-4 w-4 text-blue-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{getTotalItems()}</div>
+            <div className="text-2xl font-bold">{cartTotals.totalItems}</div>
             <p className="text-xs text-muted-foreground">
-              ${getTotalPrice().toFixed(2)} total
+              ${cartTotals.totalPrice.toFixed(2)} total
             </p>
           </CardContent>
         </Card>
