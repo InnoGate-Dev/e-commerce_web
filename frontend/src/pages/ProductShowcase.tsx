@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { 
-  Star, Heart, Search, Plus, ShoppingBag, 
-  MapPin, Phone 
+  Star, Heart, Search, ShoppingCart
 } from 'lucide-react';
 
 import { searchApi, ProductSearchResult } from '@/lib/searchApi';
@@ -156,18 +154,13 @@ const ProductShowcase = () => {
   };
 
 
-  // Render different card types based on category/section
+  // Render unified card
   const renderProductCard = (product: any) => {
-    // Determine type/style based on category name if available, or fallback to default
-    const categoryName = product.category_name || product.section || 'General';
-    const isFashion = categoryName.toLowerCase().includes('fashion') || categoryName.toLowerCase().includes('clothing');
-    const isProperty = categoryName.toLowerCase().includes('property') || categoryName.toLowerCase().includes('real estate');
-    const isRestaurant = categoryName.toLowerCase().includes('restaurant') || categoryName.toLowerCase().includes('food') || categoryName.toLowerCase().includes('meal');
-    
     // Common props
     const imageUrl = (product.images && product.images.length > 0) ? product.images[0] : 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=300&h=300&fit=crop';
     const price = product.retail_price || product.price || 0;
-    const originalPrice = product.original_price || product.wholesale_price; // Just a guess for "original"
+    const originalPrice = product.original_price || product.wholesale_price;
+    const categoryName = product.category_name || product.section || 'General';
     
     const handleCardClick = () => {
         navigate(`/product/${product.id}`, { state: { product } });
@@ -185,224 +178,109 @@ const ProductShowcase = () => {
         }
     };
 
-    if (isFashion) {
-      return (
-        <Card 
-            key={product.id} 
-            className="overflow-hidden hover:shadow-xl transition-all duration-300 group border-0 shadow-md animate-fade-scale cursor-pointer"
+    return (
+        <div
+            key={product.id}
             onClick={handleCardClick}
+            className="group bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-2xl transition-all duration-300 cursor-pointer border border-gray-100 hover:border-blue-200 flex flex-col"
         >
-          <div className="relative h-64">
-            <LazyImage 
-              src={imageUrl} 
+          {/* Image Section */}
+          <div className="relative overflow-hidden bg-gray-50 aspect-square">
+            <LazyImage
+              src={imageUrl}
               alt={product.name}
-              className="group-hover:scale-105 transition-transform duration-300"
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             />
-            
+
+            {/* Discount Badge */}
+            {originalPrice && originalPrice > price && (
+              <div className="absolute top-3 left-3">
+                <span className="bg-red-500 text-white text-xs font-bold px-2 py-1 rounded-md shadow-sm">
+                  -{Math.round(((originalPrice - price) / originalPrice) * 100)}% OFF
+                </span>
+              </div>
+            )}
+
+            {/* Wishlist Button */}
+            {/* <button
+              className="absolute top-3 right-3 w-8 h-8 flex items-center justify-center bg-white rounded-full shadow-md opacity-0 group-hover:opacity-100 transition-all duration-200 hover:bg-red-50 hover:scale-110"
+              onClick={(e) => e.stopPropagation()}
+              aria-label="Add to wishlist"
+            >
+              <Heart className="w-4 h-4 text-gray-400 hover:text-red-500 transition-colors" />
+            </button> */}
+
+            {/* Quick Add - hover overlay */}
+            {/* <div className="absolute bottom-0 left-0 right-0 translate-y-full group-hover:translate-y-0 transition-transform duration-300">
+              <button
+                onClick={handleAddToCart}
+                className="w-full bg-[#FFD814] hover:bg-[#F7CA00] text-gray-900 font-semibold text-sm py-2.5 flex items-center justify-center gap-2 transition-colors duration-150"
+              >
+                <ShoppingCart className="w-4 h-4" />
+                Quick Add
+              </button>
+            </div> */}
           </div>
-          
-          <CardContent className="p-4">
-            <div className="mb-3">
-              <div className="flex items-center justify-between mb-1">
-                <h3 className="font-semibold text-lg text-gray-900 truncate">{product.name}</h3>
-                <span className="bg-purple-100 text-purple-700 text-xs px-2 py-1 rounded-full font-medium">Fashion</span>
-              </div>
-              <p className="text-purple-600 text-sm font-medium truncate">{product.shop_name || 'Store'}</p>
-            </div>
 
-            <div className="flex items-center gap-2 mb-3">
-              <div className="flex items-center gap-1">
-                <Star className="w-4 h-4 text-yellow-400 fill-yellow-400" />
-                <span className="text-sm font-medium">{product.average_rating || 'New'}</span>
-              </div>
-              <span className="text-gray-300">•</span>
-              <span className="text-sm text-gray-600">({product.review_count || 0})</span>
-            </div>
+          {/* Details Section */}
+          <div className="p-3 flex flex-col flex-1">
+            {/* Category Tag */}
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-blue-500 mb-1">{categoryName}</span>
 
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-xl font-bold text-gray-900">LKR {price}</span>
-                 {originalPrice && originalPrice > price && (
-                  <span className="text-sm text-gray-400 line-through">LKR {originalPrice}</span>
+            {/* Product Name — 2 line clamp */}
+            <h3 className="text-sm font-medium text-gray-800 leading-snug mb-2 line-clamp-2 min-h-[2.5rem]">
+              {product.name}
+            </h3>
+
+            {/* Star Rating */}
+            {/* <div className="flex items-center gap-1.5 mb-2">
+              <div className="flex items-center gap-0.5">
+                {[1, 2, 3, 4, 5].map((star) => {
+                  const rating = parseFloat(product.average_rating) || 0;
+                  return (
+                    <Star
+                      key={star}
+                      className={`w-3 h-3 ${
+                        star <= Math.round(rating)
+                          ? 'text-[#FF9900] fill-[#FF9900]'
+                          : 'text-gray-200 fill-gray-200'
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+              <span className="text-xs text-blue-600 hover:text-orange-500 cursor-pointer">
+                ({product.review_count || 0})
+              </span>
+            </div> */}
+
+            {/* Price Block */}
+            <div className="mt-auto">
+              <div className="flex items-baseline gap-2 flex-wrap">
+                <span className="text-lg font-bold text-gray-900">
+                  LKR {typeof price === 'number' ? price.toLocaleString() : price}
+                </span>
+                {originalPrice && originalPrice > price && (
+                  <span className="text-xs text-gray-400 line-through">
+                    LKR {typeof originalPrice === 'number' ? originalPrice.toLocaleString() : originalPrice}
+                  </span>
                 )}
               </div>
-              <Button className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white" onClick={handleAddToCart}>
-                <ShoppingBag className="w-4 h-4 mr-1" />
-                Add
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      );
-    }
-
-    if (isProperty) {
-      return (
-        <Card 
-            key={product.id} 
-            className="overflow-hidden hover:shadow-xl transition-all duration-300 group border-0 shadow-md animate-fade-scale cursor-pointer"
-            onClick={handleCardClick}
-        >
-          <div className="relative h-48">
-            <LazyImage 
-              src={imageUrl} 
-              alt={product.name}
-              className="group-hover:scale-105 transition-transform duration-300"
-            />
-            <div className="absolute top-3 left-3 flex gap-2">
-              <span className="bg-indigo-600 text-white text-xs px-2 py-1 rounded-full font-medium">For Sale</span>
-            </div>
-            <button className="absolute top-3 right-3 bg-white rounded-full p-2 shadow-md hover:bg-gray-50 transition-colors" onClick={(e) => e.stopPropagation()}>
-              <Heart className="w-4 h-4 text-gray-600" />
-            </button>
-            <div className="absolute bottom-3 left-3 bg-white rounded-lg px-3 py-1">
-              <span className="text-lg font-bold text-indigo-600">
-                LKR {price.toLocaleString()}
-              </span>
-            </div>
-          </div>
-          
-          <CardContent className="p-4">
-            <div className="mb-3">
-              <div className="flex items-center justify-between mb-1">
-                <h3 className="font-bold text-lg text-gray-900 truncate">{product.name}</h3>
-                <span className="bg-indigo-100 text-indigo-700 text-xs px-2 py-1 rounded-full font-medium">Property</span>
-              </div>
-              <div className="flex items-center text-gray-600 text-sm truncate">
-                <MapPin className="w-4 h-4 mr-1" />
-                <span>{product.description?.substring(0, 30) || 'Location details'}</span>
-              </div>
+              {/* Free shipping badge */}
+              {/* <p className="text-xs text-teal-600 font-medium mt-0.5">FREE Delivery</p> */}
             </div>
 
-
-
-            <div className="border-t pt-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-gray-900 truncate">{product.seller_name || 'Agent'}</p>
-                </div>
-                <Button className="bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white" onClick={(e) => {
-                    e.stopPropagation();
-                    // Contact logic here
-                }}>
-                  <Phone className="w-4 h-4 mr-1" />
-                  Contact
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      );
-    }
-
-    if (isRestaurant) {
-      return (
-        <Card 
-            key={product.id} 
-            className="overflow-hidden hover:shadow-xl transition-all duration-300 group border-0 shadow-md animate-fade-scale cursor-pointer"
-            onClick={handleCardClick}
-        >
-          <div className="relative h-48">
-            <LazyImage 
-              src={imageUrl} 
-              alt={product.name}
-              className="group-hover:scale-105 transition-transform duration-300"
-            />
-          </div>
-          
-          <CardContent className="p-4">
-            <div className="mb-3">
-              <div className="flex items-center justify-between mb-1">
-                <h3 className="font-bold text-lg text-gray-900 truncate">{product.name}</h3>
-                <span className="bg-blue-100 text-blue-700 text-xs px-2 py-1 rounded-full font-medium">Restaurant</span>
-              </div>
-              <p className="text-blue-600 text-sm font-medium">{product.description?.substring(0, 40)}</p>
-            </div>
-
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1">
-                  <Star className="w-4 h-4 text-yellow-400 fill-yellow-400" />
-                  <span className="text-sm font-medium">{product.average_rating || 'New'}</span>
-                </div>
-                <span className="text-gray-300">•</span>
-                <span className="text-sm text-gray-600">({product.review_count || 0})</span>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-sm text-gray-600">Delivery available</span>
-              </div>
-              <Button className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white" onClick={(e) => {
-                  e.stopPropagation(); // Order logic could also be add to cart or direct order
-                  handleAddToCart(e);
-              }}>
-                Order Now
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      );
-    }
-
-    // Default / Groceries
-    return (
-        <Card 
-            key={product.id} 
-            className="overflow-hidden hover:shadow-xl transition-all duration-300 group border-0 shadow-md bg-white animate-fade-scale cursor-pointer"
-            onClick={handleCardClick}
-        >
-          <div className="relative h-48">
-            <LazyImage 
-              src={imageUrl} 
-              alt={product.name}
-              className="group-hover:scale-105 transition-transform duration-300"
-            />
-            <div className="absolute top-3 left-3 flex flex-col gap-2">
-               {/* Optional badges could go here if we had data for them */}
-            </div>
-            <button className="absolute top-3 right-3 bg-white bg-opacity-90 rounded-full p-2 shadow-md hover:bg-opacity-100 transition-all" onClick={(e) => e.stopPropagation()}>
-              <Heart className="w-4 h-4 text-gray-600 hover:text-red-500" />
+            {/* Add to Cart Button */}
+            <button
+              onClick={handleAddToCart}
+              className="mt-3 w-full bg-[#FFD814] hover:bg-[#F7CA00] active:bg-[#DDB10A] text-gray-900 text-sm font-semibold py-2 rounded-full transition-all duration-150 shadow-sm hover:shadow-md border border-[#FFC200] flex items-center justify-center gap-2"
+            >
+              <ShoppingCart className="w-4 h-4" />
+              Add to Cart
             </button>
           </div>
-          
-          <CardContent className="p-4">
-            <div className="mb-3">
-              <div className="flex items-center justify-between mb-1">
-                <h3 className="font-semibold text-lg text-gray-900 font-['Poppins',sans-serif] truncate">{product.name}</h3>
-                <span className="bg-green-100 text-green-700 text-xs px-2 py-1 rounded-full font-medium">Product</span>
-              </div>
-              <p className="text-green-600 text-sm font-medium truncate">{product.category_name || 'General'}</p>
-            </div>
-
-            <div className="flex items-center gap-2 mb-3">
-              <div className="flex items-center gap-1">
-                <Star className="w-4 h-4 text-yellow-400 fill-yellow-400" />
-                <span className="text-sm font-medium text-gray-700">{product.average_rating || 'New'}</span>
-              </div>
-              <span className="text-gray-300">•</span>
-              <span className="text-sm text-gray-600">({product.review_count || 0})</span>
-            </div>
-
-            <div className="flex items-center justify-between">
-              <div className="flex flex-col">
-                <div className="flex items-center gap-2">
-                  <span className="text-xl font-bold text-gray-900">LKR {price}</span>
-                  {originalPrice && originalPrice > price && (
-                    <span className="text-sm text-gray-400 line-through">LKR {originalPrice}</span>
-                  )}
-                </div>
-                <span className="text-xs text-gray-500">per unit</span>
-              </div>
-              <Button className="bg-gradient-to-r from-green-600 to-blue-600 hover:from-green-700 hover:to-blue-700 text-white px-4 py-2 rounded-lg transition-all duration-200 shadow-md hover:shadow-lg" onClick={handleAddToCart}>
-                <Plus className="w-4 h-4 mr-1" />
-                Add
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      );
+        </div>
+    );
   };
 
   return (
