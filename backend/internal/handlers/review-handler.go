@@ -303,11 +303,15 @@ func (h *ReviewHandler) DeleteReview(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// RegisterRoutes registers review routes
-func (h *ReviewHandler) RegisterReviewRoutes(router *mux.Router) {
+// RegisterPublicReviewRoutes registers review routes that don't require authentication (GET endpoints)
+func (h *ReviewHandler) RegisterPublicReviewRoutes(router *mux.Router) {
 	router.HandleFunc("/reviews/{id}", h.GetReviewByID).Methods("GET")
+	router.HandleFunc("/products/{product_id}/reviews", h.GetProductReviews).Methods("GET")
+}
+
+// RegisterReviewRoutes registers review routes that require authentication (write operations)
+func (h *ReviewHandler) RegisterReviewRoutes(router *mux.Router) {
 	router.HandleFunc("/reviews/{id}", h.UpdateReview).Methods("PUT")
 	router.HandleFunc("/reviews/{id}", h.DeleteReview).Methods("DELETE")
-	router.HandleFunc("/products/{product_id}/reviews", h.GetProductReviews).Methods("GET")
 	router.HandleFunc("/products/{product_id}/reviews", h.CreateReview).Methods("POST")
 }

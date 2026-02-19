@@ -64,6 +64,8 @@ func (h *HandlerContainer) RegisterPublicRoutes(router *mux.Router) {
 	h.ShopHandler.RegisterPublicShopRoutes(router)
 	// Register public product routes
 	h.ProductHandler.RegisterPublicProductRoutes(router)
+	// Register public review routes (GET only - read reviews without auth)
+	h.ReviewHandler.RegisterPublicReviewRoutes(router)
 }
 
 // RegisterProtectedRoutes registers routes that require authentication

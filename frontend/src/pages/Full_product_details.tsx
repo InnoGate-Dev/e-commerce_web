@@ -1,5 +1,5 @@
 import { useNavigate, useParams, useLocation } from "react-router-dom";
-import { ArrowLeft, Home, ChevronRight } from "lucide-react";
+import { ArrowLeft, Home, ChevronRight, Star } from "lucide-react";
 import { ProductDetail1 } from "@/components/product-detail1";
 import { Reviews1 } from "@/components/reviews1";
 import { Button } from "@/components/ui/button";
@@ -7,6 +7,12 @@ import { Separator } from "@/components/ui/separator";
 import { RecommendationList } from "@/components/RecommendationList";
 import { useEffect, useState } from "react";
 import { productApi, Product } from "@/lib/productApi";
+import { reviewApi, ProductReview } from "@/lib/reviewApi";
+import { authService } from "@/lib/auth/auth";
+import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { cn } from "@/lib/utils";
 
 const Full_product_details = () => {
   const navigate = useNavigate();
@@ -14,13 +20,42 @@ const Full_product_details = () => {
   const location = useLocation();
   const [product, setProduct] = useState<Product | null>((location.state as any)?.product || null);
   const [loading, setLoading] = useState(!product && !!id);
+  const [reviews, setReviews] = useState<ProductReview[]>([]);
+  const [reviewComment, setReviewComment] = useState("");
+  const [reviewRating, setReviewRating] = useState(5);
+  const [hoverRating, setHoverRating] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
 
+  const fetchReviews = async (productId: string) => {
+    const data = await reviewApi.getProductReviews(productId);
+    if (data?.reviews) setReviews(data.reviews);
+  };
+
+  const handleSubmitReview = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    // Check if user is logged in
+    if (!authService.isAuthenticated()) {
+      navigate('/login', { state: { from: location.pathname } });
+      return;
+    }
+
+    if (!id) return;
+    setSubmitting(true);
+    const created = await reviewApi.createReview(id, {
+      rating: reviewRating,
+      comment: reviewComment || undefined,
+    });
+    if (created) {
+      setReviewComment("");
+      setReviewRating(5);
+      await fetchReviews(id);
+    }
+    setSubmitting(false);
+  };
   useEffect(() => {
     const fetchProduct = async () => {
         if (!id) return;
-        
-        // If we already have product data from navigation state, we might still want to refresh it
-        // or just use it. For now, if we don't have it, fetch it.
         if (!product) {
             setLoading(true);
             try {
@@ -32,10 +67,11 @@ const Full_product_details = () => {
                 setLoading(false);
             }
         }
+        await fetchReviews(id);
     };
 
     fetchProduct();
-  }, [id, product]);
+  }, [id]);
 
   if (loading) {
       return (
@@ -112,15 +148,95 @@ const Full_product_details = () => {
           <Separator className="bg-gradient-to-r from-transparent via-border to-transparent" />
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-background px-4">
             <span className="text-sm font-semibold text-muted-foreground">
-              CUSTOMER REVIEWS
+              CUSTOMER REVIEWS & COMMENTS 
             </span>
           </div>
         </div>
       </div>
 
+      <div className="container max-w-3xl mx-auto px-4 mb-12">
+        <Card className="shadow-lg border-primary/10 bg-card/50 backdrop-blur-sm">
+          <CardHeader className="text-center">
+            <CardTitle className="text-2xl font-bold tracking-tight">Share Your Experience</CardTitle>
+            <p className="text-sm text-muted-foreground italic">Your feedback helps others make better choices</p>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmitReview} className="space-y-6">
+              <div className="space-y-4">
+                <div className="flex flex-col items-center gap-3">
+                  <Label className="text-base font-semibold">Your Rating</Label>
+                  <div className="flex items-center gap-1 group">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        key={star}
+                        type="button"
+                        onClick={() => setReviewRating(star)}
+                        onMouseEnter={() => setHoverRating(star)}
+                        onMouseLeave={() => setHoverRating(0)}
+                        className="transition-transform hover:scale-110 focus:outline-none"
+                      >
+                        <Star
+                          className={cn(
+                            "h-8 w-8 transition-colors",
+                            (hoverRating || reviewRating) >= star
+                              ? "fill-yellow-400 stroke-yellow-400"
+                              : "fill-muted/20 stroke-muted-foreground/30 hover:stroke-yellow-400"
+                          )}
+                        />
+                      </button>
+                    ))}
+                  </div>
+                  <span className="text-sm font-medium text-muted-foreground animate-in fade-in slide-in-from-top-1">
+                    {reviewRating > 0 ? `${reviewRating} out of 5 stars` : "Select a rating"}
+                  </span>
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="review-comment" className="text-base font-semibold">
+                    Detailed Review
+                  </Label>
+                  <Textarea
+                    id="review-comment"
+                    placeholder="Tell us what you liked or disliked about this product..."
+                    value={reviewComment}
+                    onChange={(e) => setReviewComment(e.target.value)}
+                    className="min-h-[120px] resize-none border-primary/20 focus-visible:ring-primary shadow-inner"
+                  />
+                  <p className="text-xs text-muted-foreground text-right italic">
+                    {reviewComment.length} characters
+                  </p>
+                </div>
+              </div>
+              
+              <div className="flex justify-center pt-2">
+                <Button
+                  type="submit"
+                  disabled={submitting || reviewRating === 0}
+                  className="w-full sm:w-auto px-12 py-6 text-lg font-semibold bg-primary hover:bg-primary/90 shadow-md hover:shadow-lg transition-all"
+                >
+                  {submitting ? "Submitting..." : "Submit My Review"}
+                </Button>
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+
       {/* Reviews Section */}
       <div className="relative pb-16">
-        <Reviews1 className="py-0" />
+        <Reviews1
+          className="py-0"
+          reviews={reviews.map((r) => ({
+            id: r.id,
+            rating: r.rating,
+            title: "",
+            content: r.comment ?? "",
+            author: { name: r.customer_name ?? "Anonymous" },
+            date: new Date(r.created_at).toLocaleDateString("en-US", {
+              year: "numeric", month: "short", day: "numeric",
+            }),
+          }))}
+        />
       </div>
 
       {/* Related Products Section Placeholder */}
