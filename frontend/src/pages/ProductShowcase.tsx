@@ -11,6 +11,8 @@ import { useNavigate } from 'react-router-dom';
 import LazyImage from '@/components/ui/LazyImage';
 import { cartApi } from '@/lib/cartApi';
 import { triggerCartUpdate } from '@/lib/cartEvents';
+import { useAuth } from "@/contexts/AuthContext";
+import { useLocation } from 'react-router-dom';
 
 // Simple debounce function
 const useDebounce = (value: string, delay: number) => {
@@ -31,6 +33,8 @@ const useDebounce = (value: string, delay: number) => {
 
 const ProductShowcase = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const { isAuthenticated } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
   
@@ -168,6 +172,12 @@ const ProductShowcase = () => {
 
     const handleAddToCart = async (e: React.MouseEvent) => {
         e.stopPropagation();
+
+        if (!isAuthenticated) {
+            navigate("/login", { state: { from: location.pathname } });
+            return;
+        }
+
         try {
             await cartApi.addToCart(product.id.toString(), 1);
             triggerCartUpdate();

@@ -83,7 +83,7 @@ const Header = ({ fullWidth = false }: { fullWidth?: boolean }) => {
     if (isAuthenticated) {
       navigate("/cart");
     } else {
-      navigate("/login");
+      navigate("/login", { state: { from: location.pathname } });
     }
   };
 
@@ -245,7 +245,7 @@ const Header = ({ fullWidth = false }: { fullWidth?: boolean }) => {
                         <>
                           <button
                             onClick={() => {
-                              handleNavClick("/login");
+                              navigate("/login", { state: { from: location.pathname } });
                               setIsUserMenuOpen(false);
                             }}
                             className="w-full text-left px-4 py-2 text-sm text-popover-foreground hover:bg-accent hover:text-accent-foreground flex items-center gap-2"
@@ -360,7 +360,10 @@ const Header = ({ fullWidth = false }: { fullWidth?: boolean }) => {
                 ) : (
                   <>
                     <button
-                      onClick={() => handleNavClick("/login")}
+                      onClick={() => {
+                        navigate("/login", { state: { from: location.pathname } });
+                        setIsMenuOpen(false);
+                      }}
                       className="block w-full text-left px-3 py-2 rounded-md text-base font-medium text-muted-foreground hover:text-foreground hover:bg-accent"
                     >
                       <User className="h-5 w-5 mr-2 inline" />

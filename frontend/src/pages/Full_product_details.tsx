@@ -3,24 +3,24 @@ import { ArrowLeft, Home, ChevronRight, Star } from "lucide-react";
 import { ProductDetail1 } from "@/components/product-detail1";
 import { Reviews1 } from "@/components/reviews1";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import { RecommendationList } from "@/components/RecommendationList";
 import { useEffect, useState } from "react";
 import { productApi, Product } from "@/lib/productApi";
 import { reviewApi, ProductReview } from "@/lib/reviewApi";
 import { authService } from "@/lib/auth/auth";
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
+import { useAuth } from "@/contexts/AuthContext";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { cartApi } from "@/lib/cartApi";
 import { toast } from "@/components/ui/sonner";
-import { triggerCartUpdate } from '@/lib/cartEvents';
+import { triggerCartUpdate } from "@/lib/cartEvents";
 
 const Full_product_details = () => {
   const navigate = useNavigate();
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
+  const { isAuthenticated } = useAuth();
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
   const [reviews, setReviews] = useState<ProductReview[]>([]);
@@ -29,7 +29,6 @@ const Full_product_details = () => {
   const [hoverRating, setHoverRating] = useState(0);
   const [submitting, setSubmitting] = useState(false);
 
-  // Determine if the current user is the product owner (sellers can't review their own product)
   const currentUserId = authService.getUserSession()?.user?.id;
   const isProductOwner = !!(product && currentUserId && product.seller_id === currentUserId);
 
@@ -37,8 +36,15 @@ const Full_product_details = () => {
     const data = await reviewApi.getProductReviews(productId);
     if (data?.reviews) setReviews(data.reviews);
   };
+
   const handleAddToCart = async () => {
     if (!product) return;
+
+    if (!isAuthenticated) {
+      navigate("/login", { state: { from: location.pathname } });
+      return;
+    }
+    
     try {
       await cartApi.addToCart(product.id.toString(), 1);
       triggerCartUpdate();
@@ -48,15 +54,13 @@ const Full_product_details = () => {
       toast.error("Failed to add to cart");
     }
   };
+
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    // Check if user is logged in
     if (!authService.isAuthenticated()) {
-      navigate('/login', { state: { from: location.pathname } });
+      navigate("/login", { state: { from: location.pathname } });
       return;
     }
-
     if (!id) return;
     setSubmitting(true);
     const created = await reviewApi.createReview(id, {
@@ -71,18 +75,13 @@ const Full_product_details = () => {
     setSubmitting(false);
   };
 
-  // Re-run every time the product ID changes (e.g. clicking a recommendation)
   useEffect(() => {
     if (!id) return;
-
-    // Reset state for the new product
     setReviews([]);
     setReviewComment("");
     setReviewRating(5);
 
     const stateProduct = (location.state as any)?.product as Product | undefined;
-
-    // Use location.state product only if it matches the current id
     if (stateProduct && stateProduct.id === id) {
       setProduct(stateProduct);
       setLoading(false);
@@ -92,10 +91,10 @@ const Full_product_details = () => {
       setLoading(true);
       const fetchProduct = async () => {
         try {
-          const fetchedProduct = await productApi.getProduct(id);
-          setProduct(fetchedProduct);
-        } catch (error) {
-          console.error("Failed to fetch product", error);
+          const fetched = await productApi.getProduct(id);
+          setProduct(fetched);
+        } catch (err) {
+          console.error("Failed to fetch product", err);
         } finally {
           setLoading(false);
         }
@@ -105,172 +104,142 @@ const Full_product_details = () => {
   }, [id]);
 
   if (loading) {
-      return (
-          <div className="min-h-screen flex justify-center items-center">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
-          </div>
-      );
+    return (
+      <div className="min-h-screen flex justify-center items-center bg-gray-50">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-orange-500" />
+      </div>
+    );
   }
 
   if (!product) {
-      return (
-          <div className="min-h-screen flex flex-col justify-center items-center">
-              <h2 className="text-2xl font-bold mb-4">Product not found</h2>
-              <Button onClick={() => navigate('/productshowcase')}>Back to Products</Button>
-          </div>
-      );
+    return (
+      <div className="min-h-screen flex flex-col justify-center items-center bg-gray-50 gap-4">
+        <h2 className="text-2xl font-bold text-gray-800">Product not found</h2>
+        <Button onClick={() => navigate("/productshowcase")} className="bg-orange-500 hover:bg-orange-600">
+          Back to Products
+        </Button>
+      </div>
+    );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-background via-background to-primary/5">
-      {/* Breadcrumb Navigation */}
-      <div className="border-b bg-card/50 backdrop-blur-sm sticky top-0 z-30 shadow-sm">
-        <div className="container max-w-7xl py-4">
-          <div className="flex items-center justify-between">
-            {/* Breadcrumb */}
-            <nav className="flex items-center gap-2 text-sm">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => navigate("/")}
-                className="gap-2 hover:bg-primary/10"
-              >
-                <Home className="h-4 w-4" />
-                Home
-              </Button>
-              <ChevronRight className="h-4 w-4 text-muted-foreground" />
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => navigate("/productshowcase")}
-                className="gap-2 hover:bg-primary/10"
-              >
-                Products
-              </Button>
-              <ChevronRight className="h-4 w-4 text-muted-foreground" />
-              <span className="text-muted-foreground font-medium truncate max-w-[200px]">{product.name}</span>
-            </nav>
-
-            {/* Back Button */}
-            <Button
-              variant="outline"
-              onClick={() => navigate(-1)}
-              className="gap-2 hover:bg-primary/10 hover:border-primary transition-all"
+    <div className="min-h-screen bg-gray-50">
+      {/* ── Breadcrumb Bar ── */}
+      <div className="bg-white border-b border-gray-200 sticky top-0 z-30 shadow-sm">
+        <div className="container max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+          <nav className="flex items-center gap-1 text-sm text-gray-500 flex-wrap">
+            <button
+              onClick={() => navigate("/")}
+              className="flex items-center gap-1 hover:text-orange-500 transition-colors"
             >
-              <ArrowLeft className="h-4 w-4" />
-              Back
-            </Button>
-          </div>
+              <Home className="h-3.5 w-3.5" /> Home
+            </button>
+            <ChevronRight className="h-3.5 w-3.5 text-gray-300" />
+            <button
+              onClick={() => navigate("/productshowcase")}
+              className="hover:text-orange-500 transition-colors"
+            >
+              Products
+            </button>
+            {product.category_name && (
+              <>
+                <ChevronRight className="h-3.5 w-3.5 text-gray-300" />
+                <span>{product.category_name}</span>
+              </>
+            )}
+            <ChevronRight className="h-3.5 w-3.5 text-gray-300" />
+            <span className="text-gray-800 font-medium truncate max-w-[180px]">{product.name}</span>
+          </nav>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => navigate(-1)}
+            className="gap-1.5 text-gray-600 hover:text-orange-600 hover:bg-orange-50"
+          >
+            <ArrowLeft className="h-4 w-4" /> Back
+          </Button>
         </div>
       </div>
 
-      {/* Product Detail Section */}
-      <div className="relative">
-        {/* Decorative Background Elements */}
-        <div className="absolute top-0 left-0 w-96 h-96 bg-primary/5 rounded-full blur-3xl -z-10" />
-        <div className="absolute bottom-0 right-0 w-96 h-96 bg-primary/5 rounded-full blur-3xl -z-10" />
-        
-        <ProductDetail1 
-          className="py-12 md:py-16" 
-          product={product} 
-          onAddToCart={handleAddToCart}
-        />
+      {/* ── Alibaba-style Product Detail ── */}
+      <div className="bg-white shadow-sm">
+        <ProductDetail1 product={product} onAddToCart={handleAddToCart} />
       </div>
 
-      {/* Separator with Gradient */}
-      <div className="container max-w-7xl">
-        <div className="relative py-8">
-          <Separator className="bg-gradient-to-r from-transparent via-border to-transparent" />
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-background px-4">
-            <span className="text-sm font-semibold text-muted-foreground">
-              CUSTOMER REVIEWS & COMMENTS 
-            </span>
+      {/* ── Review Section ── */}
+      <div className="container max-w-7xl mx-auto px-4 py-10 space-y-8">
+        {/* Write a Review */}
+        {!isProductOwner && (
+          <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
+            <div className="bg-gradient-to-r from-orange-500 to-amber-500 px-6 py-4">
+              <h2 className="text-white font-bold text-lg">Share Your Experience</h2>
+              <p className="text-orange-100 text-sm">Your feedback helps other buyers make better decisions</p>
+            </div>
+            <form onSubmit={handleSubmitReview} className="p-6 space-y-5">
+              {/* Star rating picker */}
+              <div className="space-y-2">
+                <Label className="text-sm font-semibold text-gray-700">Your Rating</Label>
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setReviewRating(star)}
+                      onMouseEnter={() => setHoverRating(star)}
+                      onMouseLeave={() => setHoverRating(0)}
+                      className="transition-transform hover:scale-110 focus:outline-none"
+                    >
+                      <Star
+                        className={cn(
+                          "h-8 w-8 transition-colors",
+                          (hoverRating || reviewRating) >= star
+                            ? "fill-orange-400 stroke-orange-400"
+                            : "fill-gray-100 stroke-gray-300"
+                        )}
+                      />
+                    </button>
+                  ))}
+                  <span className="ml-2 text-sm text-gray-500">
+                    {reviewRating > 0 ? `${reviewRating} out of 5 stars` : "Select a rating"}
+                  </span>
+                </div>
+              </div>
+
+              {/* Comment */}
+              <div className="space-y-1.5">
+                <Label htmlFor="review-comment" className="text-sm font-semibold text-gray-700">
+                  Detailed Review
+                </Label>
+                <Textarea
+                  id="review-comment"
+                  placeholder="What did you like or dislike about this product?"
+                  value={reviewComment}
+                  onChange={(e) => setReviewComment(e.target.value)}
+                  className="min-h-[110px] resize-none border-gray-200 focus-visible:ring-orange-400"
+                />
+                <p className="text-xs text-gray-400 text-right">{reviewComment.length} characters</p>
+              </div>
+
+              <Button
+                type="submit"
+                disabled={submitting || reviewRating === 0}
+                className="bg-orange-500 hover:bg-orange-600 text-white font-semibold px-8"
+              >
+                {submitting ? "Submitting..." : "Submit Review"}
+              </Button>
+            </form>
           </div>
-        </div>
-      </div>
-
-      <div className="container max-w-3xl mx-auto px-4 mb-12">
-        {isProductOwner ? (
-          <Card className="shadow-lg border-primary/10 bg-card/50 backdrop-blur-sm">
-            <CardContent className="py-8 text-center">
-              <p className="text-muted-foreground text-sm">
-                You are the owner of this product and cannot submit a review for it.
-              </p>
-            </CardContent>
-          </Card>
-        ) : (
-          <Card className="shadow-lg border-primary/10 bg-card/50 backdrop-blur-sm">
-            <CardHeader className="text-center">
-              <CardTitle className="text-2xl font-bold tracking-tight">Share Your Experience</CardTitle>
-              <p className="text-sm text-muted-foreground italic">Your feedback helps others make better choices</p>
-            </CardHeader>
-            <CardContent>
-              <form onSubmit={handleSubmitReview} className="space-y-6">
-                <div className="space-y-4">
-                  <div className="flex flex-col items-center gap-3">
-                    <Label className="text-base font-semibold">Your Rating</Label>
-                    <div className="flex items-center gap-1 group">
-                      {[1, 2, 3, 4, 5].map((star) => (
-                        <button
-                          key={star}
-                          type="button"
-                          onClick={() => setReviewRating(star)}
-                          onMouseEnter={() => setHoverRating(star)}
-                          onMouseLeave={() => setHoverRating(0)}
-                          className="transition-transform hover:scale-110 focus:outline-none"
-                        >
-                          <Star
-                            className={cn(
-                              "h-8 w-8 transition-colors",
-                              (hoverRating || reviewRating) >= star
-                                ? "fill-yellow-400 stroke-yellow-400"
-                                : "fill-muted/20 stroke-muted-foreground/30 hover:stroke-yellow-400"
-                            )}
-                          />
-                        </button>
-                      ))}
-                    </div>
-                    <span className="text-sm font-medium text-muted-foreground animate-in fade-in slide-in-from-top-1">
-                      {reviewRating > 0 ? `${reviewRating} out of 5 stars` : "Select a rating"}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-col gap-2">
-                    <Label htmlFor="review-comment" className="text-base font-semibold">
-                      Detailed Review
-                    </Label>
-                    <Textarea
-                      id="review-comment"
-                      placeholder="Tell us what you liked or disliked about this product..."
-                      value={reviewComment}
-                      onChange={(e) => setReviewComment(e.target.value)}
-                      className="min-h-[120px] resize-none border-primary/20 focus-visible:ring-primary shadow-inner"
-                    />
-                    <p className="text-xs text-muted-foreground text-right italic">
-                      {reviewComment.length} characters
-                    </p>
-                  </div>
-                </div>
-                
-                <div className="flex justify-center pt-2">
-                  <Button
-                    type="submit"
-                    disabled={submitting || reviewRating === 0}
-                    className="w-full sm:w-auto px-12 py-6 text-lg font-semibold bg-primary hover:bg-primary/90 shadow-md hover:shadow-lg transition-all"
-                  >
-                    {submitting ? "Submitting..." : "Submit My Review"}
-                  </Button>
-                </div>
-              </form>
-            </CardContent>
-          </Card>
         )}
-      </div>
 
-      {/* Reviews Section */}
-      <div className="relative pb-16">
+        {isProductOwner && (
+          <div className="bg-amber-50 border border-amber-200 rounded-xl px-6 py-4 text-sm text-amber-700">
+            You are the owner of this product and cannot submit a review for it.
+          </div>
+        )}
+
+        {/* Reviews display */}
         <Reviews1
-          className="py-0"
+          className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6"
           reviews={reviews.map((r) => ({
             id: r.id,
             rating: r.rating,
@@ -278,25 +247,30 @@ const Full_product_details = () => {
             content: r.comment ?? "",
             author: { name: r.customer_name ?? "Anonymous" },
             date: new Date(r.created_at).toLocaleDateString("en-US", {
-              year: "numeric", month: "short", day: "numeric",
+              year: "numeric",
+              month: "short",
+              day: "numeric",
             }),
           }))}
         />
       </div>
 
-      {/* Related Products Section Placeholder */}
-      <div className="border-t bg-muted/30">
-        <div className="container max-w-7xl py-16">
-          <div className="text-center">
-            <h2 className="text-3xl font-bold tracking-tight mb-4">
-              You May Also Like
-            </h2>
-            <p className="text-muted-foreground mb-8">
-              Discover similar products that match your style
-            </p>
-            {/* Placeholder for related products carousel */}
-            <RecommendationList currentProductId={product.id} />
+      {/* ── Amazon-style "You May Also Like" ── */}
+      <div className="bg-white border-t border-gray-200 py-10">
+        <div className="container max-w-7xl mx-auto px-4">
+          <div className="flex items-center justify-between mb-6">
+            <div>
+              <h2 className="text-2xl font-bold text-gray-900">Customers Also Viewed</h2>
+              <p className="text-sm text-gray-500 mt-1">Based on this product</p>
+            </div>
+            <button
+              onClick={() => navigate("/productshowcase")}
+              className="text-sm text-blue-600 hover:underline flex items-center gap-1"
+            >
+              See all products <ChevronRight className="w-4 h-4" />
+            </button>
           </div>
+          <RecommendationList currentProductId={product.id} limit={6} />
         </div>
       </div>
     </div>
