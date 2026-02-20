@@ -57,7 +57,7 @@ func (h *QuotationHandler) CreateQuotation(w http.ResponseWriter, r *http.Reques
 		Status:     "pending",
 	}
 
-	if err := h.quotationService.Create(r.Context(), quotation); err != nil {
+	if err := h.quotationService.Create(r.Context(), quotation, req.Items); err != nil {
 		switch err {
 		case service.ErrInvalidInput:
 			sendErrorResponse(w, http.StatusBadRequest, err, "Invalid quotation details")

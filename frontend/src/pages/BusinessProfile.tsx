@@ -115,7 +115,7 @@ export default function BusinessProfile() {
                 </div>
 
                 <div className="pt-4 flex gap-2">
-                   <Button className="flex-1" onClick={() => toast.success("Followed!")}>Request Quotations</Button>
+                   <Button className="flex-1" onClick={() => navigate(`/quotation-request/${id}`)}>Request Quotations</Button>
             
                 </div>
               </div>

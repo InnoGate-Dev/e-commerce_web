@@ -1,6 +1,7 @@
 "use client";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CircleCheck, Star, StarHalf } from "lucide-react";
+import { Link } from "react-router-dom";
 import { ControllerRenderProps, useForm } from "react-hook-form";
 import z from "zod";
 
@@ -73,6 +74,7 @@ interface ProductInfoProps {
   info?: Array<{
     label: string;
     value: string;
+    link?: string;
   }>;
 }
 
@@ -169,9 +171,6 @@ const ProductDetail1 = ({ className, product, onAddToCart }: ProductDetail1Props
             </Button>
             </div>
             
-            <Button size="lg" className="">
-              Request Quotation
-            </Button>
 
             {/* Only show form if we actually had variants */}
              {/* <ProductForm
@@ -190,6 +189,7 @@ const ProductDetail1 = ({ className, product, onAddToCart }: ProductDetail1Props
                 {
                   label: "Shop",
                   value: product.shop_name || "Unknown",
+                  link: product.shop_id ? `/business/${product.shop_id}` : undefined,
                 },
                 {
                     label: "Seller",
@@ -219,7 +219,15 @@ const ProductInfo = ({ info }: ProductInfoProps) => {
             <dt className="text-sm font-medium text-muted-foreground">
               {item.label}
             </dt>
-            <dd className="text-sm font-medium">{item.value}</dd>
+            <dd className="text-sm font-medium">
+              {item.link ? (
+                <Link to={item.link} className="text-primary hover:underline">
+                  {item.value}
+                </Link>
+              ) : (
+                item.value
+              )}
+            </dd>
           </div>
         ))}
       </dl>

@@ -180,6 +180,7 @@ func (a *App) initializeServices() error {
 		repos.Product,
 		repos.Shop,
 		repos.Quotation,
+		repos.QuotationItem,
 		repos.Order,
 		repos.Review,
 		repos.Requirement,

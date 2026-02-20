@@ -193,13 +193,13 @@ const ProductShowcase = () => {
             />
 
             {/* Discount Badge */}
-            {originalPrice && originalPrice > price && (
+            {/* {originalPrice && originalPrice > price && (
               <div className="absolute top-3 left-3">
                 <span className="bg-red-500 text-white text-xs font-bold px-2 py-1 rounded-md shadow-sm">
                   -{Math.round(((originalPrice - price) / originalPrice) * 100)}% OFF
                 </span>
               </div>
-            )}
+            )} */}
 
             {/* Wishlist Button */}
             {/* <button
@@ -260,11 +260,11 @@ const ProductShowcase = () => {
                 <span className="text-lg font-bold text-gray-900">
                   LKR {typeof price === 'number' ? price.toLocaleString() : price}
                 </span>
-                {originalPrice && originalPrice > price && (
+                {/* {originalPrice && originalPrice > price && (
                   <span className="text-xs text-gray-400 line-through">
                     LKR {typeof originalPrice === 'number' ? originalPrice.toLocaleString() : originalPrice}
                   </span>
-                )}
+                )} */}
               </div>
               {/* Free shipping badge */}
               {/* <p className="text-xs text-teal-600 font-medium mt-0.5">FREE Delivery</p> */}

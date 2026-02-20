@@ -45,6 +45,31 @@ export const quotationApi = {
     );
     return response.data;
   },
+
+  createQuotation: async (data: {
+    seller_id: string;
+    items: { product_id: string; quantity: number; price_type: 'retail' | 'wholesale'; requested_price?: number }[];
+    location?: string;
+    quo_type: 'initial' | 'custom';
+  }) => {
+    const token = getAuthToken();
+    const response = await axios.post(
+      `${API_BASE_URL}/quotations`,
+      data,
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    return response.data;
+  },
+
+  addComment: async (quotationId: string, comment: string) => {
+    const token = getAuthToken();
+    const response = await axios.post(
+      `${API_BASE_URL}/quotations/${quotationId}/comments`,
+      { comment },
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    return response.data;
+  },
 };
 
 export default quotationApi;

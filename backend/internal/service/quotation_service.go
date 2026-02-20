@@ -11,20 +11,22 @@ import (
 
 // QuotationService handles quotation business logic
 type QuotationService struct {
-	quotationRepo repository.QuotationRepository
-	productRepo   repository.ProductRepository
-	userRepo      repository.UserRepository
+	quotationRepo     repository.QuotationRepository
+	quotationItemRepo repository.QuotationItemRepository
+	productRepo       repository.ProductRepository
+	userRepo          repository.UserRepository
 }
 
-func NewQuotationService(quotationRepo repository.QuotationRepository, productRepo repository.ProductRepository, userRepo repository.UserRepository) *QuotationService {
+func NewQuotationService(quotationRepo repository.QuotationRepository, quotationItemRepo repository.QuotationItemRepository, productRepo repository.ProductRepository, userRepo repository.UserRepository) *QuotationService {
 	return &QuotationService{
-		quotationRepo: quotationRepo,
-		productRepo:   productRepo,
-		userRepo:      userRepo,
+		quotationRepo:     quotationRepo,
+		quotationItemRepo: quotationItemRepo,
+		productRepo:       productRepo,
+		userRepo:          userRepo,
 	}
 }
 
-func (s *QuotationService) Create(ctx context.Context, quotation *domain.Quotation) error {
+func (s *QuotationService) Create(ctx context.Context, quotation *domain.Quotation, items []domain.CreateQuotationItemRequest) error {
 	// Validate customer exists
 	_, err := s.userRepo.GetUser(ctx, quotation.CustomerID)
 	if err != nil {
@@ -37,12 +39,6 @@ func (s *QuotationService) Create(ctx context.Context, quotation *domain.Quotati
 		return ErrUserNotFound
 	}
 
-	// // Validate product exists
-	// _, err = s.productRepo.GetByID(ctx, quotation.ProductID)
-	// if err != nil {
-	// 	return ErrProductNotFound
-	// }
-
 	// Set timestamps and default status
 	now := time.Now()
 	quotation.CreatedAt = now
@@ -51,7 +47,32 @@ func (s *QuotationService) Create(ctx context.Context, quotation *domain.Quotati
 		quotation.Status = "pending"
 	}
 
-	return s.quotationRepo.Create(ctx, quotation)
+	if err := s.quotationRepo.Create(ctx, quotation); err != nil {
+		return err
+	}
+
+	// Create items
+	var quotationItems []*domain.QuotationItem
+	for _, itemReq := range items {
+		// Validate product exists (optional, but good practice)
+		// _, err := s.productRepo.GetByID(ctx, itemReq.ProductID)
+		// if err != nil {
+		// 	 return ErrProductNotFound
+		// }
+
+		quotationItem := &domain.QuotationItem{
+			QuotationID:    quotation.ID,
+			ProductID:      itemReq.ProductID,
+			Quantity:       itemReq.Quantity,
+			RequestedPrice: itemReq.RequestedPrice,
+			PriceType:      itemReq.PriceType,
+			CreatedAt:      now,
+			UpdatedAt:      now,
+		}
+		quotationItems = append(quotationItems, quotationItem)
+	}
+
+	return s.quotationItemRepo.CreateBatch(ctx, quotationItems)
 }
 
 func (s *QuotationService) GetByID(ctx context.Context, id uuid.UUID) (*domain.Quotation, error) {

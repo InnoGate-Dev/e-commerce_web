@@ -23,6 +23,7 @@ const ProductShowcase = lazy(() => import("./pages/ProductShowcase"));
 const ProductRequirements = lazy(() => import("@/pages/ProductRequirements"));
 const Business = lazy(() => import("@/pages/Business"));
 const BusinessProfile = lazy(() => import("@/pages/BusinessProfile"));
+const QuotationForm = lazy(() => import("@/components/QuotationForm"));
 const GlobalSearch = lazy(() => import("@/pages/GlobalSearch"));
 
 
@@ -128,6 +129,13 @@ function App() {
                   <Suspense fallback={<LoadingFallback />}>
                     <BusinessProfile />
                   </Suspense>
+                } />
+                <Route path="/quotation-request/:id" element={
+                  <ProtectedRoute>
+                    <Suspense fallback={<LoadingFallback />}>
+                      <QuotationForm />
+                    </Suspense>
+                  </ProtectedRoute>
                 } />
                 <Route path="/product/:id" element={
                   <Suspense fallback={<LoadingFallback />}>
