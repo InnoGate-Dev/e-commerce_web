@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -33,16 +34,16 @@ func (h *QuotationHandler) CreateQuotation(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	// Check if user is a customer
-	userRole, ok := r.Context().Value("user_role").(string)
-	if !ok || userRole != "customer" {
-		sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "Only customers can create quotations")
-		return
-	}
-
 	var req domain.CreateQuotationRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
+		return
+	}
+	fmt.Printf("CreateQuotation Request: %+v\n", req)
+
+	// Prevent users from creating quotations for their own shops (self-quotation)
+	if customerID == req.SellerID {
+		sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "You cannot create a quotation for your own shop")
 		return
 	}
 
@@ -52,15 +53,19 @@ func (h *QuotationHandler) CreateQuotation(w http.ResponseWriter, r *http.Reques
 		CustomerID: customerID,
 		SellerID:   req.SellerID,
 		Location:   req.Location,
+		Subject:    req.Subject,
 		QuoType:    req.QuoType,
 		TotalPrice: req.TotalPrice,
 		Status:     "pending",
 	}
 
 	if err := h.quotationService.Create(r.Context(), quotation, req.Items); err != nil {
+		fmt.Printf("CreateQuotation Service Error: %v\n", err) // Debug log
 		switch err {
 		case service.ErrInvalidInput:
 			sendErrorResponse(w, http.StatusBadRequest, err, "Invalid quotation details")
+		case service.ErrSelfQuotation:
+			sendErrorResponse(w, http.StatusForbidden, err, "You cannot create a quotation for your own products")
 		case service.ErrUserNotFound:
 			sendErrorResponse(w, http.StatusBadRequest, err, "User not found")
 		case service.ErrProductNotFound:
@@ -68,6 +73,7 @@ func (h *QuotationHandler) CreateQuotation(w http.ResponseWriter, r *http.Reques
 		default:
 			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to create quotation")
 		}
+		fmt.Print(err)
 		return
 	}
 
@@ -255,6 +261,7 @@ func (h *QuotationHandler) UpdateQuotation(w http.ResponseWriter, r *http.Reques
 		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
 		return
 	}
+	fmt.Printf("UpdateQuotation Request ID: %s, Body: %+v\n", id, req)
 
 	// Get the quotation to verify permissions
 	quotation, err := h.quotationService.GetByID(r.Context(), id)
@@ -529,12 +536,24 @@ func (h *QuotationHandler) DeleteQuotation(w http.ResponseWriter, r *http.Reques
 
 // RegisterRoutes registers quotation routes
 func (h *QuotationHandler) RegisterQuotationRoutes(router *mux.Router) {
+	// NOTE: More specific routes MUST be registered before less specific ones.
+	// /quotations/customer and /quotations/seller must be before /quotations/{id}
+	// /quotations/{id}/comments must be before /quotations/{id}
+
+	// Base list
 	router.HandleFunc("/quotations", h.CreateQuotation).Methods("POST")
+
+	// Static exact-path routes (must come before wildcard /{id})
+	router.HandleFunc("/quotations/customer", h.GetCustomerQuotations).Methods("GET")
+	router.HandleFunc("/quotations/seller", h.GetSellerQuotations).Methods("GET")
+
+	// Comment sub-routes (must come before /quotations/{id})
+	router.HandleFunc("/quotations/{id}/comments", h.GetQuotationComments).Methods("GET")
+	router.HandleFunc("/quotations/{id}/comments", h.AddQuotationComment).Methods("POST")
+
+	// Generic {id} wildcard routes (must come last)
 	router.HandleFunc("/quotations/{id}", h.GetQuotationByID).Methods("GET")
 	router.HandleFunc("/quotations/{id}", h.UpdateQuotation).Methods("PUT")
 	router.HandleFunc("/quotations/{id}", h.DeleteQuotation).Methods("DELETE")
-	router.HandleFunc("/quotations/{id}/comments", h.GetQuotationComments).Methods("GET")
-	router.HandleFunc("/quotations/{id}/comments", h.AddQuotationComment).Methods("POST")
-	router.HandleFunc("/quotations/customer", h.GetCustomerQuotations).Methods("GET")
-	router.HandleFunc("/quotations/seller", h.GetSellerQuotations).Methods("GET")
 }
+

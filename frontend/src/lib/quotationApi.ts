@@ -8,6 +8,7 @@ export interface Quotation {
   id: string;
   customer_id: string;
   seller_id: string;
+  subject: string;
   quo_type: 'initial' | 'custom';
   total_price?: number;
   status: 'pending' | 'offered' | 'rejected' | 'accepted';
@@ -33,6 +34,7 @@ export const quotationApi = {
     const response = await axios.get(`${API_BASE_URL}/quotations/${quotationId}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
+    console.log(response);
     return response.data;
   },
 
@@ -50,6 +52,7 @@ export const quotationApi = {
     seller_id: string;
     items: { product_id: string; quantity: number; price_type: 'retail' | 'wholesale'; requested_price?: number }[];
     location?: string;
+    subject: string;
     quo_type: 'initial' | 'custom';
   }) => {
     const token = getAuthToken();

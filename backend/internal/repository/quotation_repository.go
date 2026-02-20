@@ -24,9 +24,9 @@ func NewQuotationRepository(db *sql.DB) QuotationRepository {
 // Create creates a new quotation in the database
 func (r *quotationRepository) Create(ctx context.Context, quotation *domain.Quotation) error {
 	query := `
-		INSERT INTO quotations (id, customer_id, seller_id, location, quo_type, 
+		INSERT INTO quotations (id, customer_id, seller_id, location, subject, quo_type, 
 		                       total_price, status, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
 		RETURNING id, created_at, updated_at
 	`
 
@@ -36,6 +36,7 @@ func (r *quotationRepository) Create(ctx context.Context, quotation *domain.Quot
 		quotation.CustomerID,
 		quotation.SellerID,
 		quotation.Location,
+		quotation.Subject,
 		quotation.QuoType,
 		quotation.TotalPrice,
 		quotation.Status,
@@ -51,9 +52,9 @@ func (r *quotationRepository) Create(ctx context.Context, quotation *domain.Quot
 // GetByID gets a quotation by ID
 func (r *quotationRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.Quotation, error) {
 	query := `
-		SELECT q.id, q.customer_id, q.seller_id, q.location, q.quo_type, q.total_price,
+		SELECT q.id, q.customer_id, q.seller_id, q.location, q.subject, q.quo_type, q.total_price,
 		       q.status, q.created_at, q.updated_at,
-		       uc.name as customer_name, us.name as seller_name, us.business_name as seller_business,
+		       uc.name as customer_name, us.name as seller_name,
 		       (SELECT COUNT(*) FROM quotation_items WHERE quotation_id = q.id) as item_count
 		FROM quotations q
 		LEFT JOIN users uc ON q.customer_id = uc.id
@@ -62,22 +63,25 @@ func (r *quotationRepository) GetByID(ctx context.Context, id uuid.UUID) (*domai
 	`
 
 	quotation := &domain.Quotation{}
-	var customerName, sellerName, sellerBusiness sql.NullString
+	var customerName, sellerName sql.NullString
+	var subject, quoType sql.NullString
+	var location sql.NullString
+	var totalPrice sql.NullFloat64
 	var itemCount sql.NullInt32
 
 	err := r.db.QueryRowContext(ctx, query, id).Scan(
 		&quotation.ID,
 		&quotation.CustomerID,
 		&quotation.SellerID,
-		&quotation.Location,
-		&quotation.QuoType,
-		&quotation.TotalPrice,
+		&location,
+		&subject,
+		&quoType,
+		&totalPrice,
 		&quotation.Status,
 		&quotation.CreatedAt,
 		&quotation.UpdatedAt,
 		&customerName,
 		&sellerName,
-		&sellerBusiness,
 		&itemCount,
 	)
 
@@ -88,14 +92,23 @@ func (r *quotationRepository) GetByID(ctx context.Context, id uuid.UUID) (*domai
 		return nil, fmt.Errorf("failed to get quotation: %w", err)
 	}
 
+	if location.Valid {
+		quotation.Location = &location.String
+	}
+	if totalPrice.Valid {
+		quotation.TotalPrice = &totalPrice.Float64
+	}
+	if subject.Valid {
+		quotation.Subject = subject.String
+	}
+	if quoType.Valid {
+		quotation.QuoType = quoType.String
+	}
 	if customerName.Valid {
 		quotation.CustomerName = &customerName.String
 	}
 	if sellerName.Valid {
 		quotation.SellerName = &sellerName.String
-	}
-	if sellerBusiness.Valid {
-		quotation.SellerBusiness = &sellerBusiness.String
 	}
 	if itemCount.Valid {
 		count := int(itemCount.Int32)
@@ -110,9 +123,9 @@ func (r *quotationRepository) GetByCustomer(ctx context.Context, customerID uuid
 	offset := (page - 1) * limit
 
 	query := `
-		SELECT q.id, q.customer_id, q.seller_id, q.location, q.quo_type, q.total_price,
+		SELECT q.id, q.customer_id, q.seller_id, q.location, q.subject, q.quo_type, q.total_price,
 		       q.status, q.created_at, q.updated_at,
-		       uc.name as customer_name, us.name as seller_name, us.business_name as seller_business,
+		       uc.name as customer_name, us.name as seller_name,
 		       (SELECT COUNT(*) FROM quotation_items WHERE quotation_id = q.id) as item_count
 		FROM quotations q
 		LEFT JOIN users uc ON q.customer_id = uc.id
@@ -138,36 +151,48 @@ func (r *quotationRepository) GetByCustomer(ctx context.Context, customerID uuid
 	quotations := []*domain.Quotation{}
 	for rows.Next() {
 		quotation := &domain.Quotation{}
-		var customerName, sellerName, sellerBusiness sql.NullString
+		var customerName, sellerName sql.NullString
+		var subject, quoType sql.NullString
+		var location sql.NullString
+		var totalPrice sql.NullFloat64
 		var itemCount sql.NullInt32
 
 		err := rows.Scan(
 			&quotation.ID,
 			&quotation.CustomerID,
 			&quotation.SellerID,
-			&quotation.Location,
-			&quotation.QuoType,
-			&quotation.TotalPrice,
+			&location,
+			&subject,
+			&quoType,
+			&totalPrice,
 			&quotation.Status,
 			&quotation.CreatedAt,
 			&quotation.UpdatedAt,
 			&customerName,
 			&sellerName,
-			&sellerBusiness,
 			&itemCount,
 		)
 		if err != nil {
 			return nil, 0, fmt.Errorf("failed to scan quotation: %w", err)
 		}
 
+		if location.Valid {
+			quotation.Location = &location.String
+		}
+		if totalPrice.Valid {
+			quotation.TotalPrice = &totalPrice.Float64
+		}
+		if subject.Valid {
+			quotation.Subject = subject.String
+		}
+		if quoType.Valid {
+			quotation.QuoType = quoType.String
+		}
 		if customerName.Valid {
 			quotation.CustomerName = &customerName.String
 		}
 		if sellerName.Valid {
 			quotation.SellerName = &sellerName.String
-		}
-		if sellerBusiness.Valid {
-			quotation.SellerBusiness = &sellerBusiness.String
 		}
 		if itemCount.Valid {
 			count := int(itemCount.Int32)
@@ -185,9 +210,9 @@ func (r *quotationRepository) GetBySeller(ctx context.Context, sellerID uuid.UUI
 	offset := (page - 1) * limit
 
 	query := `
-		SELECT q.id, q.customer_id, q.seller_id, q.location, q.quo_type, q.total_price,
+		SELECT q.id, q.customer_id, q.seller_id, q.location, q.subject, q.quo_type, q.total_price,
 		       q.status, q.created_at, q.updated_at,
-		       uc.name as customer_name, us.name as seller_name, us.business_name as seller_business,
+		       uc.name as customer_name, us.name as seller_name,
 		       (SELECT COUNT(*) FROM quotation_items WHERE quotation_id = q.id) as item_count
 		FROM quotations q
 		LEFT JOIN users uc ON q.customer_id = uc.id
@@ -213,36 +238,48 @@ func (r *quotationRepository) GetBySeller(ctx context.Context, sellerID uuid.UUI
 	quotations := []*domain.Quotation{}
 	for rows.Next() {
 		quotation := &domain.Quotation{}
-		var customerName, sellerName, sellerBusiness sql.NullString
+		var customerName, sellerName sql.NullString
+		var subject, quoType sql.NullString
+		var location sql.NullString
+		var totalPrice sql.NullFloat64
 		var itemCount sql.NullInt32
 
 		err := rows.Scan(
 			&quotation.ID,
 			&quotation.CustomerID,
 			&quotation.SellerID,
-			&quotation.Location,
-			&quotation.QuoType,
-			&quotation.TotalPrice,
+			&location,
+			&subject,
+			&quoType,
+			&totalPrice,
 			&quotation.Status,
 			&quotation.CreatedAt,
 			&quotation.UpdatedAt,
 			&customerName,
 			&sellerName,
-			&sellerBusiness,
 			&itemCount,
 		)
 		if err != nil {
 			return nil, 0, fmt.Errorf("failed to scan quotation: %w", err)
 		}
 
+		if location.Valid {
+			quotation.Location = &location.String
+		}
+		if totalPrice.Valid {
+			quotation.TotalPrice = &totalPrice.Float64
+		}
+		if subject.Valid {
+			quotation.Subject = subject.String
+		}
+		if quoType.Valid {
+			quotation.QuoType = quoType.String
+		}
 		if customerName.Valid {
 			quotation.CustomerName = &customerName.String
 		}
 		if sellerName.Valid {
 			quotation.SellerName = &sellerName.String
-		}
-		if sellerBusiness.Valid {
-			quotation.SellerBusiness = &sellerBusiness.String
 		}
 		if itemCount.Valid {
 			count := int(itemCount.Int32)

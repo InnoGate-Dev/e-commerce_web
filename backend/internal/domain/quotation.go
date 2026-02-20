@@ -11,6 +11,7 @@ type Quotation struct {
 	CustomerID uuid.UUID  `json:"customer_id" db:"customer_id"`
 	SellerID   uuid.UUID  `json:"seller_id" db:"seller_id"`
 	Location   *string    `json:"location,omitempty" db:"location"`
+	Subject    string     `json:"subject" db:"subject"`
 	QuoType    string     `json:"quo_type" db:"quo_type" validate:"required,oneof=initial custom"`
 	TotalPrice *float64   `json:"total_price,omitempty" db:"total_price"`
 	Status     string     `json:"status" db:"status"`
@@ -26,8 +27,9 @@ type Quotation struct {
 
 type CreateQuotationRequest struct {
 	SellerID   uuid.UUID                      `json:"seller_id" validate:"required"`
-	Items      []CreateQuotationItemRequest    `json:"items" validate:"required,min=1"`
+	Items      []CreateQuotationItemRequest   `json:"items" validate:"required,min=1"`
 	Location   *string                        `json:"location,omitempty"`
+	Subject    string                         `json:"subject" validate:"required"`
 	QuoType    string                         `json:"quo_type" validate:"required,oneof=initial custom"`
 	TotalPrice *float64                       `json:"total_price,omitempty"`
 }

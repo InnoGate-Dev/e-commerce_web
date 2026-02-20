@@ -24,7 +24,7 @@ export default function QuotationsSection() {
     try {
       setLoading(true);
       const response = await quotationApi.getSellerQuotations();
-      const quotationsList = response.quotations || [];
+      const quotationsList = response?.data?.quotations || [];
       setQuotations(quotationsList);
 
       // Calculate stats

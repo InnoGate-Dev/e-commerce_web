@@ -4,6 +4,7 @@ import (
 	"context"
 	"ecommce-backend/internal/domain"
 	"ecommce-backend/internal/repository"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -30,12 +31,14 @@ func (s *QuotationService) Create(ctx context.Context, quotation *domain.Quotati
 	// Validate customer exists
 	_, err := s.userRepo.GetUser(ctx, quotation.CustomerID)
 	if err != nil {
+		fmt.Printf("Create Quotation Error: Customer not found. CustomerID: %s, Error: %v\n", quotation.CustomerID, err)
 		return ErrUserNotFound
 	}
 
 	// Validate seller exists
 	_, err = s.userRepo.GetUser(ctx, quotation.SellerID)
 	if err != nil {
+		fmt.Printf("Create Quotation Error: Seller not found. SellerID: %s, Error: %v\n", quotation.SellerID, err)
 		return ErrUserNotFound
 	}
 
@@ -54,11 +57,18 @@ func (s *QuotationService) Create(ctx context.Context, quotation *domain.Quotati
 	// Create items
 	var quotationItems []*domain.QuotationItem
 	for _, itemReq := range items {
-		// Validate product exists (optional, but good practice)
-		// _, err := s.productRepo.GetByID(ctx, itemReq.ProductID)
-		// if err != nil {
-		// 	 return ErrProductNotFound
-		// }
+		// Validate product exists and check ownership
+		fmt.Printf("Validating product ID: %s for quotation\n", itemReq.ProductID) // Debug log
+		product, err := s.productRepo.GetByID(ctx, itemReq.ProductID)
+		if err != nil {
+			fmt.Printf("Product validation failed: %v\n", err) // Debug log
+			return ErrProductNotFound
+		}
+
+		// Prevent self-quotation (customer cannot quote their own product)
+		if product.SellerID == quotation.CustomerID {
+			return ErrSelfQuotation
+		}
 
 		quotationItem := &domain.QuotationItem{
 			QuotationID:    quotation.ID,

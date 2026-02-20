@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
+
 import { shopApi, Shop } from "@/lib/shopApi";
 import { productApi, Product } from "@/lib/productApi";
 import quotationApi from "@/lib/quotationApi";
@@ -34,6 +34,7 @@ export default function QuotationForm() {
   
   const [shop, setShop] = useState<Shop | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
+  const [sellerId, setSellerId] = useState<string | null>(null); // Track actual seller UUID
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   
@@ -56,7 +57,13 @@ export default function QuotationForm() {
         productApi.getProducts({ shop_id: id, limit: 100 })
       ]);
       setShop(shopData);
+      console.log("Fetched shop data:", shopData); // Debug log
       setProducts(productsData.products);
+      
+      // Derive seller_id from products (reliable) or fall back to shop.seller_id
+      const derivedSellerId = productsData.products[0]?.seller_id || shopData.seller_id || null;
+      console.log("Derived seller_id:", derivedSellerId); // Debug log
+      setSellerId(derivedSellerId);
       
       // Initialize item states
       const initialStates: Record<string, CartItemState> = {};
@@ -88,7 +95,12 @@ export default function QuotationForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!shopId) return;
+    if (!shopId || !shop) return;
+
+    if (!sellerId) {
+      toast.error("Cannot identify seller. Please try again.");
+      return;
+    }
 
     if (!subject.trim()) {
       toast.error("Please enter a subject");
@@ -114,17 +126,16 @@ export default function QuotationForm() {
         };
       });
 
-      const quotation = await quotationApi.createQuotation({
-        seller_id: shopId,
+      const response = await quotationApi.createQuotation({
+        seller_id: sellerId,
         items: items,
+        subject: subject,
         quo_type: 'initial', // Default to initial
       });
-
-      // 2. Add Message as Comment (if provided)
-      const fullMessage = `Subject: ${subject}\n\n${message}`;
-      if (fullMessage.trim()) {
-        await quotationApi.addComment(quotation.id, fullMessage);
-      }
+      // Unwrap response - backend may return { success: true, data: {...} } or the object directly
+      const quotation = response?.data || response;
+      console.log("Quotation created:", quotation);// 2. Add Message as Comment (if provided)
+      
 
       toast.success("Quotation requested successfully!");
       navigate(`/business/${shopId}`); // Redirect back to shop profile
