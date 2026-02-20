@@ -9,9 +9,10 @@ export interface Quotation {
   customer_id: string;
   seller_id: string;
   subject: string;
+  location?: string;
   quo_type: 'initial' | 'custom';
   total_price?: number;
-  status: 'pending' | 'offered' | 'rejected' | 'accepted';
+  status: 'pending' | 'approved' | 'negotiation' | 'finalised' | 'rejected';
   created_at: string;
   updated_at: string;
   customer_name?: string;
@@ -19,7 +20,52 @@ export interface Quotation {
   item_count?: number;
 }
 
+export interface QuotationComment {
+  id: string;
+  quotation_id: string;
+  user_id: string;
+  comment: string;
+  created_at: string;
+  user_name?: string;
+}
+
+export interface QuotationCommentReply {
+  id: string;
+  comment_id: string;
+  user_id: string;
+  reply_text: string;
+  created_at: string;
+  user_name?: string;
+  user_image?: string;
+}
+
+export interface QuotationItem {
+  id: string;
+  quotation_id: string;
+  product_id: string;
+  quantity: number;
+  requested_price?: number;
+  offered_price?: number;
+  final_price?: number;
+  price_type: 'retail' | 'wholesale';
+  created_at: string;
+  updated_at: string;
+  product_name?: string;
+  shop_name?: string;
+  unit_price?: number;
+}
+
 export const quotationApi = {
+  // ... existing methods ...
+  getCustomerQuotations: async (page: number = 1, limit: number = 100) => {
+    const token = getAuthToken();
+    const response = await axios.get(`${API_BASE_URL}/quotations/customer`, {
+      params: { page, limit },
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return response.data;
+  },
+
   getSellerQuotations: async (page: number = 1, limit: number = 100) => {
     const token = getAuthToken();
     const response = await axios.get(`${API_BASE_URL}/quotations/seller`, {
@@ -34,7 +80,14 @@ export const quotationApi = {
     const response = await axios.get(`${API_BASE_URL}/quotations/${quotationId}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
-    console.log(response);
+    return response.data;
+  },
+
+  getComments: async (quotationId: string) => {
+    const token = getAuthToken();
+    const response = await axios.get(`${API_BASE_URL}/quotations/${quotationId}/comments`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
     return response.data;
   },
 
@@ -73,6 +126,40 @@ export const quotationApi = {
     );
     return response.data;
   },
+
+  // New methods for features
+  getQuotationItems: async (quotationId: string) => {
+    const token = getAuthToken();
+    const response = await axios.get(`${API_BASE_URL}/quotations/${quotationId}/items`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return response.data;
+  },
+
+  updateQuotationItem: async (quotationId: string, itemId: string, updates: { final_price?: number; offered_price?: number; quantity?: number }) => {
+    const token = getAuthToken();
+    const response = await axios.put(`${API_BASE_URL}/quotations/${quotationId}/items/${itemId}`, updates, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return response.data;
+  },
+
+  getQuotationCommentReplies: async (quotationId: string, commentId: string) => {
+    const token = getAuthToken();
+    const response = await axios.get(`${API_BASE_URL}/quotations/${quotationId}/comments/${commentId}/replies`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return response.data;
+  },
+
+  addQuotationCommentReply: async (quotationId: string, commentId: string, replyText: string) => {
+    const token = getAuthToken();
+    const response = await axios.post(`${API_BASE_URL}/quotations/${quotationId}/comments/${commentId}/replies`, { reply_text: replyText }, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return response.data;
+  }
 };
 
 export default quotationApi;
+

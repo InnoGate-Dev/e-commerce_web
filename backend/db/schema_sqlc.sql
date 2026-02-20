@@ -107,7 +107,7 @@ CREATE TABLE requirements (
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
 
--- Quotations (updated in migration 004: product_id, quantity removed)
+-- Quotations (updated in migration 023: new statuses)
 CREATE TABLE quotations (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     customer_id UUID REFERENCES users(id),
@@ -115,12 +115,12 @@ CREATE TABLE quotations (
     location TEXT,
     quo_type TEXT CHECK (quo_type IN ('initial', 'custom')) NOT NULL,
     total_price DECIMAL(10,2),
-    status TEXT CHECK (status IN ('pending', 'offered', 'rejected', 'accepted')) DEFAULT 'pending',
+    status TEXT CHECK (status IN ('pending', 'approved', 'negotiation', 'finalised', 'rejected')) DEFAULT 'pending',
     created_at TIMESTAMP WITH TIME ZONE NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE NOT NULL
 );
 
--- Quotation items (added in migration 004)
+-- Quotation items (updated in migration 023: added final_price)
 CREATE TABLE quotation_items (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     quotation_id UUID NOT NULL REFERENCES quotations(id) ON DELETE CASCADE,
@@ -128,6 +128,7 @@ CREATE TABLE quotation_items (
     quantity INTEGER NOT NULL CHECK (quantity > 0),
     requested_price DECIMAL(10,2),
     offered_price DECIMAL(10,2),
+    final_price DECIMAL(10,2),
     price_type VARCHAR(20) NOT NULL CHECK (price_type IN ('retail', 'wholesale')),
     created_at TIMESTAMP NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMP NOT NULL DEFAULT NOW()

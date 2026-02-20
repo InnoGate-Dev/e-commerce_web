@@ -36,7 +36,7 @@ type CreateQuotationRequest struct {
 
 type UpdateQuotationRequest struct {
 	TotalPrice *float64 `json:"total_price,omitempty" validate:"omitempty,gt=0"`
-	Status     *string  `json:"status,omitempty" validate:"omitempty,oneof=pending offered rejected accepted"`
+	Status     *string  `json:"status,omitempty" validate:"omitempty,oneof=pending approved negotiation finalised rejected"`
 }
 
 type QuotationComment struct {

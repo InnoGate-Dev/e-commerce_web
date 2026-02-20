@@ -181,3 +181,53 @@ func (s *QuotationService) GetComments(ctx context.Context, quotationID uuid.UUI
 
 	return s.quotationRepo.GetComments(ctx, quotationID)
 }
+
+func (s *QuotationService) UpdateItem(ctx context.Context, quotationID uuid.UUID, itemID uuid.UUID, updates map[string]any) error {
+	// Verify quotation exists
+	_, err := s.quotationRepo.GetByID(ctx, quotationID)
+	if err != nil {
+		return ErrQuotationNotFound
+	}
+
+	// Verify item exists and belongs to quotation
+	item, err := s.quotationItemRepo.GetByID(ctx, itemID)
+	if err != nil {
+		return fmt.Errorf("item not found")
+	}
+	if item.QuotationID != quotationID {
+		return fmt.Errorf("item does not belong to this quotation")
+	}
+
+	return s.quotationItemRepo.Update(ctx, itemID, updates)
+}
+
+func (s *QuotationService) CreateCommentReply(ctx context.Context, reply *domain.QuotationCommentReply) error {
+	if reply.ReplyText == "" {
+		return ErrInvalidInput
+	}
+
+	// Validate user exists
+	_, err := s.userRepo.GetUser(ctx, reply.UserID)
+	if err != nil {
+		return ErrUserNotFound
+	}
+
+	reply.CreatedAt = time.Now()
+	reply.UpdatedAt = time.Now()
+
+	return s.quotationRepo.CreateCommentReply(ctx, reply)
+}
+
+func (s *QuotationService) GetCommentReplies(ctx context.Context, commentID uuid.UUID) ([]*domain.QuotationCommentReply, error) {
+	return s.quotationRepo.GetCommentReplies(ctx, commentID)
+}
+
+func (s *QuotationService) GetItems(ctx context.Context, quotationID uuid.UUID) ([]*domain.QuotationItem, error) {
+	// Verify quotation exists
+	_, err := s.quotationRepo.GetByID(ctx, quotationID)
+	if err != nil {
+		return nil, ErrQuotationNotFound
+	}
+
+	return s.quotationItemRepo.GetByQuotation(ctx, quotationID)
+}
