@@ -1,2 +1,48 @@
-nohup: ignoring input
-stat /run/media/umayangaathapaththu/Personal_Project/ecommce-project/e-commerce_web/backend/cmd/server: directory not found
+2026/02/22 21:01:42 JWT Global Config initialized. Secret length: 13, Expiration: 24h0m0s
+2026/02/22 21:01:42 WARNING: JWT secret is too short (13 chars). Recommended minimum is 32 chars.
+2026/02/22 21:01:42 Successfully connected to PostgreSQL database (sql.DB)
+2026/02/22 21:01:42 Attempting to connect to Redis at: localhost:6377
+2026/02/22 21:01:42 Successfully connected to Redis
+2026/02/22 21:01:42 Connected to RabbitMQ
+2026/02/22 21:01:42 Successfully connected to RabbitMQ at amqp://guest:guest@localhost:5675/
+2026/02/22 21:01:42 Search client initialized with reply queue: amq.gen-fJu0D5gej3qMcZLJ-l1m4g
+2026/02/22 21:01:42 WARNING: Running in debug mode with token debugging enabled
+2026/02/22 21:01:42 JWT Auth middleware initialized with secret length: 13
+2026/02/22 21:01:42 SearchClient: Started listening for RPC responses
+2026/02/22 21:01:42 Starting server on localhost:18081 in debug mode
+2026/02/22 21:03:18 DEBUG: Processing request with token (424 chars)
+2026/02/22 21:03:18 Token appears to be encrypted (custom format), skipping standard JWT structure check
+time="2026-02-22T21:03:18+05:30" level=info msg="API Request" client_ip="127.0.0.1:54684" latency=6.795928ms method=GET path=/api/users/bd610624-76b3-494c-aff5-1a8e0ffa0d24 protocol=HTTP/1.1 status_code=200 timestamp="2026-02-22T21:03:18+05:30" user_agent="Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36"
+2026/02/22 21:03:18 DEBUG: Processing request with token (424 chars)
+2026/02/22 21:03:18 Token appears to be encrypted (custom format), skipping standard JWT structure check
+2026/02/22 21:03:18 DEBUG: Processing request with token (424 chars)
+2026/02/22 21:03:18 Token appears to be encrypted (custom format), skipping standard JWT structure check
+time="2026-02-22T21:03:18+05:30" level=info msg="API Request" client_ip="127.0.0.1:54684" latency=21.856388ms method=GET path=/api/users/bd610624-76b3-494c-aff5-1a8e0ffa0d24 protocol=HTTP/1.1 status_code=200 timestamp="2026-02-22T21:03:18+05:30" user_agent="Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36"
+GetCart: Fetching cart for UserID: bd610624-76b3-494c-aff5-1a8e0ffa0d24
+GetCart: Successfully retrieved cart with 2 items
+time="2026-02-22T21:03:19+05:30" level=info msg="API Request" client_ip="127.0.0.1:54690" latency=12.203566ms method=GET path=/api/cart protocol=HTTP/1.1 status_code=200 timestamp="2026-02-22T21:03:19+05:30" user_agent="Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36"
+2026/02/22 21:03:19 DEBUG: Processing request with token (424 chars)
+2026/02/22 21:03:19 Token appears to be encrypted (custom format), skipping standard JWT structure check
+GetCart: Fetching cart for UserID: bd610624-76b3-494c-aff5-1a8e0ffa0d24
+GetCart: Successfully retrieved cart with 2 items
+time="2026-02-22T21:03:19+05:30" level=info msg="API Request" client_ip="127.0.0.1:54690" latency=4.40079ms method=GET path=/api/cart protocol=HTTP/1.1 status_code=200 timestamp="2026-02-22T21:03:19+05:30" user_agent="Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36"
+2026/02/22 21:03:19 DEBUG: Processing request with token (424 chars)
+2026/02/22 21:03:19 Token appears to be encrypted (custom format), skipping standard JWT structure check
+2026/02/22 21:03:19 DEBUG: Processing request with token (424 chars)
+2026/02/22 21:03:19 Token appears to be encrypted (custom format), skipping standard JWT structure check
+GetCart: Fetching cart for UserID: bd610624-76b3-494c-aff5-1a8e0ffa0d24
+[GCS] Generated signed URL for business_logo/images_(2)_1770626738.jpeg, expires at 2026-02-22T22:03:19+05:30
+[GCS] Generated signed URL for business_banner/images_1770626738.jpeg, expires at 2026-02-22T22:03:19+05:30
+time="2026-02-22T21:03:19+05:30" level=info msg="API Request" client_ip="127.0.0.1:54684" latency=24.677009ms method=GET path=/api/shops/my-shops protocol=HTTP/1.1 status_code=200 timestamp="2026-02-22T21:03:19+05:30" user_agent="Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36"
+2026/02/22 21:03:19 DEBUG: Processing request with token (424 chars)
+2026/02/22 21:03:19 Token appears to be encrypted (custom format), skipping standard JWT structure check
+GetCart: Successfully retrieved cart with 2 items
+time="2026-02-22T21:03:19+05:30" level=info msg="API Request" client_ip="127.0.0.1:54690" latency=36.863922ms method=GET path=/api/cart protocol=HTTP/1.1 status_code=200 timestamp="2026-02-22T21:03:19+05:30" user_agent="Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36"
+2026/02/22 21:03:19 DEBUG: Processing request with token (424 chars)
+2026/02/22 21:03:19 Token appears to be encrypted (custom format), skipping standard JWT structure check
+GetCart: Fetching cart for UserID: bd610624-76b3-494c-aff5-1a8e0ffa0d24
+[GCS] Generated signed URL for business_logo/images_(2)_1770626738.jpeg, expires at 2026-02-22T22:03:19+05:30
+GetCart: Successfully retrieved cart with 2 items
+time="2026-02-22T21:03:19+05:30" level=info msg="API Request" client_ip="127.0.0.1:54690" latency=5.240333ms method=GET path=/api/cart protocol=HTTP/1.1 status_code=200 timestamp="2026-02-22T21:03:19+05:30" user_agent="Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36"
+[GCS] Generated signed URL for business_banner/images_1770626738.jpeg, expires at 2026-02-22T22:03:19+05:30
+time="2026-02-22T21:03:19+05:30" level=info msg="API Request" client_ip="127.0.0.1:54684" latency=26.35122ms method=GET path=/api/shops/my-shops protocol=HTTP/1.1 status_code=200 timestamp="2026-02-22T21:03:19+05:30" user_agent="Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/145.0.0.0 Mobile Safari/537.36"

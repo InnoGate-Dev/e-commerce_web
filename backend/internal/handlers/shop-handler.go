@@ -444,15 +444,15 @@ func (h *ShopHandler) GetRecommendedShops(w http.ResponseWriter, r *http.Request
 // RegisterPublicShopRoutes registers public shop-related routes
 func (h *ShopHandler) RegisterPublicShopRoutes(router *mux.Router) {
 	router.HandleFunc("/shops", h.GetAllShops).Methods("GET", "OPTIONS")
-	router.HandleFunc("/shops/{id}", h.GetShop).Methods("GET", "OPTIONS")
+	router.HandleFunc("/shops/{id:[0-9a-fA-F\\-]+}", h.GetShop).Methods("GET", "OPTIONS")
 }
 
 // RegisterProtectedShopRoutes registers protected shop-related routes
 func (h *ShopHandler) RegisterProtectedShopRoutes(router *mux.Router) {
 	router.HandleFunc("/shops", h.CreateShop).Methods("POST", "OPTIONS")
 	router.HandleFunc("/shops/my-shops", h.GetUserShops).Methods("GET", "OPTIONS")
-	router.HandleFunc("/shops/{id}", h.UpdateShop).Methods("PUT", "OPTIONS")
-	router.HandleFunc("/shops/{id}", h.DeleteShop).Methods("DELETE", "OPTIONS")
+	router.HandleFunc("/shops/{id:[0-9a-fA-F\\-]+}", h.UpdateShop).Methods("PUT", "OPTIONS")
+	router.HandleFunc("/shops/{id:[0-9a-fA-F\\-]+}", h.DeleteShop).Methods("DELETE", "OPTIONS")
 	router.HandleFunc("/recommendations/shops", h.GetRecommendedShops).Methods("GET", "OPTIONS")
 }
 
@@ -461,8 +461,8 @@ func (h *ShopHandler) RegisterShopRoutes(router *mux.Router) {
 	router.HandleFunc("/shops", h.CreateShop).Methods("POST", "OPTIONS")
 	router.HandleFunc("/shops", h.GetAllShops).Methods("GET", "OPTIONS")
 	router.HandleFunc("/shops/my-shops", h.GetUserShops).Methods("GET", "OPTIONS")
-	router.HandleFunc("/shops/{id}", h.GetShop).Methods("GET", "OPTIONS")
-	router.HandleFunc("/shops/{id}", h.UpdateShop).Methods("PUT", "OPTIONS")
-	router.HandleFunc("/shops/{id}", h.DeleteShop).Methods("DELETE", "OPTIONS")
+	router.HandleFunc("/shops/{id:[0-9a-fA-F\\-]+}", h.GetShop).Methods("GET", "OPTIONS")
+	router.HandleFunc("/shops/{id:[0-9a-fA-F\\-]+}", h.UpdateShop).Methods("PUT", "OPTIONS")
+	router.HandleFunc("/shops/{id:[0-9a-fA-F\\-]+}", h.DeleteShop).Methods("DELETE", "OPTIONS")
 	router.HandleFunc("/recommendations/shops", h.GetRecommendedShops).Methods("GET", "OPTIONS")
 }
