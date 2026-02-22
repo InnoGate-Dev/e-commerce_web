@@ -111,15 +111,16 @@ func (r *quotationItemRepository) GetByID(ctx context.Context, id uuid.UUID) (*d
 
 	item := &domain.QuotationItem{}
 	var productName, shopName sql.NullString
+	var requestedPrice, offeredPrice, finalPrice sql.NullFloat64
 
 	err := r.db.QueryRowContext(ctx, query, id).Scan(
 		&item.ID,
 		&item.QuotationID,
 		&item.ProductID,
 		&item.Quantity,
-		&item.RequestedPrice,
-		&item.OfferedPrice,
-		&item.FinalPrice,
+		&requestedPrice,
+		&offeredPrice,
+		&finalPrice,
 		&item.PriceType,
 		&item.CreatedAt,
 		&item.UpdatedAt,
@@ -134,6 +135,15 @@ func (r *quotationItemRepository) GetByID(ctx context.Context, id uuid.UUID) (*d
 		return nil, fmt.Errorf("failed to get quotation item: %w", err)
 	}
 
+	if requestedPrice.Valid {
+		item.RequestedPrice = &requestedPrice.Float64
+	}
+	if offeredPrice.Valid {
+		item.OfferedPrice = &offeredPrice.Float64
+	}
+	if finalPrice.Valid {
+		item.FinalPrice = &finalPrice.Float64
+	}
 	if productName.Valid {
 		item.ProductName = &productName.String
 	}
@@ -171,16 +181,16 @@ func (r *quotationItemRepository) GetByQuotation(ctx context.Context, quotationI
 	for rows.Next() {
 		item := &domain.QuotationItem{}
 		var productName, shopName sql.NullString
-		var unitPrice sql.NullFloat64
+		var requestedPrice, offeredPrice, finalPrice, unitPrice sql.NullFloat64
 
 		err := rows.Scan(
 			&item.ID,
 			&item.QuotationID,
 			&item.ProductID,
 			&item.Quantity,
-			&item.RequestedPrice,
-			&item.OfferedPrice,
-			&item.FinalPrice,
+			&requestedPrice,
+			&offeredPrice,
+			&finalPrice,
 			&item.PriceType,
 			&item.CreatedAt,
 			&item.UpdatedAt,
@@ -192,6 +202,15 @@ func (r *quotationItemRepository) GetByQuotation(ctx context.Context, quotationI
 			return nil, fmt.Errorf("failed to scan quotation item: %w", err)
 		}
 
+		if requestedPrice.Valid {
+			item.RequestedPrice = &requestedPrice.Float64
+		}
+		if offeredPrice.Valid {
+			item.OfferedPrice = &offeredPrice.Float64
+		}
+		if finalPrice.Valid {
+			item.FinalPrice = &finalPrice.Float64
+		}
 		if productName.Valid {
 			item.ProductName = &productName.String
 		}
