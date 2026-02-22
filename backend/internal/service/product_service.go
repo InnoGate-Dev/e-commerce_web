@@ -108,6 +108,18 @@ func (s *ProductService) GetAll(ctx context.Context, filter domain.ProductFilter
 	return products, total, nil
 }
 
+func (s *ProductService) Search(ctx context.Context, query string, limit int) ([]*domain.Product, int, error) {
+	if limit < 1 {
+		limit = 10
+	}
+	filter := domain.ProductFilter{
+		Search: &query,
+		Limit:  limit,
+		Page:   1,
+	}
+	return s.GetAll(ctx, filter)
+}
+
 func (s *ProductService) GetBySeller(ctx context.Context, sellerID uuid.UUID, page, limit int) ([]*domain.Product, int, error) {
 	// Validate seller exists
 	_, err := s.userRepo.GetUser(ctx, sellerID)

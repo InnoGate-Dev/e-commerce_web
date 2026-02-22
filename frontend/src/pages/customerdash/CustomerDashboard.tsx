@@ -3,7 +3,6 @@ import { useSearchParams } from "react-router-dom";
 import { CustomerSidebar } from "@/components/customer-sidebar";
 import { SiteHeader } from "@/components/site-header";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
-import { Toaster } from "@/components/ui/sonner";
 
 // Import customer dashboard sections
 import OverviewSection from "@/pages/customerdash/OverviewSection";
@@ -18,6 +17,7 @@ import CustomerHelpSection from "@/pages/customerdash/CustomerHelpSection";
 import ShopList from "@/components/ShopList";
 import { Wishlist1 } from "@/components/wishlist1";
 import QuotationsSection from "@/pages/userdash/QuotationsSection";
+import RequestedQuotationsSection from "@/pages/customerdash/RequestedQuotationsSection";
 import RequirementsSection from "@/pages/userdash/RequirementsSection";
 import NotificationsSection from "@/pages/userdash/NotificationsSection";
 import SellerOverview from "@/pages/userdash/Seller-overview";
@@ -72,6 +72,8 @@ export default function CustomerDashboard() {
         return "Dashboard Overview";
       case "shops":
         return "My Shops";
+      case "requested-quotations":
+        return "Requested Quotations";
       case "quotations":
         return "Quotation Requests";
       case "orders":
@@ -121,6 +123,8 @@ export default function CustomerDashboard() {
         return <OverviewSection />;
       case "shops":
         return <ShopList />;
+      case "requested-quotations":
+        return <RequestedQuotationsSection />;
       case "quotations":
         return <QuotationsSection />;
       case "orders":
@@ -188,9 +192,6 @@ export default function CustomerDashboard() {
           </div>
         </SidebarInset>
       </SidebarProvider>
-      
-      {/* Toast notifications */}
-      <Toaster />
     </div>
   );
 }

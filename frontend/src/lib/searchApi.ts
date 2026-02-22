@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { requirementApi, Requirement } from './requirementApi';
+import { Requirement } from './requirementApi';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:18081/api/v1';
 
@@ -67,6 +67,19 @@ export const searchApi = {
     } catch (error) {
       console.error("Failed to search product requirments", error);
       return { results: [], total_hits: 0, processing_time_ms: 0 };
+    }
+  },
+
+  // Suggestions/autocomplete endpoint - use same search endpoint with limit
+  getRequirementSuggestions: async (query: string): Promise<any[]> => {
+    try {
+      const response = await axios.get(`${API_BASE_URL}/v1/search/requirements`, {
+        params: { q: query, limit: 5 }
+      });
+      return response.data.results || [];
+    } catch (error) {
+      console.error("Failed to get requirement suggestions", error);
+      return [];
     }
   }
 };

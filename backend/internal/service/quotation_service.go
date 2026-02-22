@@ -4,6 +4,7 @@ import (
 	"context"
 	"ecommce-backend/internal/domain"
 	"ecommce-backend/internal/repository"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -11,37 +12,35 @@ import (
 
 // QuotationService handles quotation business logic
 type QuotationService struct {
-	quotationRepo repository.QuotationRepository
-	productRepo   repository.ProductRepository
-	userRepo      repository.UserRepository
+	quotationRepo     repository.QuotationRepository
+	quotationItemRepo repository.QuotationItemRepository
+	productRepo       repository.ProductRepository
+	userRepo          repository.UserRepository
 }
 
-func NewQuotationService(quotationRepo repository.QuotationRepository, productRepo repository.ProductRepository, userRepo repository.UserRepository) *QuotationService {
+func NewQuotationService(quotationRepo repository.QuotationRepository, quotationItemRepo repository.QuotationItemRepository, productRepo repository.ProductRepository, userRepo repository.UserRepository) *QuotationService {
 	return &QuotationService{
-		quotationRepo: quotationRepo,
-		productRepo:   productRepo,
-		userRepo:      userRepo,
+		quotationRepo:     quotationRepo,
+		quotationItemRepo: quotationItemRepo,
+		productRepo:       productRepo,
+		userRepo:          userRepo,
 	}
 }
 
-func (s *QuotationService) Create(ctx context.Context, quotation *domain.Quotation) error {
+func (s *QuotationService) Create(ctx context.Context, quotation *domain.Quotation, items []domain.CreateQuotationItemRequest) error {
 	// Validate customer exists
 	_, err := s.userRepo.GetUser(ctx, quotation.CustomerID)
 	if err != nil {
+		fmt.Printf("Create Quotation Error: Customer not found. CustomerID: %s, Error: %v\n", quotation.CustomerID, err)
 		return ErrUserNotFound
 	}
 
 	// Validate seller exists
 	_, err = s.userRepo.GetUser(ctx, quotation.SellerID)
 	if err != nil {
+		fmt.Printf("Create Quotation Error: Seller not found. SellerID: %s, Error: %v\n", quotation.SellerID, err)
 		return ErrUserNotFound
 	}
-
-	// // Validate product exists
-	// _, err = s.productRepo.GetByID(ctx, quotation.ProductID)
-	// if err != nil {
-	// 	return ErrProductNotFound
-	// }
 
 	// Set timestamps and default status
 	now := time.Now()
@@ -51,7 +50,39 @@ func (s *QuotationService) Create(ctx context.Context, quotation *domain.Quotati
 		quotation.Status = "pending"
 	}
 
-	return s.quotationRepo.Create(ctx, quotation)
+	if err := s.quotationRepo.Create(ctx, quotation); err != nil {
+		return err
+	}
+
+	// Create items
+	var quotationItems []*domain.QuotationItem
+	for _, itemReq := range items {
+		// Validate product exists and check ownership
+		fmt.Printf("Validating product ID: %s for quotation\n", itemReq.ProductID) // Debug log
+		product, err := s.productRepo.GetByID(ctx, itemReq.ProductID)
+		if err != nil {
+			fmt.Printf("Product validation failed: %v\n", err) // Debug log
+			return ErrProductNotFound
+		}
+
+		// Prevent self-quotation (customer cannot quote their own product)
+		if product.SellerID == quotation.CustomerID {
+			return ErrSelfQuotation
+		}
+
+		quotationItem := &domain.QuotationItem{
+			QuotationID:    quotation.ID,
+			ProductID:      itemReq.ProductID,
+			Quantity:       itemReq.Quantity,
+			RequestedPrice: itemReq.RequestedPrice,
+			PriceType:      itemReq.PriceType,
+			CreatedAt:      now,
+			UpdatedAt:      now,
+		}
+		quotationItems = append(quotationItems, quotationItem)
+	}
+
+	return s.quotationItemRepo.CreateBatch(ctx, quotationItems)
 }
 
 func (s *QuotationService) GetByID(ctx context.Context, id uuid.UUID) (*domain.Quotation, error) {
@@ -149,4 +180,54 @@ func (s *QuotationService) GetComments(ctx context.Context, quotationID uuid.UUI
 	}
 
 	return s.quotationRepo.GetComments(ctx, quotationID)
+}
+
+func (s *QuotationService) UpdateItem(ctx context.Context, quotationID uuid.UUID, itemID uuid.UUID, updates map[string]any) error {
+	// Verify quotation exists
+	_, err := s.quotationRepo.GetByID(ctx, quotationID)
+	if err != nil {
+		return ErrQuotationNotFound
+	}
+
+	// Verify item exists and belongs to quotation
+	item, err := s.quotationItemRepo.GetByID(ctx, itemID)
+	if err != nil {
+		return fmt.Errorf("item not found")
+	}
+	if item.QuotationID != quotationID {
+		return fmt.Errorf("item does not belong to this quotation")
+	}
+
+	return s.quotationItemRepo.Update(ctx, itemID, updates)
+}
+
+func (s *QuotationService) CreateCommentReply(ctx context.Context, reply *domain.QuotationCommentReply) error {
+	if reply.ReplyText == "" {
+		return ErrInvalidInput
+	}
+
+	// Validate user exists
+	_, err := s.userRepo.GetUser(ctx, reply.UserID)
+	if err != nil {
+		return ErrUserNotFound
+	}
+
+	reply.CreatedAt = time.Now()
+	reply.UpdatedAt = time.Now()
+
+	return s.quotationRepo.CreateCommentReply(ctx, reply)
+}
+
+func (s *QuotationService) GetCommentReplies(ctx context.Context, commentID uuid.UUID) ([]*domain.QuotationCommentReply, error) {
+	return s.quotationRepo.GetCommentReplies(ctx, commentID)
+}
+
+func (s *QuotationService) GetItems(ctx context.Context, quotationID uuid.UUID) ([]*domain.QuotationItem, error) {
+	// Verify quotation exists
+	_, err := s.quotationRepo.GetByID(ctx, quotationID)
+	if err != nil {
+		return nil, ErrQuotationNotFound
+	}
+
+	return s.quotationItemRepo.GetByQuotation(ctx, quotationID)
 }

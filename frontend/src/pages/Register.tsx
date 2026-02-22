@@ -9,7 +9,6 @@ import {
   Shield,
   Phone,
   MapPin,
-  Upload,
   Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -23,11 +22,10 @@ import { signInWithRedirect, getRedirectResult } from "firebase/auth";
 const Register = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [userType, setUserType] = useState<"customer" | "seller">("customer");
-  const [profileImage, setProfileImage] = useState<string | null>(null);
   const [profileImageFile, setProfileImageFile] = useState<File | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [userType, setUserType] = useState<"customer" | "seller">("customer");
 
   const [formData, setFormData] = useState({
     fullname: "",
@@ -57,38 +55,13 @@ const Register = () => {
     }));
   };
 
-  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      if (!file.type.startsWith("image/")) {
-        setError("Please select a valid image file");
-        return;
-      }
-      if (file.size > 5 * 1024 * 1024) {
-        setError("Please select an image smaller than 5MB");
-        return;
-      }
-      setProfileImageFile(file);
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        setProfileImage(e.target?.result as string);
-      };
-      reader.readAsDataURL(file);
-      setError(null);
-    }
-  };
-
-  const removeImage = () => {
-    setProfileImage(null);
-    setProfileImageFile(null);
-  };
-
   const navigate = useNavigate();
   const { login } = useAuth();
 
   const validateForm = (): boolean => {
     const { fullname, email, phone, password, confirmPassword, agreeToTerms } =
       formData;
+
 
     if (
       !fullname.trim() ||
@@ -100,6 +73,22 @@ const Register = () => {
       setError("Please fill in all required fields");
       return false;
     }
+
+    if (userType === "customer" && !formData.address.trim()) {
+      setError("Please enter your address");
+      return false;
+    }
+
+    if (userType === "seller") {
+      if (!formData.businessName.trim()) {
+        setError("Please enter your business name");
+        return false;
+      }
+      if (!formData.businessAddress.trim()) {
+        setError("Please enter your business address");
+        return false;
+      }
+    }
     if (password !== confirmPassword) {
       setError("Passwords do not match");
       return false;
@@ -108,17 +97,7 @@ const Register = () => {
       setError("Password must be at least 6 characters long");
       return false;
     }
-    if (userType === "customer" && !formData.address.trim()) {
-      setError("Please provide a delivery address");
-      return false;
-    }
-    if (
-      userType === "seller" &&
-      (!formData.businessName.trim() || !formData.businessAddress.trim())
-    ) {
-      setError("Please provide business name and address");
-      return false;
-    }
+
     if (!agreeToTerms) {
       setError("Please agree to the Terms of Service and Privacy Policy");
       return false;
@@ -150,10 +129,10 @@ const Register = () => {
         userType,
         formData.phone.trim(),
         userType === "seller" ? formData.businessName.trim() : "",
-        userType === "customer"
-          ? formData.address.trim()
-          : formData.businessAddress.trim(),
-        profileImageFile || undefined,
+        userType === "seller"
+          ? formData.businessAddress.trim()
+          : formData.address.trim(),
+        profileImageFile || undefined
       );
       console.log(result);
       if (result.success) {
@@ -312,8 +291,69 @@ const Register = () => {
               <p className="text-red-600 text-sm">{error}</p>
             </div>
           )}
+
+          <div className="flex p-1 bg-gray-100 rounded-lg mb-6">
+            <button
+              type="button"
+              className={`flex-1 py-2 text-sm font-medium rounded-md transition-all duration-200 ${
+                userType === "customer"
+                  ? "bg-white text-blue-600 shadow-sm"
+                  : "text-gray-500 hover:text-gray-700"
+              }`}
+              onClick={() => setUserType("customer")}
+            >
+              Customer
+            </button>
+            <button
+              type="button"
+              className={`flex-1 py-2 text-sm font-medium rounded-md transition-all duration-200 ${
+                userType === "seller"
+                  ? "bg-white text-blue-600 shadow-sm"
+                  : "text-gray-500 hover:text-gray-700"
+              }`}
+              onClick={() => setUserType("seller")}
+            >
+              Seller
+            </button>
+          </div>
           <form onSubmit={HandleSubmitUserRegistration}>
             <div className="space-y-6">
+              <div className="flex justify-center mb-6">
+                <div className="relative">
+                  <div className="w-24 h-24 rounded-full overflow-hidden border-4 border-white shadow-lg bg-gray-100">
+                    {profileImageFile ? (
+                      <img
+                        src={URL.createObjectURL(profileImageFile)}
+                        alt="Profile"
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <img
+                        src={defaultAvatar}
+                        alt="Default Profile"
+                        className="w-full h-full object-cover opacity-50"
+                      />
+                    )}
+                  </div>
+                  <label
+                    htmlFor="profile-image"
+                    className="absolute bottom-0 right-0 bg-blue-600 p-2 rounded-full cursor-pointer hover:bg-blue-700 transition-colors shadow-md"
+                  >
+                    <User className="w-4 h-4 text-white" />
+                    <input
+                      type="file"
+                      id="profile-image"
+                      className="hidden"
+                      accept="image/*"
+                      onChange={(e) => {
+                        if (e.target.files && e.target.files[0]) {
+                          setProfileImageFile(e.target.files[0]);
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+              </div>
               <div>
                 <Label htmlFor="fullname">Full Name *</Label>
                 <div className="relative mt-2">

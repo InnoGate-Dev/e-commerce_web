@@ -33,13 +33,6 @@ func (h *ReviewHandler) CreateReview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Check if user is a customer
-	userRole, ok := r.Context().Value("user_role").(string)
-	if !ok || userRole != "customer" {
-		sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "Only customers can create reviews")
-		return
-	}
-
 	vars := mux.Vars(r)
 	productIDStr, ok := vars["product_id"]
 	if !ok {
@@ -76,6 +69,8 @@ func (h *ReviewHandler) CreateReview(w http.ResponseWriter, r *http.Request) {
 			sendErrorResponse(w, http.StatusBadRequest, err, "User not found")
 		case service.ErrProductNotFound:
 			sendErrorResponse(w, http.StatusBadRequest, err, "Product not found")
+		case service.ErrProductOwner:
+			sendErrorResponse(w, http.StatusForbidden, err, "Product owners cannot review their own products")
 		default:
 			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to create review")
 		}
@@ -151,6 +146,53 @@ func (h *ReviewHandler) GetProductReviews(w http.ResponseWriter, r *http.Request
 		switch err {
 		case service.ErrProductNotFound:
 			sendErrorResponse(w, http.StatusNotFound, err, "Product not found")
+		default:
+			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to retrieve reviews")
+		}
+		return
+	}
+
+	// Create paginated response
+	response := map[string]interface{}{
+		"reviews":     reviews,
+		"total":       total,
+		"page":        page,
+		"limit":       limit,
+		"total_pages": (total + limit - 1) / limit,
+	}
+
+	sendJSONResponse(w, http.StatusOK, response)
+}
+
+// GetCustomerReviews retrieves reviews created by the authenticated customer
+func (h *ReviewHandler) GetCustomerReviews(w http.ResponseWriter, r *http.Request) {
+	customerID, ok := r.Context().Value("user_id").(uuid.UUID)
+	if !ok {
+		sendErrorResponse(w, http.StatusUnauthorized, service.ErrUnauthorized, "Authentication required")
+		return
+	}
+
+	// Parse pagination parameters
+	page := 1
+	limit := 10
+
+	if pageStr := r.URL.Query().Get("page"); pageStr != "" {
+		if p, err := strconv.Atoi(pageStr); err == nil && p > 0 {
+			page = p
+		}
+	}
+
+	if limitStr := r.URL.Query().Get("limit"); limitStr != "" {
+		if l, err := strconv.Atoi(limitStr); err == nil && l > 0 && l <= 100 {
+			limit = l
+		}
+	}
+
+	reviews, total, err := h.reviewService.GetByCustomer(r.Context(), customerID, page, limit)
+	if err != nil {
+		switch err {
+		case service.ErrUserNotFound:
+			sendErrorResponse(w, http.StatusNotFound, err, "User not found")
 		default:
 			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to retrieve reviews")
 		}
@@ -303,11 +345,18 @@ func (h *ReviewHandler) DeleteReview(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// RegisterRoutes registers review routes
-func (h *ReviewHandler) RegisterReviewRoutes(router *mux.Router) {
+// RegisterPublicReviewRoutes registers review routes that don't require authentication (GET endpoints)
+func (h *ReviewHandler) RegisterPublicReviewRoutes(router *mux.Router) {
 	router.HandleFunc("/reviews/{id}", h.GetReviewByID).Methods("GET")
+	router.HandleFunc("/products/{product_id}/reviews", h.GetProductReviews).Methods("GET")
+}
+
+// RegisterReviewRoutes registers review routes that require authentication (write operations)
+func (h *ReviewHandler) RegisterReviewRoutes(router *mux.Router) {
+	// Custom route for auth user to get their reviews
+	router.HandleFunc("/users/me/reviews", h.GetCustomerReviews).Methods("GET")
+	
 	router.HandleFunc("/reviews/{id}", h.UpdateReview).Methods("PUT")
 	router.HandleFunc("/reviews/{id}", h.DeleteReview).Methods("DELETE")
-	router.HandleFunc("/products/{product_id}/reviews", h.GetProductReviews).Methods("GET")
 	router.HandleFunc("/products/{product_id}/reviews", h.CreateReview).Methods("POST")
 }

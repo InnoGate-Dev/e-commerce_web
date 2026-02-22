@@ -2,6 +2,7 @@ package handlers
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strconv"
 
@@ -33,16 +34,16 @@ func (h *QuotationHandler) CreateQuotation(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	// Check if user is a customer
-	userRole, ok := r.Context().Value("user_role").(string)
-	if !ok || userRole != "customer" {
-		sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "Only customers can create quotations")
-		return
-	}
-
 	var req domain.CreateQuotationRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
+		return
+	}
+	fmt.Printf("CreateQuotation Request: %+v\n", req)
+
+	// Prevent users from creating quotations for their own shops (self-quotation)
+	if customerID == req.SellerID {
+		sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "You cannot create a quotation for your own shop")
 		return
 	}
 
@@ -52,15 +53,19 @@ func (h *QuotationHandler) CreateQuotation(w http.ResponseWriter, r *http.Reques
 		CustomerID: customerID,
 		SellerID:   req.SellerID,
 		Location:   req.Location,
+		Subject:    req.Subject,
 		QuoType:    req.QuoType,
 		TotalPrice: req.TotalPrice,
 		Status:     "pending",
 	}
 
-	if err := h.quotationService.Create(r.Context(), quotation); err != nil {
+	if err := h.quotationService.Create(r.Context(), quotation, req.Items); err != nil {
+		fmt.Printf("CreateQuotation Service Error: %v\n", err) // Debug log
 		switch err {
 		case service.ErrInvalidInput:
 			sendErrorResponse(w, http.StatusBadRequest, err, "Invalid quotation details")
+		case service.ErrSelfQuotation:
+			sendErrorResponse(w, http.StatusForbidden, err, "You cannot create a quotation for your own products")
 		case service.ErrUserNotFound:
 			sendErrorResponse(w, http.StatusBadRequest, err, "User not found")
 		case service.ErrProductNotFound:
@@ -68,6 +73,7 @@ func (h *QuotationHandler) CreateQuotation(w http.ResponseWriter, r *http.Reques
 		default:
 			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to create quotation")
 		}
+		fmt.Print(err)
 		return
 	}
 
@@ -127,12 +133,8 @@ func (h *QuotationHandler) GetCustomerQuotations(w http.ResponseWriter, r *http.
 		return
 	}
 
-	// Check if user is a customer
-	userRole, ok := r.Context().Value("user_role").(string)
-	if !ok || userRole != "customer" {
-		sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "Only customers can access their quotations")
-		return
-	}
+	// Any authenticated user can access the quotations they requested.
+	// We no longer restrict this to "customer" role.
 
 	// Parse pagination parameters
 	page := 1
@@ -255,6 +257,7 @@ func (h *QuotationHandler) UpdateQuotation(w http.ResponseWriter, r *http.Reques
 		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
 		return
 	}
+	fmt.Printf("UpdateQuotation Request ID: %s, Body: %+v\n", id, req)
 
 	// Get the quotation to verify permissions
 	quotation, err := h.quotationService.GetByID(r.Context(), id)
@@ -292,10 +295,12 @@ func (h *QuotationHandler) UpdateQuotation(w http.ResponseWriter, r *http.Reques
 
 	// Status can be updated by both customer and seller depending on the value
 	if req.Status != nil {
-		// Sellers can set status to 'offered'
-		if *req.Status == "offered" {
+		// Sellers can set status to 'approved', 'negotiation', 'finalised', 'offered'
+		isValidSellerStatus := *req.Status == "approved" || *req.Status == "negotiation" || *req.Status == "finalised" || *req.Status == "offered" || *req.Status == "pending"
+		
+		if isValidSellerStatus {
 			if userRole != "seller" && !isAdmin {
-				sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "Only sellers can set status to offered")
+				sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "Only sellers can set this status")
 				return
 			}
 
@@ -305,14 +310,9 @@ func (h *QuotationHandler) UpdateQuotation(w http.ResponseWriter, r *http.Reques
 			}
 		}
 
-		// Customers can set status to 'accepted' or 'rejected'
-		if *req.Status == "accepted" || *req.Status == "rejected" {
-			if userRole != "customer" && !isAdmin {
-				sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "Only customers can accept or reject quotations")
-				return
-			}
-
-			if quotation.CustomerID != userID && !isAdmin {
+		// The user who created or the seller can set status to 'rejected'
+		if *req.Status == "rejected" {
+			if quotation.CustomerID != userID && quotation.SellerID != userID && !isAdmin {
 				sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "You don't have permission to update this quotation")
 				return
 			}
@@ -527,14 +527,215 @@ func (h *QuotationHandler) DeleteQuotation(w http.ResponseWriter, r *http.Reques
 	})
 }
 
+// UpdateQuotationItem updates a specific item in a quotation (e.g. final_price)
+func (h *QuotationHandler) UpdateQuotationItem(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value("user_id").(uuid.UUID)
+	if !ok {
+		sendErrorResponse(w, http.StatusUnauthorized, service.ErrUnauthorized, "Authentication required")
+		return
+	}
+
+	vars := mux.Vars(r)
+	quotationIDStr, ok := vars["id"]
+	itemIDStr, okItem := vars["item_id"]
+	if !ok || !okItem {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "Quotation ID and Item ID are required")
+		return
+	}
+
+	quotationID, err := uuid.Parse(quotationIDStr)
+	itemID, errItem := uuid.Parse(itemIDStr)
+	if err != nil || errItem != nil {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "Invalid ID format")
+		return
+	}
+
+	var req domain.UpdateQuotationItemRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
+		return
+	}
+
+	// Verify permissions
+	quotation, err := h.quotationService.GetByID(r.Context(), quotationID)
+	if err != nil {
+		sendErrorResponse(w, http.StatusNotFound, err, "Quotation not found")
+		return
+	}
+	isAdmin := r.Context().Value("user_role") == "admin"
+	userRole, _ := r.Context().Value("user_role").(string)
+
+	if userRole != "seller" && !isAdmin {
+		sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "Only sellers can update items")
+		return
+	}
+	if quotation.SellerID != userID && !isAdmin {
+		sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "You don't have permission to update this quotation")
+		return
+	}
+
+	updates := make(map[string]any)
+	if req.FinalPrice != nil {
+		updates["final_price"] = *req.FinalPrice
+	}
+	if req.OfferedPrice != nil {
+		updates["offered_price"] = *req.OfferedPrice
+	}
+	if req.Quantity != nil {
+		updates["quantity"] = *req.Quantity
+	}
+
+	if len(updates) == 0 {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "No fields to update")
+		return
+	}
+
+	if err := h.quotationService.UpdateItem(r.Context(), quotationID, itemID, updates); err != nil {
+		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to update item")
+		return
+	}
+
+	sendJSONResponse(w, http.StatusOK, map[string]string{
+		"message": "Quotation item updated successfully",
+	})
+}
+
+// AddQuotationCommentReply adds a reply to a quotation comment
+func (h *QuotationHandler) AddQuotationCommentReply(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value("user_id").(uuid.UUID)
+	if !ok {
+		sendErrorResponse(w, http.StatusUnauthorized, service.ErrUnauthorized, "Authentication required")
+		return
+	}
+
+	vars := mux.Vars(r)
+	commentIDStr, ok := vars["comment_id"]
+	if !ok {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "Comment ID is required")
+		return
+	}
+	commentID, err := uuid.Parse(commentIDStr)
+	if err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid comment ID format")
+		return
+	}
+
+	var req domain.CreateQuotationCommentReplyRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid request body")
+		return
+	}
+
+	reply := &domain.QuotationCommentReply{
+		CommentID: commentID,
+		UserID:    userID,
+		ReplyText: req.ReplyText,
+	}
+
+	if err := h.quotationService.CreateCommentReply(r.Context(), reply); err != nil {
+		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to create reply")
+		return
+	}
+
+	sendJSONResponse(w, http.StatusCreated, reply)
+}
+
+// GetQuotationCommentReplies retrieves replies for a comment
+func (h *QuotationHandler) GetQuotationCommentReplies(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+	commentIDStr, ok := vars["comment_id"]
+	if !ok {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "Comment ID is required")
+		return
+	}
+
+	commentID, err := uuid.Parse(commentIDStr)
+	if err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid comment ID format")
+		return
+	}
+
+	replies, err := h.quotationService.GetCommentReplies(r.Context(), commentID)
+	if err != nil {
+		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to retrieve replies")
+		return
+	}
+
+	sendJSONResponse(w, http.StatusOK, map[string]interface{}{
+		"replies": replies,
+	})
+}
+
+// GetQuotationItems retrieves items for a quotation
+func (h *QuotationHandler) GetQuotationItems(w http.ResponseWriter, r *http.Request) {
+	userID, ok := r.Context().Value("user_id").(uuid.UUID)
+	if !ok {
+		sendErrorResponse(w, http.StatusUnauthorized, service.ErrUnauthorized, "Authentication required")
+		return
+	}
+
+	vars := mux.Vars(r)
+	quotationIDStr, ok := vars["id"]
+	if !ok {
+		sendErrorResponse(w, http.StatusBadRequest, nil, "Quotation ID is required")
+		return
+	}
+
+	quotationID, err := uuid.Parse(quotationIDStr)
+	if err != nil {
+		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid quotation ID format")
+		return
+	}
+
+	quotation, err := h.quotationService.GetByID(r.Context(), quotationID)
+	if err != nil {
+		sendErrorResponse(w, http.StatusNotFound, err, "Quotation not found")
+		return
+	}
+
+	isAdmin := r.Context().Value("user_role") == "admin"
+	if quotation.CustomerID != userID && quotation.SellerID != userID && !isAdmin {
+		sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "You don't have permission to view items for this quotation")
+		return
+	}
+
+	items, err := h.quotationService.GetItems(r.Context(), quotationID)
+	if err != nil {
+		sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to retrieve items")
+		return
+	}
+
+	sendJSONResponse(w, http.StatusOK, map[string]interface{}{
+		"items": items,
+	})
+}
+
 // RegisterRoutes registers quotation routes
 func (h *QuotationHandler) RegisterQuotationRoutes(router *mux.Router) {
+	// NOTE: More specific routes MUST be registered before less specific ones.
+	// /quotations/customer and /quotations/seller must be before /quotations/{id}
+	// /quotations/{id}/comments must be before /quotations/{id}
+
+	// Base list
 	router.HandleFunc("/quotations", h.CreateQuotation).Methods("POST")
+
+	// Static exact-path routes (must come before wildcard /{id})
+	router.HandleFunc("/quotations/customer", h.GetCustomerQuotations).Methods("GET")
+	router.HandleFunc("/quotations/seller", h.GetSellerQuotations).Methods("GET")
+
+	// Comment sub-routes (must come before /quotations/{id})
+	router.HandleFunc("/quotations/{id}/comments", h.GetQuotationComments).Methods("GET")
+	router.HandleFunc("/quotations/{id}/comments", h.AddQuotationComment).Methods("POST")
+	
+	// Replies and Item routing
+	router.HandleFunc("/quotations/{id}/comments/{comment_id}/replies", h.GetQuotationCommentReplies).Methods("GET")
+	router.HandleFunc("/quotations/{id}/comments/{comment_id}/replies", h.AddQuotationCommentReply).Methods("POST")
+	router.HandleFunc("/quotations/{id}/items", h.GetQuotationItems).Methods("GET")
+	router.HandleFunc("/quotations/{id}/items/{item_id}", h.UpdateQuotationItem).Methods("PUT")
+
+	// Generic {id} wildcard routes (must come last)
 	router.HandleFunc("/quotations/{id}", h.GetQuotationByID).Methods("GET")
 	router.HandleFunc("/quotations/{id}", h.UpdateQuotation).Methods("PUT")
 	router.HandleFunc("/quotations/{id}", h.DeleteQuotation).Methods("DELETE")
-	router.HandleFunc("/quotations/{id}/comments", h.GetQuotationComments).Methods("GET")
-	router.HandleFunc("/quotations/{id}/comments", h.AddQuotationComment).Methods("POST")
-	router.HandleFunc("/quotations/customer", h.GetCustomerQuotations).Methods("GET")
-	router.HandleFunc("/quotations/seller", h.GetSellerQuotations).Methods("GET")
 }
+

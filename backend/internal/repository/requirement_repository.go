@@ -95,6 +95,53 @@ func (r *requirementRepository) GetAll(ctx context.Context, page, limit int) ([]
 	return domainRequirements, int(totalCount), nil
 }
 
+// Search searches for requirements
+func (r *requirementRepository) Search(ctx context.Context, queryStr string, limit, offset int) ([]*domain.Requirement, int, error) {
+	params := query.SearchRequirementsParams{
+		Column1: queryStr,
+		Limit:   int32(limit),
+		Offset:  int32(offset),
+	}
+
+	requirements, err := r.queries.SearchRequirements(ctx, params)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to search requirements: %w", err)
+	}
+
+	// Get total count
+	totalCount, err := r.queries.CountSearchRequirements(ctx, queryStr)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to count search requirements: %w", err)
+	}
+
+	domainRequirements := make([]*domain.Requirement, len(requirements))
+	for i, req := range requirements {
+		domainRequirements[i] = &domain.Requirement{
+			ID:        req.ID,
+			Name:      req.Name,
+			CreatedAt: req.CreatedAt,
+			UpdatedAt: req.UpdatedAt,
+		}
+		if req.CustomerID.Valid {
+			domainRequirements[i].CustomerID = req.CustomerID.UUID
+		}
+		if req.Description.Valid {
+			val := req.Description.String
+			domainRequirements[i].Description = &val
+		}
+		if req.Quantity.Valid {
+			val := int(req.Quantity.Int32)
+			domainRequirements[i].Quantity = &val
+		}
+		if req.CustomerName.Valid {
+			val := req.CustomerName.String
+			domainRequirements[i].CustomerName = &val
+		}
+	}
+
+	return domainRequirements, int(totalCount), nil
+}
+
 // GetByCustomer gets requirements by customer with pagination
 func (r *requirementRepository) GetByCustomer(ctx context.Context, customerID uuid.UUID, page, limit int) ([]*domain.Requirement, int, error) {
 	offset := (page - 1) * limit

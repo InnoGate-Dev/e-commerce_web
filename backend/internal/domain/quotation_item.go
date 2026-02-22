@@ -14,6 +14,7 @@ type QuotationItem struct {
 	Quantity       int       `json:"quantity" db:"quantity" validate:"required,gt=0"`
 	RequestedPrice *float64  `json:"requested_price,omitempty" db:"requested_price"`
 	OfferedPrice   *float64  `json:"offered_price,omitempty" db:"offered_price"`
+	FinalPrice     *float64  `json:"final_price,omitempty" db:"final_price"`
 	PriceType      string    `json:"price_type" db:"price_type" validate:"required,oneof=retail wholesale"`
 	CreatedAt      time.Time `json:"created_at" db:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at" db:"updated_at"`
@@ -34,4 +35,5 @@ type CreateQuotationItemRequest struct {
 type UpdateQuotationItemRequest struct {
 	Quantity     *int     `json:"quantity,omitempty" validate:"omitempty,gt=0"`
 	OfferedPrice *float64 `json:"offered_price,omitempty" validate:"omitempty,gt=0"`
+	FinalPrice   *float64 `json:"final_price,omitempty" validate:"omitempty,gt=0"`
 }

@@ -89,6 +89,35 @@ func (r *reviewRepository) GetByProduct(ctx context.Context, productID uuid.UUID
 	return domainReviews, int(totalCount), nil
 }
 
+// GetByCustomer gets product reviews by customer with pagination
+func (r *reviewRepository) GetByCustomer(ctx context.Context, customerID uuid.UUID, page, limit int) ([]*domain.ProductReview, int, error) {
+	offset := (page - 1) * limit
+
+	params := query.GetProductReviewsByCustomerParams{
+		CustomerID: uuid.NullUUID{UUID: customerID, Valid: true},
+		Limit:      int32(limit),
+		Offset:     int32(offset),
+	}
+
+	reviews, err := r.queries.GetProductReviewsByCustomer(ctx, params)
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to get reviews by customer: %w", err)
+	}
+
+	// Get total count
+	totalCount, err := r.queries.CountProductReviewsByCustomer(ctx, uuid.NullUUID{UUID: customerID, Valid: true})
+	if err != nil {
+		return nil, 0, fmt.Errorf("failed to count reviews by customer: %w", err)
+	}
+
+	domainReviews := make([]*domain.ProductReview, len(reviews))
+	for i, review := range reviews {
+		domainReviews[i] = sqlcReviewCustomerRowToDomain(review)
+	}
+
+	return domainReviews, int(totalCount), nil
+}
+
 // Update updates a product review with partial updates
 func (r *reviewRepository) Update(ctx context.Context, id uuid.UUID, updates map[string]any) error {
 	// Get existing review first
@@ -188,6 +217,33 @@ func sqlcReviewProductRowToDomain(row query.GetProductReviewsByProductRow) *doma
 	}
 	if row.CustomerName.Valid {
 		review.CustomerName = &row.CustomerName.String
+	}
+
+	return review
+}
+
+// sqlcReviewCustomerRowToDomain converts sqlc GetProductReviewsByCustomerRow to domain ProductReview
+func sqlcReviewCustomerRowToDomain(row query.GetProductReviewsByCustomerRow) *domain.ProductReview {
+	review := &domain.ProductReview{
+		ID:        row.ID,
+		CreatedAt: row.CreatedAt,
+		UpdatedAt: row.UpdatedAt,
+	}
+
+	if row.ProductID.Valid {
+		review.ProductID = row.ProductID.UUID
+	}
+	if row.CustomerID.Valid {
+		review.CustomerID = row.CustomerID.UUID
+	}
+	if row.Rating.Valid {
+		review.Rating = int(row.Rating.Int32)
+	}
+	if row.Comment.Valid {
+		review.Comment = &row.Comment.String
+	}
+	if row.ProductName.Valid {
+		review.ProductName = &row.ProductName.String
 	}
 
 	return review

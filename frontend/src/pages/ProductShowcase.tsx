@@ -2,8 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { 
-  Star, Heart, Filter, Search, Plus, ShoppingBag, 
-  MapPin, Bed, Bath, Square, Phone, Clock 
+  Star, Heart, Search, ShoppingCart
 } from 'lucide-react';
 import { RecommendationList } from '@/components/RecommendationList';
 import { ShopRecommendations } from '@/components/ShopRecommendations';
@@ -381,8 +380,42 @@ const ProductShowcase = () => {
       (product.brand && product.brand.toLowerCase().includes(searchLower)) ||
       (product.type && product.type.toLowerCase().includes(searchLower));
     
-    return matchesSection && matchesSearch;
-  });
+    try {
+      const finalQuery = searchQuery;
+      const response = await searchApi.searchProducts(finalQuery);
+      // Map search results to product structure
+      const mappedResults = response.results.map(r => ({
+          ...r,
+          // Map properties if needed
+          id: r.id,
+          name: r.name,
+          retail_price: r.price,
+          images: r.image_url ? [r.image_url] : [],
+          section: 'Search Result'
+      }));
+      setProducts(mappedResults);
+      
+      if (mappedResults.length === 0) {
+        toast("No results found", {
+          description: "Try adjusting your search terms.",
+        })
+      }
+    } catch (error) {
+      console.error("Search failed:", error);
+      toast("Search failed", {
+        description: "Please try again later.",
+      })
+      setProducts([]);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+  
+  // Handle suggestion click
+  const handleSuggestionClick = (productId: string) => {
+    navigate(`/product/${productId}`);
+    setShowSuggestions(false);
+  };
 
   // Consolidate data to display
   // Mapped search results need to be adapted to match the structure expected by renderProductCard
@@ -436,201 +469,140 @@ const ProductShowcase = () => {
               <span className="text-sm text-gray-600">({product.reviews || 0})</span>
             </div>
 
-            <div className="flex items-center justify-between">
-              <div className="flex flex-col">
-                <div className="flex items-center gap-2">
-                  <span className="text-xl font-bold text-gray-900">${product.price}</span>
-                  {product.originalPrice && (
-                    <span className="text-sm text-gray-400 line-through">${product.originalPrice}</span>
-                  )}
-                </div>
-                <span className="text-xs text-gray-500">{product.unit}</span>
-              </div>
-              <Button className="bg-gradient-to-r from-green-600 to-blue-600 hover:from-green-700 hover:to-blue-700 text-white px-4 py-2 rounded-lg transition-all duration-200 shadow-md hover:shadow-lg">
-                <Plus className="w-4 h-4 mr-1" />
-                Add
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      );
-    }
 
-    if (product.section === 'Fashion') {
-      return (
-        <Card key={product.id} className="overflow-hidden hover:shadow-xl transition-all duration-300 group border-0 shadow-md animate-fade-scale">
-          <div className="relative">
-            <img src={product.image} alt={product.name} className="w-full h-64 object-cover group-hover:scale-105 transition-transform duration-300" />
-            <div className="absolute top-3 left-3">
-              {product.sale && (
-                <span className="bg-red-500 text-white text-xs px-2 py-1 rounded-full font-medium">Sale</span>
-              )}
-            </div>
-            <button className="absolute top-3 right-3 bg-white rounded-full p-2 shadow-md hover:bg-gray-50 transition-colors">
-              <Heart className="w-4 h-4 text-gray-600" />
-            </button>
-          </div>
-          
-          <CardContent className="p-4">
-            <div className="mb-3">
-              <div className="flex items-center justify-between mb-1">
-                <h3 className="font-semibold text-lg text-gray-900">{product.name}</h3>
-                <span className="bg-purple-100 text-purple-700 text-xs px-2 py-1 rounded-full font-medium">Fashion</span>
-              </div>
-              <p className="text-purple-600 text-sm font-medium">{product.brand}</p>
-            </div>
+  // Render unified card
+  const renderProductCard = (product: any) => {
+    // Common props
+    const imageUrl = (product.images && product.images.length > 0) ? product.images[0] : 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=300&h=300&fit=crop';
+    const price = product.retail_price || product.price || 0;
+    const originalPrice = product.original_price || product.wholesale_price;
+    const categoryName = product.category_name || product.section || 'General';
+    
+    const handleCardClick = () => {
+        navigate(`/product/${product.id}`, { state: { product } });
+    };
 
-            <div className="flex items-center gap-2 mb-3">
-              <div className="flex items-center gap-1">
-                <Star className="w-4 h-4 text-yellow-400 fill-yellow-400" />
-                <span className="text-sm font-medium">{product.rating}</span>
-              </div>
-              <span className="text-gray-300">•</span>
-              <span className="text-sm text-gray-600">({product.reviews})</span>
-            </div>
+    const handleAddToCart = async (e: React.MouseEvent) => {
+        e.stopPropagation();
 
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="text-xl font-bold text-gray-900">${product.price}</span>
-                {product.originalPrice && (
-                  <span className="text-sm text-gray-400 line-through">${product.originalPrice}</span>
-                )}
-              </div>
-              <Button className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white">
-                <ShoppingBag className="w-4 h-4 mr-1" />
-                Add
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      );
-    }
-
-    if (product.section === 'Properties') {
-      const formatPrice = (price: number, type: string) => {
-        if (type === 'sale') {
-          return `$${price.toLocaleString()}`;
+        if (!isAuthenticated) {
+            navigate("/login", { state: { from: location.pathname } });
+            return;
         }
-        return `$${price.toLocaleString()}/mo`;
-      };
 
-      return (
-        <Card key={product.id} className="overflow-hidden hover:shadow-xl transition-all duration-300 group border-0 shadow-md animate-fade-scale">
-          <div className="relative">
-            <img src={product.image} alt={product.title} className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300" />
-            <div className="absolute top-3 left-3 flex gap-2">
-              <span className="bg-indigo-600 text-white text-xs px-2 py-1 rounded-full font-medium">{product.type}</span>
-              {product.featured && (
-                <span className="bg-yellow-500 text-white text-xs px-2 py-1 rounded-full font-medium">Featured</span>
-              )}
-            </div>
-            <button className="absolute top-3 right-3 bg-white rounded-full p-2 shadow-md hover:bg-gray-50 transition-colors">
-              <Heart className="w-4 h-4 text-gray-600" />
-            </button>
-            <div className="absolute bottom-3 left-3 bg-white rounded-lg px-3 py-1">
-              <span className="text-lg font-bold text-indigo-600">
-                {formatPrice(product.price, product.priceType)}
+        try {
+            await cartApi.addToCart(product.id.toString(), 1);
+            triggerCartUpdate();
+            toast.success(`${product.name} added to cart`);
+        } catch (error) {
+            console.error("Failed to add to cart:", error);
+            toast.error("Failed to add to cart");
+        }
+    };
+
+    return (
+        <div
+            key={product.id}
+            onClick={handleCardClick}
+            className="group bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-2xl transition-all duration-300 cursor-pointer border border-gray-100 hover:border-blue-200 flex flex-col"
+        >
+          {/* Image Section */}
+          <div className="relative overflow-hidden bg-gray-50 aspect-square">
+            <LazyImage
+              src={imageUrl}
+              alt={product.name}
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            />
+
+            {/* Discount Badge */}
+            {/* {originalPrice && originalPrice > price && (
+              <div className="absolute top-3 left-3">
+                <span className="bg-red-500 text-white text-xs font-bold px-2 py-1 rounded-md shadow-sm">
+                  -{Math.round(((originalPrice - price) / originalPrice) * 100)}% OFF
+                </span>
+              </div>
+            )} */}
+
+            {/* Wishlist Button */}
+            {/* <button
+              className="absolute top-3 right-3 w-8 h-8 flex items-center justify-center bg-white rounded-full shadow-md opacity-0 group-hover:opacity-100 transition-all duration-200 hover:bg-red-50 hover:scale-110"
+              onClick={(e) => e.stopPropagation()}
+              aria-label="Add to wishlist"
+            >
+              <Heart className="w-4 h-4 text-gray-400 hover:text-red-500 transition-colors" />
+            </button> */}
+
+            {/* Quick Add - hover overlay */}
+            {/* <div className="absolute bottom-0 left-0 right-0 translate-y-full group-hover:translate-y-0 transition-transform duration-300">
+              <button
+                onClick={handleAddToCart}
+                className="w-full bg-[#FFD814] hover:bg-[#F7CA00] text-gray-900 font-semibold text-sm py-2.5 flex items-center justify-center gap-2 transition-colors duration-150"
+              >
+                <ShoppingCart className="w-4 h-4" />
+                Quick Add
+              </button>
+            </div> */}
+          </div>
+
+          {/* Details Section */}
+          <div className="p-3 flex flex-col flex-1">
+            {/* Category Tag */}
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-blue-500 mb-1">{categoryName}</span>
+
+            {/* Product Name — 2 line clamp */}
+            <h3 className="text-sm font-medium text-gray-800 leading-snug mb-2 line-clamp-2 min-h-[2.5rem]">
+              {product.name}
+            </h3>
+
+            {/* Star Rating */}
+            {/* <div className="flex items-center gap-1.5 mb-2">
+              <div className="flex items-center gap-0.5">
+                {[1, 2, 3, 4, 5].map((star) => {
+                  const rating = parseFloat(product.average_rating) || 0;
+                  return (
+                    <Star
+                      key={star}
+                      className={`w-3 h-3 ${
+                        star <= Math.round(rating)
+                          ? 'text-[#FF9900] fill-[#FF9900]'
+                          : 'text-gray-200 fill-gray-200'
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+              <span className="text-xs text-blue-600 hover:text-orange-500 cursor-pointer">
+                ({product.review_count || 0})
               </span>
+            </div> */}
+
+            {/* Price Block */}
+            <div className="mt-auto">
+              <div className="flex items-baseline gap-2 flex-wrap">
+                <span className="text-lg font-bold text-gray-900">
+                  LKR {typeof price === 'number' ? price.toLocaleString() : price}
+                </span>
+                {/* {originalPrice && originalPrice > price && (
+                  <span className="text-xs text-gray-400 line-through">
+                    LKR {typeof originalPrice === 'number' ? originalPrice.toLocaleString() : originalPrice}
+                  </span>
+                )} */}
+              </div>
+              {/* Free shipping badge */}
+              {/* <p className="text-xs text-teal-600 font-medium mt-0.5">FREE Delivery</p> */}
             </div>
+
+            {/* Add to Cart Button */}
+            <button
+              onClick={handleAddToCart}
+              className="mt-3 w-full bg-[#FFD814] hover:bg-[#F7CA00] active:bg-[#DDB10A] text-gray-900 text-sm font-semibold py-2 rounded-full transition-all duration-150 shadow-sm hover:shadow-md border border-[#FFC200] flex items-center justify-center gap-2"
+            >
+              <ShoppingCart className="w-4 h-4" />
+              Add to Cart
+            </button>
           </div>
-          
-          <CardContent className="p-4">
-            <div className="mb-3">
-              <div className="flex items-center justify-between mb-1">
-                <h3 className="font-bold text-lg text-gray-900">{product.title}</h3>
-                <span className="bg-indigo-100 text-indigo-700 text-xs px-2 py-1 rounded-full font-medium">Properties</span>
-              </div>
-              <div className="flex items-center text-gray-600 text-sm">
-                <MapPin className="w-4 h-4 mr-1" />
-                <span>{product.address}</span>
-              </div>
-            </div>
-
-            {product.beds > 0 && (
-              <div className="flex items-center gap-6 mb-4 text-sm text-gray-600">
-                <div className="flex items-center gap-1">
-                  <Bed className="w-4 h-4" />
-                  <span>{product.beds} beds</span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <Bath className="w-4 h-4" />
-                  <span>{product.baths} baths</span>
-                </div>
-                <div className="flex items-center gap-1">
-                  <Square className="w-4 h-4" />
-                  <span>{product.sqft} sqft</span>
-                </div>
-              </div>
-            )}
-
-            <div className="border-t pt-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-gray-900">{product.agent}</p>
-                </div>
-                <Button className="bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white">
-                  <Phone className="w-4 h-4 mr-1" />
-                  Contact
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      );
-    }
-
-    if (product.section === 'Restaurants') {
-      return (
-        <Card key={product.id} className="overflow-hidden hover:shadow-xl transition-all duration-300 group border-0 shadow-md animate-fade-scale">
-          <div className="relative">
-            <img src={product.image} alt={product.name} className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300" />
-            <div className="absolute top-3 left-3">
-              <span className="bg-green-500 text-white text-xs px-2 py-1 rounded-full font-medium">{product.promo}</span>
-            </div>
-            <div className="absolute top-3 right-3 bg-white rounded-full px-2 py-1 text-xs font-medium">
-              {product.deliveryTime}
-            </div>
-          </div>
-          
-          <CardContent className="p-4">
-            <div className="mb-3">
-              <div className="flex items-center justify-between mb-1">
-                <h3 className="font-bold text-lg text-gray-900">{product.name}</h3>
-                <span className="bg-blue-100 text-blue-700 text-xs px-2 py-1 rounded-full font-medium">Restaurants</span>
-              </div>
-              <p className="text-blue-600 text-sm font-medium">{product.cuisine}</p>
-            </div>
-
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1">
-                  <Star className="w-4 h-4 text-yellow-400 fill-yellow-400" />
-                  <span className="text-sm font-medium">{product.rating}</span>
-                </div>
-                <span className="text-gray-300">•</span>
-                <span className="text-sm text-gray-600">({product.reviews})</span>
-              </div>
-              <div className="flex items-center text-gray-600">
-                <MapPin className="w-4 h-4 mr-1" />
-                <span className="text-sm">{product.distance}</span>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-gray-400" />
-                <span className="text-sm text-gray-600">{product.deliveryTime}</span>
-                <span className="text-gray-300">•</span>
-                <span className="text-sm text-gray-600">{product.deliveryFee}</span>
-              </div>
-              <Button className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white">
-                Order Now
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      );
-    }
+        </div>
+    );
   };
 
   return (

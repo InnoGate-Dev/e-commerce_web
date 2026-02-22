@@ -17,6 +17,7 @@ type ProductReview struct {
 
 	// Joined fields
 	CustomerName *string `json:"customer_name,omitempty" db:"customer_name"`
+	ProductName  *string `json:"product_name,omitempty" db:"product_name"`
 }
 
 type CreateReviewRequest struct {

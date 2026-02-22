@@ -37,9 +37,14 @@ func (s *ReviewService) Create(ctx context.Context, review *domain.ProductReview
 	}
 
 	// Validate product exists
-	_, err = s.productRepo.GetByID(ctx, review.ProductID)
+	product, err := s.productRepo.GetByID(ctx, review.ProductID)
 	if err != nil {
 		return ErrProductNotFound
+	}
+
+	// Prevent the product owner from reviewing their own product
+	if product.SellerID == review.CustomerID {
+		return ErrProductOwner
 	}
 
 	// Set timestamp
@@ -71,6 +76,23 @@ func (s *ReviewService) GetByProduct(ctx context.Context, productID uuid.UUID, p
 	}
 
 	return s.reviewRepo.GetByProduct(ctx, productID, page, limit)
+}
+
+func (s *ReviewService) GetByCustomer(ctx context.Context, customerID uuid.UUID, page, limit int) ([]*domain.ProductReview, int, error) {
+	// Validate user exists
+	_, err := s.userRepo.GetUser(ctx, customerID)
+	if err != nil {
+		return nil, 0, ErrUserNotFound
+	}
+
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 {
+		limit = 10
+	}
+
+	return s.reviewRepo.GetByCustomer(ctx, customerID, page, limit)
 }
 
 func (s *ReviewService) Update(ctx context.Context, id uuid.UUID, updates map[string]any) error {

@@ -61,6 +61,7 @@ func (h *RequirementHandler) CreateRequirement(w http.ResponseWriter, r *http.Re
 		Name:        req.Name,
 		Description: req.Description,
 		Quantity:    req.Quantity,
+		Priority:    req.Priority,
 		CreatedAt:   createdAt,
 		UpdatedAt:   time.Now(),
 	}
@@ -270,6 +271,9 @@ func (h *RequirementHandler) UpdateRequirement(w http.ResponseWriter, r *http.Re
 	if req.Description != nil {
 		updates["description"] = req.Description
 	}
+	if req.Priority != nil {
+		updates["priority"] = *req.Priority
+	}
 	if req.Quantity != nil {
 		updates["quantity"] = req.Quantity
 	}
@@ -405,6 +409,7 @@ func (h *RequirementHandler) GetRecommendedRequirements(w http.ResponseWriter, r
 func (h *RequirementHandler) RegisterPublicRequirementRoutes(router *mux.Router) {
 	router.HandleFunc("/requirements", h.GetAllRequirements).Methods("GET")
 	router.HandleFunc("/requirements/{id}", h.GetRequirementByID).Methods("GET")
+	router.HandleFunc("/requirements/{id}/comments", h.GetRequirementComments).Methods("GET")
 }
 
 // RegisterRequirementRoutes registers protected requirement routes that require authentication
@@ -412,7 +417,6 @@ func (h *RequirementHandler) RegisterRequirementRoutes(router *mux.Router) {
 	router.HandleFunc("/requirements", h.CreateRequirement).Methods("POST")
 	router.HandleFunc("/requirements/{id}", h.UpdateRequirement).Methods("PUT")
 	router.HandleFunc("/requirements/{id}", h.DeleteRequirement).Methods("DELETE")
-	router.HandleFunc("/requirements/{id}/comments", h.GetRequirementComments).Methods("GET")
 	router.HandleFunc("/requirements/{id}/comments", h.AddRequirementComment).Methods("POST")
 	router.HandleFunc("/requirements/comments/{commentId}/replies", h.GetRequirementCommentReplies).Methods("GET")
 	router.HandleFunc("/requirements/comments/{commentId}/replies", h.AddRequirementCommentReply).Methods("POST")
@@ -445,7 +449,7 @@ func (h *RequirementHandler) AddRequirementComment(w http.ResponseWriter, r *htt
 	}
 
 	// Verify the user is associated with this requirement (either creator or admin)
-	requirement, err := h.requirementService.GetByID(r.Context(), requirementID)
+	_, err = h.requirementService.GetByID(r.Context(), requirementID)
 	if err != nil {
 		switch err {
 		case service.ErrRequirementNotFound:
@@ -467,13 +471,10 @@ func (h *RequirementHandler) AddRequirementComment(w http.ResponseWriter, r *htt
 	// So maybe any seller can comment? Or is it for admin-user communication?
 	// Let's assume for now the owner and any user with role 'seller' or 'admin'.
 
-	userRole, _ := r.Context().Value("user_role").(string)
-	isOwner := requirement.CustomerID == userID
-	isAdmin := userRole == "admin"
-	isSeller := userRole == "seller"
-
-	if !isOwner && !isAdmin && !isSeller {
-		sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "You don't have permission to comment on this requirement")
+	// Allow any authenticated user to comment
+	// This facilitates communication between potential sellers and the customer
+	if userID == uuid.Nil {
+		sendErrorResponse(w, http.StatusUnauthorized, service.ErrUnauthorized, "Authentication required")
 		return
 	}
 
@@ -507,15 +508,8 @@ func (h *RequirementHandler) AddRequirementComment(w http.ResponseWriter, r *htt
 	sendJSONResponse(w, http.StatusCreated, comment)
 }
 
-// GetRequirementComments retrieves comments for a requirement
+// GetRequirementComments retrieves comments for a requirement (public - no auth required)
 func (h *RequirementHandler) GetRequirementComments(w http.ResponseWriter, r *http.Request) {
-	// Get user ID from context (assuming authentication middleware has set it)
-	userID, ok := r.Context().Value("user_id").(uuid.UUID)
-	if !ok {
-		sendErrorResponse(w, http.StatusUnauthorized, service.ErrUnauthorized, "Authentication required")
-		return
-	}
-
 	vars := mux.Vars(r)
 	requirementIDStr, ok := vars["id"]
 	if !ok {
@@ -526,29 +520,6 @@ func (h *RequirementHandler) GetRequirementComments(w http.ResponseWriter, r *ht
 	requirementID, err := uuid.Parse(requirementIDStr)
 	if err != nil {
 		sendErrorResponse(w, http.StatusBadRequest, err, "Invalid requirement ID format")
-		return
-	}
-
-	// Verify the requirement exists
-	requirement, err := h.requirementService.GetByID(r.Context(), requirementID)
-	if err != nil {
-		switch err {
-		case service.ErrRequirementNotFound:
-			sendErrorResponse(w, http.StatusNotFound, err, "Requirement not found")
-		default:
-			sendErrorResponse(w, http.StatusInternalServerError, err, "Failed to retrieve requirement")
-		}
-		return
-	}
-
-	// Check permissions. Same as add comment?
-	userRole, _ := r.Context().Value("user_role").(string)
-	isOwner := requirement.CustomerID == userID
-	isAdmin := userRole == "admin"
-	isSeller := userRole == "seller"
-
-	if !isOwner && !isAdmin && !isSeller {
-		sendErrorResponse(w, http.StatusForbidden, service.ErrUnauthorized, "You don't have permission to view comments on this requirement")
 		return
 	}
 

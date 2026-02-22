@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { getRecommendations } from "@/lib/recommendationApi";
 import { shopApi, Shop } from "@/lib/shopApi";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -15,22 +14,12 @@ export function ShopRecommendations({ limit = 4 }: { limit?: number }) {
   useEffect(() => {
     const fetchRecs = async () => {
       try {
-        const ids = await getRecommendations(limit, "shop");
-        if (ids && ids.length > 0) {
-           const shopPromises = ids.map(id => shopApi.getShop(id));
-           const shopDetails = await Promise.all(shopPromises);
-           // Filter out any failed fetches (which might return null/undefined if the API wrapper handles error suppression, though shopApi throws. so we might want try-catch inside map or handle promise rejection)
-           // Actually shopApi functions throw on error.
-           // Better approach:
-           // const results = await Promise.allSettled(shopPromises);
-           // ...process results
-           // For simplicity let's assume they mostly work or errors are caught by outer try/catch (which would fail all).
-           // Ideally we should handle individual failures.
-           
-           setShops(shopDetails.filter(s => s)); 
+        const response = await shopApi.getAllShops({ limit, status: 'active' });
+        if (response && response.shops) {
+          setShops(response.shops);
         }
       } catch (e) {
-        console.error("Failed to load shop recommendations", e);
+        console.error("Failed to load featured shops", e);
       } finally {
         setLoading(false);
       }

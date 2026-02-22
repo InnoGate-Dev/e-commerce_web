@@ -44,6 +44,11 @@ const data = {
       url: "/user/dashboard?section=overview",
       icon: IconLayoutDashboard,
     },
+    {
+      title: "Requested Quotations",
+      url: "/user/dashboard?section=requested-quotations",
+      icon: IconFileDescription,
+    },
 
     {
       title: "My Orders",

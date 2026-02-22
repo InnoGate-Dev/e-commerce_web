@@ -101,7 +101,7 @@ func (r *quotationItemRepository) CreateBatch(ctx context.Context, items []*doma
 func (r *quotationItemRepository) GetByID(ctx context.Context, id uuid.UUID) (*domain.QuotationItem, error) {
 	query := `
 		SELECT qi.id, qi.quotation_id, qi.product_id, qi.quantity, qi.requested_price,
-		       qi.offered_price, qi.price_type, qi.created_at, qi.updated_at,
+		       qi.offered_price, qi.final_price, qi.price_type, qi.created_at, qi.updated_at,
 		       p.name as product_name, s.shop_name
 		FROM quotation_items qi
 		LEFT JOIN products p ON qi.product_id = p.id
@@ -111,14 +111,16 @@ func (r *quotationItemRepository) GetByID(ctx context.Context, id uuid.UUID) (*d
 
 	item := &domain.QuotationItem{}
 	var productName, shopName sql.NullString
+	var requestedPrice, offeredPrice, finalPrice sql.NullFloat64
 
 	err := r.db.QueryRowContext(ctx, query, id).Scan(
 		&item.ID,
 		&item.QuotationID,
 		&item.ProductID,
 		&item.Quantity,
-		&item.RequestedPrice,
-		&item.OfferedPrice,
+		&requestedPrice,
+		&offeredPrice,
+		&finalPrice,
 		&item.PriceType,
 		&item.CreatedAt,
 		&item.UpdatedAt,
@@ -133,6 +135,15 @@ func (r *quotationItemRepository) GetByID(ctx context.Context, id uuid.UUID) (*d
 		return nil, fmt.Errorf("failed to get quotation item: %w", err)
 	}
 
+	if requestedPrice.Valid {
+		item.RequestedPrice = &requestedPrice.Float64
+	}
+	if offeredPrice.Valid {
+		item.OfferedPrice = &offeredPrice.Float64
+	}
+	if finalPrice.Valid {
+		item.FinalPrice = &finalPrice.Float64
+	}
 	if productName.Valid {
 		item.ProductName = &productName.String
 	}
@@ -147,7 +158,7 @@ func (r *quotationItemRepository) GetByID(ctx context.Context, id uuid.UUID) (*d
 func (r *quotationItemRepository) GetByQuotation(ctx context.Context, quotationID uuid.UUID) ([]*domain.QuotationItem, error) {
 	query := `
 		SELECT qi.id, qi.quotation_id, qi.product_id, qi.quantity, qi.requested_price,
-		       qi.offered_price, qi.price_type, qi.created_at, qi.updated_at,
+		       qi.offered_price, qi.final_price, qi.price_type, qi.created_at, qi.updated_at,
 		       p.name as product_name, s.shop_name,
 		       CASE 
 		           WHEN qi.price_type = 'retail' THEN p.retail_price
@@ -170,15 +181,16 @@ func (r *quotationItemRepository) GetByQuotation(ctx context.Context, quotationI
 	for rows.Next() {
 		item := &domain.QuotationItem{}
 		var productName, shopName sql.NullString
-		var unitPrice sql.NullFloat64
+		var requestedPrice, offeredPrice, finalPrice, unitPrice sql.NullFloat64
 
 		err := rows.Scan(
 			&item.ID,
 			&item.QuotationID,
 			&item.ProductID,
 			&item.Quantity,
-			&item.RequestedPrice,
-			&item.OfferedPrice,
+			&requestedPrice,
+			&offeredPrice,
+			&finalPrice,
 			&item.PriceType,
 			&item.CreatedAt,
 			&item.UpdatedAt,
@@ -190,6 +202,15 @@ func (r *quotationItemRepository) GetByQuotation(ctx context.Context, quotationI
 			return nil, fmt.Errorf("failed to scan quotation item: %w", err)
 		}
 
+		if requestedPrice.Valid {
+			item.RequestedPrice = &requestedPrice.Float64
+		}
+		if offeredPrice.Valid {
+			item.OfferedPrice = &offeredPrice.Float64
+		}
+		if finalPrice.Valid {
+			item.FinalPrice = &finalPrice.Float64
+		}
 		if productName.Valid {
 			item.ProductName = &productName.String
 		}

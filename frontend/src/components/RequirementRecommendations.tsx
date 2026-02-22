@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { getRecommendations } from "@/lib/recommendationApi";
 import { requirementApi, Requirement } from "@/lib/requirementApi";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -15,14 +14,12 @@ export function RequirementRecommendations({ limit = 4 }: { limit?: number }) {
   useEffect(() => {
     const fetchRecs = async () => {
       try {
-        const ids = await getRecommendations(limit, "requirement");
-        if (ids && ids.length > 0) {
-           const reqPromises = ids.map(id => requirementApi.getRequirementById(id));
-           const reqDetails = await Promise.all(reqPromises);
-           setRequirements(reqDetails.filter(r => r));
+        const response = await requirementApi.getAllRequirements(1, limit);
+        if (response && response.data && response.data.requirements) {
+          setRequirements(response.data.requirements);
         }
       } catch (e) {
-        console.error("Failed to load requirement recommendations", e);
+        console.error("Failed to load featured requirements", e);
       } finally {
         setLoading(false);
       }

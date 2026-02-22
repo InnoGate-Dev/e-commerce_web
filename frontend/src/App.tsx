@@ -1,6 +1,6 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Outlet } from "react-router-dom";
 import { Toaster } from "@/components/ui/sonner";
-import { CartProvider } from "@/contexts/CartContext";
 import { SellerModeProvider } from "@/contexts/SellerModeContext";
 import { AuthProvider } from "@/contexts/AuthContext";
 import Header from "@/components/Header";
@@ -15,12 +15,33 @@ import ResetPassword from "@/pages/ResetPassword";
 import Full_product_details from "@/pages/Full_product_details";
 import Cart from "@/pages/Cart";
 import NotFound from "@/pages/NotFound";
-import CustomerDashboard from "@/pages/customerdash/CustomerDashboard";
-import ProductShowcase from "./pages/ProductShowcase";
-import ProductRequirements from "@/pages/ProductRequirements";
-import Business from "@/pages/Business";
-import GlobalSearch from "@/pages/GlobalSearch";
 import ProtectedRoute from "@/components/ProtectedRoute";
+
+// Lazy load components for code splitting
+const AboutUs = lazy(() => import("@/pages/AboutUs"));
+const ContactUs = lazy(() => import("@/pages/ContactUs"));
+const Login = lazy(() => import("@/pages/Login"));
+const Register = lazy(() => import("@/pages/Register"));
+const ForgotPassword = lazy(() => import("@/pages/ForgotPassword"));
+const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
+const Full_product_details = lazy(() => import("@/pages/Full_product_details"));
+const Cart = lazy(() => import("@/pages/Cart"));
+const CustomerDashboard = lazy(() => import("@/pages/customerdash/CustomerDashboard"));
+const ProductShowcase = lazy(() => import("./pages/ProductShowcase"));
+const ProductRequirements = lazy(() => import("@/pages/ProductRequirements"));
+const Business = lazy(() => import("@/pages/Business"));
+const BusinessProfile = lazy(() => import("@/pages/BusinessProfile"));
+const QuotationForm = lazy(() => import("@/components/QuotationForm"));
+const GlobalSearch = lazy(() => import("@/pages/GlobalSearch"));
+
+
+
+// Loading fallback component
+const LoadingFallback = () => (
+  <div className="flex justify-center items-center min-h-screen">
+    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+  </div>
+);
 
 // Layout component for pages with Header and Footer
 function Layout() {
@@ -50,8 +71,7 @@ function AuthLayout() {
 function App() {
   return (
     <SellerModeProvider>
-      <CartProvider>
-        <AuthProvider>
+      <AuthProvider>
           <Router>
             <Routes>
               {/* Protected Dashboard Route */}
@@ -59,17 +79,35 @@ function App() {
                 path="/user/dashboard" 
                 element={
                   <ProtectedRoute>
-                    <CustomerDashboard />
+                    <Suspense fallback={<LoadingFallback />}>
+                      <CustomerDashboard />
+                    </Suspense>
                   </ProtectedRoute>
                 } 
               />
 
               {/* Auth Routes (Header only, No Footer) */}
               <Route element={<AuthLayout />}>
-                <Route path="/login" element={<Login />} />
-                <Route path="/register" element={<Register />} />
-                <Route path="/forgot-password" element={<ForgotPassword />} />
-                <Route path="/reset-password/:token" element={<ResetPassword />} />
+                <Route path="/login" element={
+                  <Suspense fallback={<LoadingFallback />}>
+                    <Login />
+                  </Suspense>
+                } />
+                <Route path="/register" element={
+                  <Suspense fallback={<LoadingFallback />}>
+                    <Register />
+                  </Suspense>
+                } />
+                <Route path="/forgot-password" element={
+                  <Suspense fallback={<LoadingFallback />}>
+                    <ForgotPassword />
+                  </Suspense>
+                } />
+                <Route path="/reset-password/:token" element={
+                  <Suspense fallback={<LoadingFallback />}>
+                    <ResetPassword />
+                  </Suspense>
+                } />
               </Route>
               
               {/* All other routes with Header and Footer */}
@@ -88,8 +126,7 @@ function App() {
             </Routes>
             <Toaster />
           </Router>
-        </AuthProvider>
-      </CartProvider>
+      </AuthProvider>
     </SellerModeProvider>
   );
 }

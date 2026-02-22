@@ -1,15 +1,16 @@
 import React from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Menu, X, User, Search, ChevronDown, Globe, LogOut, LayoutDashboard, ShoppingCart, Heart } from "lucide-react";
+import { Menu, X, User, Search, ChevronDown, Globe, LogOut, LayoutDashboard, ShoppingCart } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
+import { cartApi } from "@/lib/cartApi";
+import { CART_UPDATED_EVENT } from "@/lib/cartEvents";
 
 const Header = ({ fullWidth = false }: { fullWidth?: boolean }) => {
   const [isMenuOpen, setIsMenuOpen] = React.useState(false);
   const [isUserMenuOpen, setIsUserMenuOpen] = React.useState(false);
   const [isScrolled, setIsScrolled] = React.useState(false);
-
-  // Use React hooks directly at the top level
+  const [cartItemCount, setCartItemCount] = React.useState(0);
   const navigate = useNavigate();
   const location = useLocation();
   const { user, isAuthenticated, logout } = useAuth();
@@ -27,6 +28,30 @@ const Header = ({ fullWidth = false }: { fullWidth?: boolean }) => {
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+
+  // Fetch cart item count on mount and when auth changes
+  React.useEffect(() => {
+    const fetchCartCount = async () => {
+      if (isAuthenticated) {
+        try {
+          const data = await cartApi.getCart();
+          setCartItemCount(data.total_items || 0);
+        } catch (error) {
+          console.error("Failed to fetch cart count:", error);
+        }
+      } else {
+        setCartItemCount(0);
+      }
+    };
+
+    fetchCartCount();
+
+    window.addEventListener(CART_UPDATED_EVENT, fetchCartCount);
+
+    return () => {
+      window.removeEventListener(CART_UPDATED_EVENT, fetchCartCount);
+    };
+  }, [isAuthenticated]);
 
   const mainNavigation = [
     { name: "Home", href: "/" },
@@ -58,7 +83,7 @@ const Header = ({ fullWidth = false }: { fullWidth?: boolean }) => {
     if (isAuthenticated) {
       navigate("/cart");
     } else {
-      navigate("/login");
+      navigate("/login", { state: { from: location.pathname } });
     }
   };
 
@@ -159,6 +184,7 @@ const Header = ({ fullWidth = false }: { fullWidth?: boolean }) => {
 
             {/* Desktop Actions */}
             <div className="hidden lg:flex items-center space-x-6">
+
               {/* Cart Icon - Always visible, handles auth redirect */}
               <button
                 onClick={handleCartClick}
@@ -166,6 +192,11 @@ const Header = ({ fullWidth = false }: { fullWidth?: boolean }) => {
                 title="Cart & Wishlist"
               >
                 <ShoppingCart className="h-5 w-5" />
+                {cartItemCount > 0 && (
+                  <span className="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
+                    {cartItemCount > 9 ? '9+' : cartItemCount}
+                  </span>
+                )}
               </button>
 
           
@@ -214,7 +245,7 @@ const Header = ({ fullWidth = false }: { fullWidth?: boolean }) => {
                         <>
                           <button
                             onClick={() => {
-                              handleNavClick("/login");
+                              navigate("/login", { state: { from: location.pathname } });
                               setIsUserMenuOpen(false);
                             }}
                             className="w-full text-left px-4 py-2 text-sm text-popover-foreground hover:bg-accent hover:text-accent-foreground flex items-center gap-2"
@@ -329,7 +360,10 @@ const Header = ({ fullWidth = false }: { fullWidth?: boolean }) => {
                 ) : (
                   <>
                     <button
-                      onClick={() => handleNavClick("/login")}
+                      onClick={() => {
+                        navigate("/login", { state: { from: location.pathname } });
+                        setIsMenuOpen(false);
+                      }}
                       className="block w-full text-left px-3 py-2 rounded-md text-base font-medium text-muted-foreground hover:text-foreground hover:bg-accent"
                     >
                       <User className="h-5 w-5 mr-2 inline" />

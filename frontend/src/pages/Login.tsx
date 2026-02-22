@@ -23,7 +23,7 @@ const Login = () => {
   const { login } = useAuth();
 
   // Get the return URL from location state, default to dashboard
-  const from = (location.state as any)?.from || "/user/dashboard";
+  const from = (location.state as any)?.from || "/";
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -46,7 +46,7 @@ func NewHandlerContainer(
 		UploadHandler:      NewUploadHandler(services.FileService),
 		CartHandler:        NewCartHandlers(services.CartService),
 		ProductModelHandler: NewProductModelHandler(services.ProductModelService),
-		SearchHandler:      NewSearchHandler(searchClient),
+		SearchHandler:      NewSearchHandler(services.ProductService, services.ShopService, services.RequirementService),
 	}
 }
 
@@ -60,6 +60,12 @@ func (h *HandlerContainer) RegisterPublicRoutes(router *mux.Router) {
 	h.RequirementHandler.RegisterPublicRequirementRoutes(router)
 	// Register search routes (public)
 	h.SearchHandler.RegisterSearchRoutes(router)
+	// Register public shop routes (view all shops and individual shops)
+	h.ShopHandler.RegisterPublicShopRoutes(router)
+	// Register public product routes
+	h.ProductHandler.RegisterPublicProductRoutes(router)
+	// Register public review routes (GET only - read reviews without auth)
+	h.ReviewHandler.RegisterPublicReviewRoutes(router)
 }
 
 // RegisterProtectedRoutes registers routes that require authentication
@@ -67,8 +73,8 @@ func (h *HandlerContainer) RegisterProtectedRoutes(router *mux.Router) {
 	// Register all protected routes
 	h.UserHandler.RegisterProtectedRoutes(router)
 	h.CategoryHandler.RegisterCategoryRoutes(router)
-	h.ProductHandler.RegisterProductRoutes(router)
-	h.ShopHandler.RegisterShopRoutes(router)
+	h.ProductHandler.RegisterProtectedProductRoutes(router)
+	h.ShopHandler.RegisterProtectedShopRoutes(router)
 	h.QuotationHandler.RegisterQuotationRoutes(router)
 	h.OrderHandler.RegisterOrderRoutes(router)
 	h.ReviewHandler.RegisterReviewRoutes(router)

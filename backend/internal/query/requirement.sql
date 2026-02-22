@@ -4,9 +4,10 @@ INSERT INTO requirements (
     name,
     description,
     quantity,
+    priority,
     created_at,
     updated_at
-) VALUES ($1, $2, $3, $4, $5, $6)
+) VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING *;
 
 -- name: GetRequirementByID :one
@@ -55,7 +56,8 @@ UPDATE requirements
 SET name = COALESCE($2, name),
     description = COALESCE($3, description),
     quantity = COALESCE($4, quantity),
-    updated_at = $5
+    priority = COALESCE($5, priority),
+    updated_at = $6
 WHERE id = $1;
 
 -- name: DeleteRequirement :exec
