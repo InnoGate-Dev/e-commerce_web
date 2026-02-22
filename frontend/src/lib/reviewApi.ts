@@ -19,6 +19,7 @@ export interface ProductReview {
     created_at: string;
     updated_at: string;
     customer_name?: string;
+    product_name?: string;
 }
 
 export interface CreateReviewRequest {
@@ -72,6 +73,29 @@ export const reviewApi = {
             return response.data;
         } catch (error) {
             console.error(`Failed to fetch review ${reviewId}`, error);
+            return null;
+        }
+    },
+
+    /**
+     * Get all reviews for the authenticated customer.
+     */
+    getCustomerReviews: async (
+        page = 1,
+        limit = 10
+    ): Promise<ReviewsResponse | null> => {
+        try {
+            const token = getAuthToken();
+            const response = await axios.get(
+                `${API_BASED_URL}/users/me/reviews`,
+                { 
+                    params: { page, limit },
+                    headers: { Authorization: `Bearer ${token}` }
+                }
+            );
+            return response.data?.data ?? response.data;
+        } catch (error) {
+            console.error(`Failed to fetch customer reviews`, error);
             return null;
         }
     },

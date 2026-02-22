@@ -73,6 +73,7 @@ type ReviewRepository interface {
 	Create(ctx context.Context, review *domain.ProductReview) error
 	GetByID(ctx context.Context, id uuid.UUID) (*domain.ProductReview, error)
 	GetByProduct(ctx context.Context, productID uuid.UUID, page, limit int) ([]*domain.ProductReview, int, error)
+	GetByCustomer(ctx context.Context, customerID uuid.UUID, page, limit int) ([]*domain.ProductReview, int, error)
 	Update(ctx context.Context, id uuid.UUID, updates map[string]any) error
 	Delete(ctx context.Context, id uuid.UUID) error
 }
