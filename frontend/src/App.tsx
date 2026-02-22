@@ -6,6 +6,14 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import Index from "@/pages/Index";
+import AboutUs from "@/pages/AboutUs";
+import ContactUs from "@/pages/ContactUs";
+import Login from "@/pages/Login";
+import Register from "@/pages/Register";
+import ForgotPassword from "@/pages/ForgotPassword";
+import ResetPassword from "@/pages/ResetPassword";
+import Full_product_details from "@/pages/Full_product_details";
+import Cart from "@/pages/Cart";
 import NotFound from "@/pages/NotFound";
 import ProtectedRoute from "@/components/ProtectedRoute";
 
@@ -105,58 +113,14 @@ function App() {
               {/* All other routes with Header and Footer */}
               <Route element={<Layout />}>
                 <Route path="/" element={<Index />} />
-                <Route path="/about" element={
-                  <Suspense fallback={<LoadingFallback />}>
-                    <AboutUs />
-                  </Suspense>
-                } />
-                <Route path="/contact" element={
-                  <Suspense fallback={<LoadingFallback />}>
-                    <ContactUs />
-                  </Suspense>
-                } />
-                <Route path="/requirements" element={
-                  <Suspense fallback={<LoadingFallback />}>
-                    <ProductRequirements />
-                  </Suspense>
-                } />
-                <Route path="/business" element={
-                  <Suspense fallback={<LoadingFallback />}>
-                    <Business />
-                  </Suspense>
-                } />
-                <Route path="/business/:id" element={
-                  <Suspense fallback={<LoadingFallback />}>
-                    <BusinessProfile />
-                  </Suspense>
-                } />
-                <Route path="/quotation-request/:id" element={
-                  <ProtectedRoute>
-                    <Suspense fallback={<LoadingFallback />}>
-                      <QuotationForm />
-                    </Suspense>
-                  </ProtectedRoute>
-                } />
-                <Route path="/product/:id" element={
-                  <Suspense fallback={<LoadingFallback />}>
-                    <Full_product_details />
-                  </Suspense>
-                } />
-                <Route path="/global-search" element={
-                  <Suspense fallback={<LoadingFallback />}>
-                    <GlobalSearch />
-                  </Suspense>
-                } />
-                <Route path="/productshowcase" element={
-                  <Suspense fallback={<LoadingFallback />}>
-                    <ProductShowcase />
-                  </Suspense>
-                } />
-                <Route path="/cart" element={
-                  <Suspense fallback={<LoadingFallback />}>
-                    <Cart />
-                  </Suspense>
-                } />
+                <Route path="/about" element={<AboutUs />} />
+                <Route path="/contact" element={<ContactUs />} />
+                <Route path="/requirements" element={<ProductRequirements />} />
+                <Route path="/business" element={<Business />} />
+                <Route path="/product/:id" element={<Full_product_details />} />
+                <Route path="/global-search" element={<GlobalSearch />} />
+                <Route path="/productshowcase" element={<ProductShowcase />} />
+                <Route path="/cart" element={<Cart />} />
                 <Route path="*" element={<NotFound />} />
               </Route>
             </Routes>
